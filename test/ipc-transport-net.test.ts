@@ -30,9 +30,11 @@ afterEach(closeTestServers);
 
 /** The members these tests reach past the public surface for. */
 type NetInternals = {
-  connectWindows: () => Promise<void>;
-  connectUnixNode: () => Promise<void>;
+  connectWindows: (generation: number) => Promise<void>;
+  connectUnixNode: (generation: number) => Promise<void>;
   netSocket: net.Socket | null;
+  /** The current connection's tag; a dial made past `connect()` must carry it. */
+  generation: number;
 };
 
 function internals(c: IPCClient): NetInternals {
@@ -74,7 +76,7 @@ for (const dial of NET_DIALS) {
      */
     async function dialed(endpoint: string): Promise<IPCClient> {
       const c = new IPCClient(endpoint, { requestTimeoutMs: 2000 });
-      await within(2000, "the dial connecting", internals(c)[dial]());
+      await within(2000, "the dial connecting", internals(c)[dial](internals(c).generation));
       return c;
     }
 
@@ -119,10 +121,23 @@ for (const dial of NET_DIALS) {
       expect(internals(c).netSocket).toBeNull();
     });
 
+    test("a dial superseded before it connects closes its socket and rejects", async () => {
+      const endpoint = tempEndpoint("nimbus-net-superseded");
+      await serveNdjson(endpoint, () => undefined);
+      const c = new IPCClient(endpoint, { requestTimeoutMs: 2000 });
+      const pending = internals(c)[dial](internals(c).generation);
+      await c.disconnect();
+      await expect(within(2000, "the superseded dial settling", pending)).rejects.toThrow(
+        /superseded/,
+      );
+      expect(internals(c).netSocket).toBeNull();
+      await expect(c.call("ping")).rejects.toThrow(/^IPC client is not connected$/);
+    });
+
     test("a dial nothing answers rejects with the socket error and stays unconnected", async () => {
       const c = new IPCClient(tempEndpoint("nimbus-net-missing"));
       const settled = internals(c)
-        [dial]()
+        [dial](internals(c).generation)
         .then(
           () => null,
           (e: unknown) => e,
