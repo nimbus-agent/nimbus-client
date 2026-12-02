@@ -135,6 +135,14 @@ export class IPCClient {
   private bunSocket: Awaited<ReturnType<typeof Bun.connect>> | null = null;
   private netSocket: net.Socket | null = null;
   private connected = false;
+  /**
+   * Which connection is current. Every transport callback captures the value at connect time and
+   * is ignored once it is stale: a socket that `disconnect()` ended can still deliver its `close`
+   * (node:net does so only after `disconnect()` returns) after a NEW `connect()`, and must not run
+   * the close path — failing the new connection's calls, marking it disconnected, firing `onClose`
+   * — against a connection it does not belong to.
+   */
+  private generation = 0;
   private readonly requestTimeoutMs: number;
 
   constructor(socketPath: string, opts?: IPCClientOptions) {
@@ -150,23 +158,34 @@ export class IPCClient {
     // A fresh connection gets a fresh close notification; the once-guard below
     // is per-connection, not per-instance.
     this.closeNotified = false;
+    this.generation += 1;
+    const gen = this.generation;
 
     if (platform() === "win32") {
-      await this.connectWindows();
+      await this.connectWindows(gen);
       return;
     }
 
-    await this.connectUnix();
+    await this.connectUnix(gen);
   }
 
-  private async connectWindows(): Promise<void> {
+  private isCurrent(gen: number): boolean {
+    return gen === this.generation;
+  }
+
+  private async connectWindows(gen: number): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       const sock = net.createConnection(this.socketPath);
-      this.attachNetSocket(sock, resolve, reject);
+      this.attachNetSocket(sock, gen, resolve, reject);
     });
   }
 
-  private attachNetSocket(sock: net.Socket, resolve: () => void, reject: (e: Error) => void): void {
+  private attachNetSocket(
+    sock: net.Socket,
+    gen: number,
+    resolve: () => void,
+    reject: (e: Error) => void,
+  ): void {
     sock.on("connect", () => {
       this.netSocket = sock;
       this.connected = true;
@@ -176,32 +195,37 @@ export class IPCClient {
       reject(err);
     });
     sock.on("data", (buf: Buffer) => {
+      if (!this.isCurrent(gen)) return;
       this.onTransportData(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength));
     });
     sock.on("close", () => {
+      if (!this.isCurrent(gen)) return;
       this.onNetSocketClosed();
     });
   }
 
-  private async connectUnix(): Promise<void> {
+  private async connectUnix(gen: number): Promise<void> {
     if (HAS_BUN) {
-      await this.connectUnixBun();
+      await this.connectUnixBun(gen);
       return;
     }
-    await this.connectUnixNode();
+    await this.connectUnixNode(gen);
   }
 
-  private async connectUnixBun(): Promise<void> {
+  private async connectUnixBun(gen: number): Promise<void> {
     this.bunSocket = await Bun.connect({
       unix: this.socketPath,
       socket: {
         data: (_socket, chunk: Uint8Array) => {
+          if (!this.isCurrent(gen)) return;
           this.onTransportData(chunk);
         },
         close: () => {
+          if (!this.isCurrent(gen)) return;
           this.onUnixClosed(new Error("IPC connection closed"));
         },
         error: () => {
+          if (!this.isCurrent(gen)) return;
           this.onUnixClosed(new Error("IPC connection error"));
         },
       },
@@ -209,10 +233,10 @@ export class IPCClient {
     this.connected = true;
   }
 
-  private async connectUnixNode(): Promise<void> {
+  private async connectUnixNode(gen: number): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       const sock = net.createConnection({ path: this.socketPath });
-      this.attachNetSocket(sock, resolve, reject);
+      this.attachNetSocket(sock, gen, resolve, reject);
     });
   }
 
@@ -377,6 +401,9 @@ export class IPCClient {
 
   disconnect(): Promise<void> {
     this.connected = false;
+    // The torn-down socket's late events (its `close`, any trailing `data`) now belong to no
+    // connection and are ignored, before and after a later `connect()`.
+    this.generation += 1;
     // Consume the close notification BEFORE tearing the socket down. The
     // teardown below raises the transport's own close event, which routes into
     // `notifyClosed` exactly as an unexpected death would — so without this the
