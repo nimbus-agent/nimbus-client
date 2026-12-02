@@ -125,6 +125,11 @@ export function tryParseJsonRecord(line: string): Record<string, unknown> | unde
   }
 }
 
+/** A dial that a `disconnect()` or a newer `connect()` overtook before it completed. */
+function supersededDial(): Error {
+  return new Error("IPC connect superseded by a disconnect or a newer connect");
+}
+
 export class IPCClient {
   private readonly socketPath: string;
   private reader = new NdjsonLineReader();
@@ -187,6 +192,13 @@ export class IPCClient {
     reject: (e: Error) => void,
   ): void {
     sock.on("connect", () => {
+      // A `disconnect()` or a newer `connect()` while this dial was in flight superseded it:
+      // close it here and never publish it as the active connection.
+      if (!this.isCurrent(gen)) {
+        sock.destroy();
+        reject(supersededDial());
+        return;
+      }
       this.netSocket = sock;
       this.connected = true;
       resolve();
@@ -213,7 +225,7 @@ export class IPCClient {
   }
 
   private async connectUnixBun(gen: number): Promise<void> {
-    this.bunSocket = await Bun.connect({
+    const socket = await Bun.connect({
       unix: this.socketPath,
       socket: {
         data: (_socket, chunk: Uint8Array) => {
@@ -230,6 +242,12 @@ export class IPCClient {
         },
       },
     });
+    // Superseded while the dial was in flight (see `attachNetSocket`).
+    if (!this.isCurrent(gen)) {
+      socket.end();
+      throw supersededDial();
+    }
+    this.bunSocket = socket;
     this.connected = true;
   }
 

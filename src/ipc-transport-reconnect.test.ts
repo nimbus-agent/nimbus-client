@@ -59,4 +59,30 @@ describe("IPCClient reconnect", () => {
       await client.disconnect();
     }
   });
+
+  it("a disconnect() while the dial is in flight rejects that connect() and leaves no live socket", async () => {
+    const endpoint = await echoServer();
+    const client = new IPCClient(endpoint, { requestTimeoutMs: 2000 });
+    const dial = client.connect();
+    await client.disconnect();
+    await expect(dial).rejects.toThrow(/superseded/);
+    await expect(client.call("ping", {})).rejects.toThrow(/^IPC client is not connected$/);
+    await client.connect();
+    const r = await client.call<{ method: string }>("ping", {});
+    expect(r.method).toBe("ping");
+    await client.disconnect();
+  });
+
+  it("overlapping connect() calls: the earlier dial is superseded, the later one is live", async () => {
+    const endpoint = await echoServer();
+    const client = new IPCClient(endpoint, { requestTimeoutMs: 2000 });
+    const first = client.connect();
+    const second = client.connect();
+    const [a, b] = await Promise.allSettled([first, second]);
+    expect(a.status).toBe("rejected");
+    expect(b.status).toBe("fulfilled");
+    const r = await client.call<{ method: string }>("ping", {});
+    expect(r.method).toBe("ping");
+    await client.disconnect();
+  });
 });
