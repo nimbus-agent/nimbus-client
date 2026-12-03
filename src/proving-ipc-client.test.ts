@@ -53,7 +53,7 @@ function keyFile(k: Uint8Array): string {
   return p;
 }
 
-type GatewayMode = "honest" | "silent" | "outdated";
+type GatewayMode = "honest" | "silent" | "outdated" | "says-timed-out";
 
 /** A gateway implementing S1's handshake with `serverKey`; records every method it receives. */
 async function gateway(
@@ -78,6 +78,12 @@ async function gateway(
       if (mode === "silent") return;
       if (mode === "outdated") {
         reply({ error: { code: -32601, message: "Method not found" } });
+        return;
+      }
+      if (mode === "says-timed-out") {
+        reply({
+          error: { code: -32000, message: "IPC request timed out after 1ms: session.prove" },
+        });
         return;
       }
       cn = parseHex32(req.params?.["clientNonce"]);
@@ -227,6 +233,24 @@ describe("ProvingIPCClient", () => {
     const gw = await gateway(key(7), "silent");
     const c = await client(gw.endpoint, { keyPath: keyFile(key(7)), requestTimeoutMs: 50 });
     expect(await proofKind(within(5_000, c.call("connector.auth", {})))).toBe("no-answer");
+  });
+
+  it("a gateway error that merely says it timed out is refused, not no-answer", async () => {
+    const gw = await gateway(key(7), "says-timed-out");
+    const c = await client(gw.endpoint, { keyPath: keyFile(key(7)) });
+    expect(await proofKind(within(5_000, c.call("connector.auth", {})))).toBe("refused");
+  });
+
+  it("a proof that resolves after the connection moved on sends nothing (white box)", async () => {
+    const gw = await gateway(key(7));
+    const c = await client(gw.endpoint, { keyPath: keyFile(key(7)) });
+    const real = (c as unknown as { transportGeneration: number }).transportGeneration;
+    (c as unknown as { runProof: () => Promise<void> }).runProof = async () => {
+      // The connection changes while the proof completes.
+      Object.defineProperty(c, "transportGeneration", { get: () => real + 1 });
+    };
+    expect(await proofKind(within(5_000, c.call("connector.auth", {})))).toBe("connection-lost");
+    expect(gw.methods).not.toContain("connector.auth");
   });
 
   it("a secret call while disconnected is the transport's error, with no key read", async () => {

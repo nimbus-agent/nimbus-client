@@ -2,13 +2,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
-  type GatewayProofError,
+  GatewayProofError,
   parseHex32,
   proofKeyFileName,
   proveGateway,
   SECRET_IPC_METHODS,
 } from "./ipc-proof.js";
-import { IPCClient, type IPCClientOptions } from "./ipc-transport.js";
+import { IPCClient, type IPCClientOptions, isJsonRpcError } from "./ipc-transport.js";
 import { getNimbusPaths } from "./paths.js";
 
 const DEFAULT_PROOF_TIMEOUT_MS = 10_000;
@@ -62,6 +62,11 @@ export class ProvingIPCClient extends IPCClient {
     // Disconnected: let the transport say so, without reading a key or proving anything.
     if (SECRET_IPC_METHODS.has(method) && this.transportConnected) {
       await this.ensureProven();
+      // Defence in depth: the proof must belong to the connection the secret is about to use.
+      // (Event-loop ordering makes this unreachable today; the check keeps the guarantee local.)
+      if (this.proofGeneration !== this.transportGeneration) {
+        throw new GatewayProofError("connection-lost");
+      }
     }
     return super.call<T>(method, params);
   }
@@ -103,7 +108,10 @@ export class ProvingIPCClient extends IPCClient {
           this.proof = undefined;
           this.abortConnection(new Error("IPC connection closed: the gateway proof failed"));
         },
-        isTimeout: (e) => e instanceof Error && e.message.startsWith("IPC request timed out"),
+        // The transport's own timeout only: a gateway's JSON-RPC error that merely says it timed
+        // out is an answer (a refusal), not silence.
+        isTimeout: (e) =>
+          !isJsonRpcError(e) && e instanceof Error && e.message.startsWith("IPC request timed out"),
       },
       { timeoutMs: this.proofTimeoutMs },
     );
