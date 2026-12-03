@@ -67,10 +67,14 @@ describe("getNimbusPaths per platform", () => {
   // the client actually looks on a machine with no XDG configuration, which is
   // most of them — were never taken.
 
-  test("darwin falls back to /tmp when TMPDIR is unset", () => {
+  const euid = process.geteuid?.() ?? process.getuid?.() ?? 0;
+
+  test("darwin falls back to a private /tmp/nimbus-<euid> folder when TMPDIR is unset or empty", () => {
     setPlatform("darwin");
     delete process.env["TMPDIR"];
-    expect(getNimbusPaths().socketPath).toBe("/tmp/nimbus-gateway.sock");
+    expect(getNimbusPaths().socketPath).toBe(`/tmp/nimbus-${euid}/nimbus-gateway.sock`);
+    process.env["TMPDIR"] = "";
+    expect(getNimbusPaths().socketPath).toBe(`/tmp/nimbus-${euid}/nimbus-gateway.sock`);
   });
 
   test("linux falls back to the XDG defaults when the env vars are unset", () => {
@@ -85,12 +89,14 @@ describe("getNimbusPaths per platform", () => {
     expect(p.extensionsDir.endsWith("/.local/share/nimbus/extensions")).toBe(true);
   });
 
-  test("linux falls back to the OS temp dir for the socket when XDG_RUNTIME_DIR is unset", () => {
+  test("linux falls back to a private <tmpdir>/nimbus-<euid> folder when XDG_RUNTIME_DIR is unset or empty", () => {
     setPlatform("linux");
     delete process.env["XDG_RUNTIME_DIR"];
     const p = getNimbusPaths();
     expect(p.socketPath.startsWith(tmpdir())).toBe(true);
-    expect(p.socketPath.endsWith("/nimbus-gateway.sock")).toBe(true);
+    expect(p.socketPath.endsWith(`/nimbus-${euid}/nimbus-gateway.sock`)).toBe(true);
+    process.env["XDG_RUNTIME_DIR"] = "";
+    expect(getNimbusPaths().socketPath).toBe(p.socketPath);
   });
 
   test("linux honors XDG_RUNTIME_DIR", () => {

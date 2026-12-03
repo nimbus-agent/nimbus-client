@@ -20,7 +20,7 @@ import { NimbusClient, IPCClient, discoverSocketPath } from "@nimbus-dev/client"
 // Resolves the running gateway's endpoint: the `gateway.json` state file first,
 // else the per-platform default (`\\.\pipe\nimbus-gateway` on Windows,
 // `$TMPDIR/nimbus-gateway.sock` on macOS, `$XDG_RUNTIME_DIR/nimbus-gateway.sock`
-// on Linux).
+// on Linux; see "Socket location" below when those variables are unset).
 const { socketPath } = await discoverSocketPath();
 
 const client = await NimbusClient.open({
@@ -39,6 +39,37 @@ file leaves discovery on the platform default):
 ```typescript
 const { socketPath } = await discoverSocketPath({ override: "/tmp/nimbus-gateway.sock" });
 ```
+
+### Socket location
+
+When `XDG_RUNTIME_DIR` (Linux) or `TMPDIR` (macOS) is unset or empty, the gateway listens in a
+private folder instead of the shared temp folder: `<os.tmpdir()>/nimbus-<uid>/nimbus-gateway.sock`
+on Linux, `/tmp/nimbus-<uid>/nimbus-gateway.sock` on macOS (`<uid>` is the effective uid). A
+gateway with Nimbus's IPC secrets S5 change creates that folder with mode `0700`; an older gateway
+still listens in the shared temp folder. Another local user could create the folder first, so
+before every connect and reconnect `IPCClient` checks the folder of any socket path whose folder is
+named exactly `nimbus-<uid>`, wherever it is and whichever way the path was chosen (the default,
+`gateway.json`, or an override). Deciding by the name means the check holds even when this process
+and the gateway see different temp folders. A relative path is resolved against the working
+directory, and on macOS the name compares case-insensitively. The folder must be a real folder (not
+a symbolic link), owned by this process's effective uid, with mode `0700`.
+
+The folder checked is the one the dial actually reaches: a link earlier in the path followed by
+`..` is resolved the way the operating system resolves it. Among the ways `connect()` can fail:
+
+- **`SocketDirUnsafeError`** — the folder exists but is not private. The message names the folder
+  and the fix.
+- **The usual dial errors** — for example `ENOENT` when the socket path is not found (no gateway is
+  listening there), or `EACCES` when the socket is not accessible. These are the same errors as
+  without the check.
+
+A socket in a folder with any other name is not checked: `XDG_RUNTIME_DIR`, a set `TMPDIR`, or
+anywhere else you point it.
+
+From 0.22.0, `getNimbusPaths().socketPath` names that folder. An app on an earlier version that
+dials `getNimbusPaths().socketPath` directly, instead of `discoverSocketPath()`, misses a current
+gateway on such a machine. `discoverSocketPath()` keeps working, because it reads the running
+gateway's `gateway.json` first.
 
 `NimbusClient` and `MockClient` both implement `NimbusClientLike`, so you can type
 against the interface and swap the in-memory `MockClient` into unit tests when no

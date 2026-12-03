@@ -2,6 +2,8 @@ import { homedir, tmpdir } from "node:os";
 import { join as joinNative } from "node:path";
 import { join as joinPosix } from "node:path/posix";
 
+import { defaultPosixSocketDir } from "./socket-dir.js";
+
 /** Per-platform Nimbus paths. Pure node:* + process.env — no Bun-only APIs. */
 export type NimbusPaths = {
   readonly configDir: string;
@@ -10,6 +12,15 @@ export type NimbusPaths = {
   readonly socketPath: string;
   readonly extensionsDir: string;
 };
+
+function envGet(key: string): string | undefined {
+  return process.env[key];
+}
+
+/** Effective uid; the socket folder is `nimbus-<euid>` when no runtime folder is set. */
+function euid(): number {
+  return process.geteuid?.() ?? process.getuid?.() ?? 0;
+}
 
 function envOrEmpty(key: string): string {
   const v = process.env[key];
@@ -41,12 +52,12 @@ export function getNimbusPaths(): NimbusPaths {
     }
     case "darwin": {
       const root = joinPosix(homedir(), "Library", "Application Support", "Nimbus");
-      const tmp = envOrEmpty("TMPDIR") || "/tmp";
+      const socketDir = defaultPosixSocketDir("darwin", envGet, euid(), tmpdir());
       return {
         configDir: root,
         dataDir: root,
         logDir: joinPosix(root, "logs"),
-        socketPath: joinPosix(tmp, "nimbus-gateway.sock"),
+        socketPath: joinPosix(socketDir, "nimbus-gateway.sock"),
         extensionsDir: joinPosix(root, "extensions"),
       };
     }
@@ -54,14 +65,14 @@ export function getNimbusPaths(): NimbusPaths {
       const home = homedir();
       const configRoot = envOrEmpty("XDG_CONFIG_HOME") || joinPosix(home, ".config");
       const dataRoot = envOrEmpty("XDG_DATA_HOME") || joinPosix(home, ".local", "share");
-      const runtimeDir = envOrEmpty("XDG_RUNTIME_DIR") || tmpdir();
+      const socketDir = defaultPosixSocketDir("linux", envGet, euid(), tmpdir());
       const configDir = joinPosix(configRoot, "nimbus");
       const dataDir = joinPosix(dataRoot, "nimbus");
       return {
         configDir,
         dataDir,
         logDir: joinPosix(dataDir, "logs"),
-        socketPath: joinPosix(runtimeDir, "nimbus-gateway.sock"),
+        socketPath: joinPosix(socketDir, "nimbus-gateway.sock"),
         extensionsDir: joinPosix(dataDir, "extensions"),
       };
     }
