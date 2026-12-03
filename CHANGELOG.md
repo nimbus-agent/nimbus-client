@@ -2,6 +2,13 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.23.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.22.0...client-v0.23.0) (2026-12-03)
+
+
+### Features
+
+* check a socket folder reached through a link at the folder; export the socket-folder helpers (Nimbus IPC secrets S5) ([#107](https://github.com/nimbus-agent/nimbus-client/issues/107)) ([1fdc578](https://github.com/nimbus-agent/nimbus-client/commit/1fdc578409460d4ed3e31a66abde11d588fe033a))
+
 ## [0.22.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.21.0...client-v0.22.0) (2026-12-03)
 
 
