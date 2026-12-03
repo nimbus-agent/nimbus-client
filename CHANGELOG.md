@@ -2,6 +2,18 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.20.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.19.0...client-v0.20.0) (2026-12-03)
+
+
+### Features
+
+* prove the gateway before connectorAuth sends a secret ([#100](https://github.com/nimbus-agent/nimbus-client/issues/100)) ([a07577c](https://github.com/nimbus-agent/nimbus-client/commit/a07577c9a7baeacb1daf620bb8c30a9fb90a6863))
+
+
+### Bug Fixes
+
+* ignore a disconnected socket's late close after a reconnect ([#98](https://github.com/nimbus-agent/nimbus-client/issues/98)) ([dc0fb41](https://github.com/nimbus-agent/nimbus-client/commit/dc0fb41de59c9eef14bf01d60b8a6a7f7aac5141))
+
 ## [0.19.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.18.0...client-v0.19.0) (2026-11-16)
 
 
