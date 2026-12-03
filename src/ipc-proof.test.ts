@@ -57,11 +57,14 @@ describe("proof crypto", () => {
     expect(proofMatches(p, p.slice(0, 31))).toBe(false);
   });
 
-  it("lists the gateway's ten secret-carrying methods", () => {
+  it("lists the gateway's thirteen secret-carrying methods", () => {
     expect([...SECRET_IPC_METHODS].sort()).toEqual([
       "clip.pair",
       "connector.auth",
+      "data.export",
+      "data.import",
       "extension.credentialSet",
+      "federation.pair",
       "lan.openPairingWindow",
       "scim.setToken",
       "teamvault.put",
