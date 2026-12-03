@@ -186,6 +186,19 @@ describe.skipIf(process.platform === "win32")("checkPrivateSocketDir (real folde
     expect(String(err)).toContain(`${realpathSync(landed)} is not a private folder`);
   });
 
+  test("a link AT the folder that points at a nimbus-<euid> folder is refused, not skipped", async () => {
+    const target = join(root, "target", `nimbus-${euid}`);
+    mkdirSync(target, { recursive: true });
+    chmodSync(target, 0o700);
+    symlinkSync(target, join(root, "alias"));
+    const err = await new IPCClient(join(root, "alias", "g.sock")).connect().then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(SocketDirUnsafeError);
+    expect(String(err)).toContain("(a symbolic link)");
+  });
+
   test("a missing fallback folder dials as usual (the gateway is simply not running)", async () => {
     const t2 = join(root, "t2");
     mkdirSync(t2);
