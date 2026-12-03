@@ -14,9 +14,11 @@ import { join } from "node:path";
 
 import { IPCClient } from "./ipc-transport.js";
 import {
+  assertSocketDirSafe,
   checkPrivateSocketDir,
   defaultPosixSocketDir,
   fallbackDirPath,
+  physicalPath,
   privateSocketDirFor,
   SocketDirUnsafeError,
   socketFolderToCheck,
@@ -210,6 +212,64 @@ describe.skipIf(process.platform === "win32")("checkPrivateSocketDir (real folde
     );
     expect(err).toBeInstanceOf(SocketDirUnsafeError);
     expect(String(err)).toContain("(a symbolic link)");
+  });
+
+  test("a link chain past the kernel's 40-link budget is refused quickly, not walked exponentially", () => {
+    // a1 -> a2/a2 -> ... : each link names the next twice; without one shared budget the walk is 2^n.
+    const chain = join(root, "chain");
+    mkdirSync(chain);
+    // 24 links: under a depth-only limit of 40 (never tripped) yet 2^24 walks; well over the
+    // shared budget of 40, so it throws at once.
+    for (let i = 1; i < 24; i++) symlinkSync(`a${i + 1}/a${i + 1}`, join(chain, `a${i}`));
+    symlinkSync(".", join(chain, "a24"));
+    const t0 = Date.now();
+    expect(() => physicalPath(`${chain}/a1`)).toThrow("ELOOP");
+    expect(Date.now() - t0).toBeLessThan(2000);
+    // The 0.23.0 call shape still compiles; links already followed spend from the same budget.
+    expect(() => physicalPath(`${chain}/a1`, 40)).toThrow("ELOOP");
+  });
+
+  test("a folder that appears between the check and the dial is checked again once connected", () => {
+    const dir = join(root, `late-${euid}`, `nimbus-${euid}`);
+    mkdirSync(dir, { recursive: true });
+    chmodSync(dir, 0o755);
+    const sock = join(dir, "g.sock");
+    const ctx = { platform: process.platform, euid };
+    // Before the dial a missing folder passes; after a successful dial nothing but a private one does.
+    expect(() =>
+      assertSocketDirSafe(join(root, "absent", `nimbus-${euid}`, "s"), ctx),
+    ).not.toThrow();
+    expect(() =>
+      assertSocketDirSafe(join(root, "absent", `nimbus-${euid}`, "s"), ctx, "after"),
+    ).toThrow(SocketDirUnsafeError);
+    expect(() => assertSocketDirSafe(sock, ctx, "after")).toThrow(/mode 755/);
+  });
+
+  test("a refusal after the dial tears the connection down before anything is sent", async () => {
+    const dir = join(root, "listen-ok", `nimbus-${euid}`);
+    mkdirSync(dir, { recursive: true });
+    chmodSync(dir, 0o700);
+    const sock = join(dir, "g.sock");
+    const server = Bun.listen({ unix: sock, socket: { data() {} } });
+    // The folder changes hands in the gap: by the second look it is open to others.
+    class SecondLookForeign extends IPCClient {
+      private looks = 0;
+      protected override socketFolderContext() {
+        this.looks += 1;
+        if (this.looks === 2) chmodSync(dir, 0o755);
+        return { platform: process.platform, euid };
+      }
+    }
+    try {
+      const err = await new SecondLookForeign(sock).connect().then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      expect(err).toBeInstanceOf(SocketDirUnsafeError);
+      expect(String(err)).toContain("(mode 755)");
+    } finally {
+      server.stop(true);
+    }
   });
 
   test("a missing fallback folder dials as usual (the gateway is simply not running)", async () => {

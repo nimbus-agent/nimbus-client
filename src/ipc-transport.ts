@@ -261,9 +261,22 @@ export class IPCClient {
     assertSocketDirSafe(this.socketPath, this.socketFolderContext());
     if (HAS_BUN) {
       await this.connectUnixBun(gen);
-      return;
+    } else {
+      await this.connectUnixNode(gen);
     }
-    await this.connectUnixNode(gen);
+    // And again once connected: a folder another user created between the check and the dial
+    // is caught here, before anything is sent.
+    try {
+      assertSocketDirSafe(this.socketPath, this.socketFolderContext(), "after");
+    } catch (e) {
+      this.connected = false;
+      this.generation += 1;
+      // Destroy, not end(): a half-close would leave the socket open while the peer keeps its side.
+      this.netSocket?.destroy();
+      this.netSocket = null;
+      this.endUnixTransport();
+      throw e;
+    }
   }
 
   private async connectUnixBun(gen: number): Promise<void> {

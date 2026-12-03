@@ -82,10 +82,15 @@ export function checkPrivateSocketDir(dir: string, euid: number): string | undef
  * `p` resolved the way the kernel walks it: each link is followed where it occurs, and `..` steps up
  * from the REAL location reached so far. (`realpathSync`, `.native` included, normalises `..`
  * lexically first under Bun, which is exactly the mismatch this avoids.) Throws on a missing
- * component or a link loop.
+ * component, or after 40 links in all (the kernel's limit).
  */
 export function physicalPath(p: string, depth = 0): string {
-  if (depth > 40) throw new Error("ELOOP");
+  // `depth` (links already followed by the caller) keeps the 0.23.0 call shape; it now spends
+  // from the one budget of 40 rather than bounding recursion alone.
+  return walkPhysical(p, { left: 40 - depth });
+}
+
+function walkPhysical(p: string, budget: { left: number }): string {
   let cur = "/";
   for (const seg of p.split("/")) {
     if (seg === "" || seg === ".") continue;
@@ -95,8 +100,12 @@ export function physicalPath(p: string, depth = 0): string {
     }
     const next = posix.join(cur, seg);
     if (lstatSync(next).isSymbolicLink()) {
+      // One budget for every link followed, as the kernel counts them: a depth limit alone lets
+      // sibling links fan out exponentially before anything reaches it.
+      budget.left -= 1;
+      if (budget.left < 0) throw new Error("ELOOP");
       const target = readlinkSync(next);
-      cur = physicalPath(target.startsWith("/") ? target : `${cur}/${target}`, depth + 1);
+      cur = walkPhysical(target.startsWith("/") ? target : `${cur}/${target}`, budget);
     } else {
       cur = next;
     }
@@ -175,10 +184,15 @@ export class SocketDirUnsafeError extends Error {
 export function assertSocketDirSafe(
   socketPath: string,
   ctx: { platform: NodeJS.Platform; euid: number },
+  when: "before" | "after" = "before",
 ): void {
   const dir = socketFolderToCheck(socketPath, ctx.platform, ctx.euid);
   if (dir === undefined) return;
   const reason = checkPrivateSocketDir(dir, ctx.euid);
-  if (reason === undefined || reason === "missing") return;
+  if (reason === undefined) return;
+  // Before the dial a missing folder only means no gateway is listening, and the dial says so.
+  // After a dial that SUCCEEDED the socket's folder must exist and be ours: one created by another
+  // user in the gap between the two checks is foreign (another user cannot make a folder ours).
+  if (reason === "missing" && when === "before") return;
   throw new SocketDirUnsafeError(socketPath, dir, reason);
 }
