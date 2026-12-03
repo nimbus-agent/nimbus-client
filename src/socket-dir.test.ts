@@ -225,6 +225,8 @@ describe.skipIf(process.platform === "win32")("checkPrivateSocketDir (real folde
     const t0 = Date.now();
     expect(() => physicalPath(`${chain}/a1`)).toThrow("ELOOP");
     expect(Date.now() - t0).toBeLessThan(2000);
+    // The 0.23.0 call shape still compiles; links already followed spend from the same budget.
+    expect(() => physicalPath(`${chain}/a1`, 40)).toThrow("ELOOP");
   });
 
   test("a folder that appears between the check and the dial is checked again once connected", () => {

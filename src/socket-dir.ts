@@ -84,8 +84,10 @@ export function checkPrivateSocketDir(dir: string, euid: number): string | undef
  * lexically first under Bun, which is exactly the mismatch this avoids.) Throws on a missing
  * component, or after 40 links in all (the kernel's limit).
  */
-export function physicalPath(p: string): string {
-  return walkPhysical(p, { left: 40 });
+export function physicalPath(p: string, depth = 0): string {
+  // `depth` (links already followed by the caller) keeps the 0.23.0 call shape; it now spends
+  // from the one budget of 40 rather than bounding recursion alone.
+  return walkPhysical(p, { left: 40 - depth });
 }
 
 function walkPhysical(p: string, budget: { left: number }): string {

@@ -271,7 +271,9 @@ export class IPCClient {
     } catch (e) {
       this.connected = false;
       this.generation += 1;
-      this.endWindowsTransport();
+      // Destroy, not end(): a half-close would leave the socket open while the peer keeps its side.
+      this.netSocket?.destroy();
+      this.netSocket = null;
       this.endUnixTransport();
       throw e;
     }
