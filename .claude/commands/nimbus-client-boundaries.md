@@ -20,14 +20,14 @@ in the other three repos.
 
 ## 1. A `feat` here reaches nobody on its own
 
-Pins verified **2026-10-03**, with `0.18.0` on npm and in `.release-please-manifest.json`.
+Pins verified **2026-12-03**, with `0.19.0` on npm and `0.20.0` (the gateway proof) about to be cut.
 Re-derive the column before relying on it: it sat a full minor behind reality for
 several releases, which is the exact failure this section exists to describe.
 
 | Consumer | Pins | Reality |
 | --- | --- | --- |
-| `Nimbus` — **one site**, `packages/cli/package.json` (the root `package.json` pin was removed as unused in `nimbus-agent/Nimbus#1432`) | `^0.18.0`, lock resolves `0.18.0` | on the latest release; a caret on `0.x` is minor-locked and **cannot** cross to 0.19 |
-| `nimbus-vscode` | `^0.18.0`, lock resolves `0.18.0` | on the latest release; 0.19 will not reach it either |
+| `Nimbus` — **one site**, `packages/cli/package.json` (the root `package.json` pin was removed as unused in `nimbus-agent/Nimbus#1432`) | `^0.19.0` | a caret on `0.x` is minor-locked and **cannot** cross to 0.20; the IPC secrets S3 follow-up moves it |
+| `nimbus-vscode` | `^0.19.0` | 0.20 will not reach it either until its own pin bump |
 | `@nimbus-dev/sdk` (this package's only runtime dep) | `package.json` range `^2.0.0` (the published 0.18.0 still declares `^1.34.0`); floor `1.6.0`, asserted in `scripts/check-package-identity.test.ts` | never `workspace:*`, never add a second runtime dep |
 
 Under `0.x` every `feat` is a **minor** bump, and a caret pin cannot cross a minor —
@@ -323,3 +323,16 @@ abandoned and superseded, never retagged.
   independently. Both have already reddened a good release (0.6.0, 0.6.1). Re-running
   will not turn it green — the version is immutable on npm. Land the fix and cut the
   next version.
+
+## 9. The gateway proof is a fourth copy of shared constants
+
+`src/ipc-proof.ts` duplicates what the Nimbus gateway, the Nimbus CLI and the desktop bridge
+(Rust) also hold: the ten secret-carrying methods, both proof labels, the HMAC layout and the
+key-file name. Nothing in THIS repo can see the others, so the fixed vectors in
+`src/ipc-proof.test.ts` are the contract, and Nimbus's `scripts/ci/ipc-proof-parity.test.ts`
+imports this package's exports (`SECRET_IPC_METHODS`, `PROOF_LABEL_*`, `computeProof`,
+`parseHex32`, `proofKeyFileName`) to hold them equal to the gateway's — so those exports are
+load-bearing for Nimbus CI; removing one breaks it. `connectorAuth()` is the only secret method
+on `NimbusClient`; `ProvingIPCClient` holds the whole list for direct transport users. A
+gateway that adds a secret method changes all four copies in the same release train.
+
