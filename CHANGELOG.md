@@ -2,6 +2,13 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.21.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.20.1...client-v0.21.0) (2026-12-03)
+
+
+### Features
+
+* hold data.export, data.import and federation.pair until the gateway is proven ([#103](https://github.com/nimbus-agent/nimbus-client/issues/103)) ([8505f2c](https://github.com/nimbus-agent/nimbus-client/commit/8505f2c310102ea9cbe40d20006b3226cf3715f3))
+
 ## [0.20.1](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.20.0...client-v0.20.1) (2026-12-03)
 
 
