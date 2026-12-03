@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -156,7 +157,7 @@ describe.skipIf(process.platform === "win32")("checkPrivateSocketDir (real folde
       (e: unknown) => e,
     );
     expect(err).toBeInstanceOf(SocketDirUnsafeError);
-    expect(String(err)).toContain(`${landed} is not a private folder`);
+    expect(String(err)).toContain(`${realpathSync(landed)} is not a private folder`);
   });
 
   test("a folder segment of .. after a link is resolved physically too", () => {
@@ -167,7 +168,7 @@ describe.skipIf(process.platform === "win32")("checkPrivateSocketDir (real folde
     symlinkSync(join(root, "elsewhere-wide", "x"), join(named, "sub"));
     // Lexically the folder is <named>; the kernel lands in <root>/elsewhere-wide.
     expect(traversedSocketFolder(`${named}/sub/../s.sock`, named)).toBe(
-      join(root, "elsewhere-wide"),
+      realpathSync(join(root, "elsewhere-wide")),
     );
   });
 
@@ -182,7 +183,7 @@ describe.skipIf(process.platform === "win32")("checkPrivateSocketDir (real folde
       (e: unknown) => e,
     );
     expect(err).toBeInstanceOf(SocketDirUnsafeError);
-    expect(String(err)).toContain(`${landed} is not a private folder`);
+    expect(String(err)).toContain(`${realpathSync(landed)} is not a private folder`);
   });
 
   test("a missing fallback folder dials as usual (the gateway is simply not running)", async () => {
