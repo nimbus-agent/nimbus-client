@@ -63,6 +63,10 @@ The folder checked is the one the dial actually reaches: a link earlier in the p
   listening there), or `EACCES` when the socket is not accessible. These are the same errors as
   without the check.
 
+The same rules are exported for tools that dial on their own: `socketFolderToCheck(path, platform,
+euid)` names the folder to check (or `undefined`), `checkPrivateSocketDir(dir, euid)` says why it
+is not private, and `assertSocketDirSafe(path, { platform, euid })` throws `SocketDirUnsafeError`.
+
 A socket in a folder with any other name is not checked: `XDG_RUNTIME_DIR`, a set `TMPDIR`, or
 anywhere else you point it.
 
