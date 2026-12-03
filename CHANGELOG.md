@@ -2,6 +2,13 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.23.1](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.23.0...client-v0.23.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* one link budget for physicalPath; check the socket folder again once connected (Nimbus IPC secrets S5) ([#109](https://github.com/nimbus-agent/nimbus-client/issues/109)) ([310b7e7](https://github.com/nimbus-agent/nimbus-client/commit/310b7e70144176e1444cff8ec24d2997c5e7e54a))
+
 ## [0.23.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.22.0...client-v0.23.0) (2026-12-03)
 
 
