@@ -171,6 +171,20 @@ describe.skipIf(process.platform === "win32")("checkPrivateSocketDir (real folde
     );
   });
 
+  test("a path whose text names another folder but whose link lands in nimbus-<euid> is checked", async () => {
+    const landed = join(root, "deep", `nimbus-${euid}`);
+    mkdirSync(join(landed, "x"), { recursive: true });
+    chmodSync(landed, 0o755);
+    symlinkSync(join(landed, "x"), join(root, "hop"));
+    // Text: <root>/hop/.. → <root> (not a nimbus folder); kernel: <landed>.
+    const err = await new IPCClient(`${root}/hop/../g.sock`).connect().then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(SocketDirUnsafeError);
+    expect(String(err)).toContain(`${landed} is not a private folder`);
+  });
+
   test("a missing fallback folder dials as usual (the gateway is simply not running)", async () => {
     const t2 = join(root, "t2");
     mkdirSync(t2);

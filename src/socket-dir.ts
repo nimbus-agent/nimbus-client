@@ -124,6 +124,25 @@ export function traversedSocketFolder(socketPath: string, lexical: string): stri
   }
 }
 
+/**
+ * The folder to check before dialling `socketPath`, or `undefined` when none: the folder the dial
+ * actually reaches, when either it or the folder the path text names is a private-socket folder
+ * (`nimbus-<euid>`). Both, because a link can make the text name one folder and the dial reach the
+ * other.
+ */
+export function socketFolderToCheck(
+  socketPath: string,
+  platform: NodeJS.Platform,
+  euid: number,
+): string | undefined {
+  if (platform !== "linux" && platform !== "darwin") return undefined;
+  const lexical = posix.dirname(posix.resolve(socketPath));
+  const physical = traversedSocketFolder(socketPath, lexical);
+  const named = (dir: string): boolean =>
+    privateSocketDirFor(posix.join(dir, "s"), platform, euid) !== undefined;
+  return named(lexical) || named(physical) ? physical : undefined;
+}
+
 /** A socket folder another user may control. The message names paths only, never contents. */
 export class SocketDirUnsafeError extends Error {
   constructor(socketPath: string, dir: string, reason: string) {
@@ -141,9 +160,8 @@ export function assertSocketDirSafe(
   socketPath: string,
   ctx: { platform: NodeJS.Platform; euid: number },
 ): void {
-  const lexical = privateSocketDirFor(socketPath, ctx.platform, ctx.euid);
-  if (lexical === undefined) return;
-  const dir = traversedSocketFolder(socketPath, lexical);
+  const dir = socketFolderToCheck(socketPath, ctx.platform, ctx.euid);
+  if (dir === undefined) return;
   const reason = checkPrivateSocketDir(dir, ctx.euid);
   if (reason === undefined || reason === "missing") return;
   throw new SocketDirUnsafeError(socketPath, dir, reason);
