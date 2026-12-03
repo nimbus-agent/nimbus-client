@@ -20,7 +20,7 @@ import { NimbusClient, IPCClient, discoverSocketPath } from "@nimbus-dev/client"
 // Resolves the running gateway's endpoint: the `gateway.json` state file first,
 // else the per-platform default (`\\.\pipe\nimbus-gateway` on Windows,
 // `$TMPDIR/nimbus-gateway.sock` on macOS, `$XDG_RUNTIME_DIR/nimbus-gateway.sock`
-// on Linux).
+// on Linux; see "Socket location" below when those variables are unset).
 const { socketPath } = await discoverSocketPath();
 
 const client = await NimbusClient.open({
@@ -39,6 +39,22 @@ file leaves discovery on the platform default):
 ```typescript
 const { socketPath } = await discoverSocketPath({ override: "/tmp/nimbus-gateway.sock" });
 ```
+
+### Socket location
+
+When `XDG_RUNTIME_DIR` (Linux) or `TMPDIR` (macOS) is unset or empty, the gateway listens in a
+private folder instead of the shared temp folder: `<os.tmpdir()>/nimbus-<uid>/nimbus-gateway.sock`
+on Linux, `/tmp/nimbus-<uid>/nimbus-gateway.sock` on macOS (`<uid>` is the effective uid). The
+gateway creates it with mode `0700`. Another local user could create that folder first, so before
+every connect and reconnect `IPCClient` checks it, whichever way the path was chosen: it must be a
+real folder (not a symbolic link), owned by this process's effective uid, with mode `0700`.
+Otherwise `connect()` rejects with `SocketDirUnsafeError`, whose message names the folder and the
+fix. Folders you or the OS chose (`XDG_RUNTIME_DIR`, a set `TMPDIR`) are not checked.
+
+From 0.22.0, `getNimbusPaths().socketPath` names that folder. An app on an earlier version that
+dials `getNimbusPaths().socketPath` directly, instead of `discoverSocketPath()`, misses a current
+gateway on such a machine. `discoverSocketPath()` keeps working, because it reads the running
+gateway's `gateway.json` first.
 
 `NimbusClient` and `MockClient` both implement `NimbusClientLike`, so you can type
 against the interface and swap the in-memory `MockClient` into unit tests when no

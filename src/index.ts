@@ -172,6 +172,13 @@ export {
 } from "./nimbus-client.js";
 export { getNimbusPaths, type NimbusPaths } from "./paths.js";
 export { ProvingIPCClient, type ProvingIPCClientOptions } from "./proving-ipc-client.js";
+export {
+  checkPrivateSocketDir,
+  defaultPosixSocketDir,
+  fallbackDirPath,
+  privateSocketDirFor,
+  SocketDirUnsafeError,
+} from "./socket-dir.js";
 export type {
   AskStreamHandle,
   AskStreamOptions,

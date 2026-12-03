@@ -5,9 +5,11 @@
 
 import { randomUUID } from "node:crypto";
 import net from "node:net";
-import { platform } from "node:os";
+import { platform, tmpdir } from "node:os";
 
 import { NdjsonLineReader } from "@nimbus-dev/sdk/ipc";
+
+import { assertSocketDirSafe } from "./socket-dir.js";
 
 const HAS_BUN = (globalThis as { Bun?: unknown }).Bun !== undefined;
 
@@ -246,7 +248,21 @@ export class IPCClient {
     });
   }
 
+  /**
+   * What the private-socket-folder check runs against (Nimbus IPC secrets S5): the platform, the
+   * effective uid and `os.tmpdir()`. A seam for tests; production never overrides it.
+   */
+  protected socketFolderContext(): { platform: NodeJS.Platform; euid: number; tmp: string } {
+    return {
+      platform: platform(),
+      euid: process.geteuid?.() ?? process.getuid?.() ?? 0,
+      tmp: tmpdir(),
+    };
+  }
+
   private async connectUnix(gen: number): Promise<void> {
+    // Before either dial (Bun or node), on every connect and reconnect.
+    assertSocketDirSafe(this.socketPath, this.socketFolderContext());
     if (HAS_BUN) {
       await this.connectUnixBun(gen);
       return;
