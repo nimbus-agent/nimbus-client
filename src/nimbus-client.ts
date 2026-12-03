@@ -97,7 +97,8 @@ export type NimbusClientOptions = {
   /**
    * The gateway's proof key file, which `connectorAuth` proves the gateway against before it
    * sends a secret. Default: beside the gateway's data (`getNimbusPaths().dataDir`). Pass it for
-   * a gateway whose data dir this package does not derive — a demo gateway (`NIMBUS_DEMO=1`).
+   * a gateway whose data dir this package does not derive. (A demo gateway, `NIMBUS_DEMO=1`,
+   * refuses `connector.auth` outright.)
    */
   keyPath?: string;
 };

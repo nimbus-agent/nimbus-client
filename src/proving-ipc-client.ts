@@ -17,7 +17,7 @@ export type ProvingIPCClientOptions = IPCClientOptions & {
   /**
    * The gateway's proof key file. Default: `<dataDir>/ipc-proof-<id>.key` beside the gateway's
    * data (`getNimbusPaths().dataDir`). Pass it for a gateway whose data dir this package does not
-   * derive — a demo gateway (`NIMBUS_DEMO=1`).
+   * derive. (A demo gateway, `NIMBUS_DEMO=1`, accepts no credentials at all.)
    */
   keyPath?: string;
   /** Budget for each of the proof's two requests (default 10 s). */
@@ -41,6 +41,8 @@ export class ProvingIPCClient extends IPCClient {
   private readonly resolveDataDir: () => string;
   private readonly proofTimeoutMs: number;
   private proof: Promise<void> | undefined;
+  /** The connection `proof` was made on: a proof never counts on any other. */
+  private proofGeneration = -1;
 
   constructor(socketPath: string, opts: ProvingIPCClientOptions = {}) {
     const { keyPath, proofTimeoutMs, resolveDataDir, ...base } = opts;
@@ -58,7 +60,7 @@ export class ProvingIPCClient extends IPCClient {
 
   override async call<T>(method: string, params?: unknown): Promise<T> {
     // Disconnected: let the transport say so, without reading a key or proving anything.
-    if (SECRET_IPC_METHODS.has(method) && this.isConnected) {
+    if (SECRET_IPC_METHODS.has(method) && this.transportConnected) {
       await this.ensureProven();
     }
     return super.call<T>(method, params);
@@ -70,7 +72,13 @@ export class ProvingIPCClient extends IPCClient {
   }
 
   private ensureProven(): Promise<void> {
+    // Tied to the connection, not only to close events: a connection that went away without its
+    // close reaching onClose (a framing teardown, then a quick reconnect) must not keep its proof.
+    if (this.proof !== undefined && this.proofGeneration !== this.transportGeneration) {
+      this.proof = undefined;
+    }
     if (this.proof === undefined) {
+      this.proofGeneration = this.transportGeneration;
       const attempt = this.runProof();
       this.proof = attempt;
       // A failed attempt is forgotten only if it is still the current one: a newer proof
@@ -83,14 +91,17 @@ export class ProvingIPCClient extends IPCClient {
   }
 
   private runProof(): Promise<void> {
-    const generation = this.connectionGeneration;
+    const generation = this.transportGeneration;
     return proveGateway(
       {
         call: (method, params) => super.call<unknown>(method, params),
         readKey: () => this.readKey(),
-        // Only the connection this proof ran on is closed, never a newer one.
+        // Only the connection this proof ran on is closed, never a newer one — and closed as a
+        // failure, so close handlers (streams on this connection) run.
         disconnect: async () => {
-          if (this.connectionGeneration === generation) await this.disconnect();
+          if (this.transportGeneration !== generation) return;
+          this.proof = undefined;
+          this.abortConnection(new Error("IPC connection closed: the gateway proof failed"));
         },
         isTimeout: (e) => e instanceof Error && e.message.startsWith("IPC request timed out"),
       },

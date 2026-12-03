@@ -143,8 +143,11 @@ try {
 ```
 
 - The key file is found beside the gateway's data (`getNimbusPaths().dataDir`). For a gateway
-  whose data dir this package does not derive — a demo gateway (`NIMBUS_DEMO=1`) — pass
-  `keyPath` to `NimbusClient.open`.
+  whose data dir this package does not derive, pass `keyPath` to `NimbusClient.open`. (A demo
+  gateway, `NIMBUS_DEMO=1`, refuses credentials outright.)
+- After `impostor`, `restarted` or `no-answer` the connection is closed, as if it had died:
+  pending calls reject and `onClose` handlers (open streams) run. A `NimbusClient` cannot
+  reconnect, so open a new one.
 - **Behaviour change in 0.20:** against a gateway older than the proof, `connectorAuth()` now
   rejects with `outdated` or `key-missing` instead of sending the token; restarting the gateway
   fixes it.

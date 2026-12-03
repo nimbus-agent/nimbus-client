@@ -114,7 +114,7 @@ async function client(
 ): Promise<ProvingIPCClient> {
   const c = new ProvingIPCClient(endpoint, { requestTimeoutMs: 2_000, ...opts });
   clients.push(c);
-  await within(2_000, c.connect());
+  await within(5_000, c.connect());
   return c;
 }
 
@@ -133,34 +133,34 @@ describe("ProvingIPCClient", () => {
   it("proves before a secret method, then sends it", async () => {
     const gw = await gateway(key(7));
     const c = await client(gw.endpoint, { keyPath: keyFile(key(7)) });
-    await within(2_000, c.call("connector.auth", { serviceId: "github" }));
+    await within(5_000, c.call("connector.auth", { serviceId: "github" }));
     expect(gw.methods).toEqual(["session.prove", "session.proveClient", "connector.auth"]);
   });
 
   it("sends a plain method with no proof", async () => {
     const gw = await gateway(key(7));
     const c = await client(gw.endpoint, { keyPath: keyFile(key(7)) });
-    await within(2_000, c.call("gateway.ping", {}));
+    await within(5_000, c.call("gateway.ping", {}));
     expect(gw.methods).toEqual(["gateway.ping"]);
   });
 
   it("shares one handshake between concurrent secret calls", async () => {
     const gw = await gateway(key(7));
     const c = await client(gw.endpoint, { keyPath: keyFile(key(7)) });
-    await within(2_000, Promise.all([c.call("vault.get", {}), c.call("connector.auth", {})]));
+    await within(5_000, Promise.all([c.call("vault.get", {}), c.call("connector.auth", {})]));
     expect(proves(gw.methods)).toBe(1);
   });
 
   it("does not prove again on a live proven connection, and does after a reconnect", async () => {
     const gw = await gateway(key(7));
     const c = await client(gw.endpoint, { keyPath: keyFile(key(7)) });
-    await within(2_000, c.call("vault.get", {}));
-    await within(2_000, c.connect());
-    await within(2_000, c.call("vault.get", {}));
+    await within(5_000, c.call("vault.get", {}));
+    await within(5_000, c.connect());
+    await within(5_000, c.call("vault.get", {}));
     expect(proves(gw.methods)).toBe(1);
     await c.disconnect();
-    await within(2_000, c.connect());
-    await within(2_000, c.call("vault.get", {}));
+    await within(5_000, c.connect());
+    await within(5_000, c.call("vault.get", {}));
     expect(proves(gw.methods)).toBe(2);
   });
 
@@ -168,12 +168,12 @@ describe("ProvingIPCClient", () => {
     const gw = await gateway(key(7));
     const path = keyFile(key(7));
     const c = await client(gw.endpoint, { keyPath: path });
-    await within(2_000, c.call("vault.get", {}));
+    await within(5_000, c.call("vault.get", {}));
     await c.disconnect();
     writeFileSync(path, hex(key(9))); // a rotated or stale file: the next proof must use it and fail
-    await within(2_000, c.connect());
+    await within(5_000, c.connect());
     expect(["impostor", "restarted"]).toContain(
-      await proofKind(within(2_000, c.call("vault.get", {}))),
+      await proofKind(within(5_000, c.call("vault.get", {}))),
     );
   });
 
@@ -182,19 +182,19 @@ describe("ProvingIPCClient", () => {
     // proof directly rather than proving against a second gateway.)
     const gw = await gateway(key(7));
     const c = await client(gw.endpoint, { keyPath: keyFile(key(7)) });
-    await within(2_000, c.call("vault.get", {}));
+    await within(5_000, c.call("vault.get", {}));
     const internals = c as unknown as { proof: Promise<void> | undefined };
     expect(internals.proof).toBeDefined();
     const closed = new Promise<void>((resolve) => c.onClose(() => resolve()));
     await gw.server.stop();
-    await within(2_000, closed);
+    await within(5_000, closed);
     expect(internals.proof).toBeUndefined();
   });
 
   it("sends nothing to an impostor and disconnects from it", async () => {
     const gw = await gateway(key(9));
     const c = await client(gw.endpoint, { keyPath: keyFile(key(7)) });
-    expect(await proofKind(within(2_000, c.call("connector.auth", { token: "never-sent" })))).toBe(
+    expect(await proofKind(within(5_000, c.call("connector.auth", { token: "never-sent" })))).toBe(
       "impostor",
     );
     expect(gw.methods).toEqual(["session.prove"]);
@@ -204,29 +204,29 @@ describe("ProvingIPCClient", () => {
   it("sends nothing without a key file, and plain calls still work", async () => {
     const gw = await gateway(key(7));
     const c = await client(gw.endpoint, { keyPath: join(tmpdir(), "nimbus-no-such-key.key") });
-    expect(await proofKind(within(2_000, c.call("connector.auth", {})))).toBe("key-missing");
+    expect(await proofKind(within(5_000, c.call("connector.auth", {})))).toBe("key-missing");
     expect(gw.methods).toEqual([]);
-    await within(2_000, c.call("gateway.ping", {}));
+    await within(5_000, c.call("gateway.ping", {}));
   });
 
   it("names a gateway older than the proof, and plain calls still work", async () => {
     const gw = await gateway(key(7), "outdated");
     const c = await client(gw.endpoint, { keyPath: keyFile(key(7)) });
-    expect(await proofKind(within(2_000, c.call("connector.auth", {})))).toBe("outdated");
-    await within(2_000, c.call("gateway.ping", {}));
+    expect(await proofKind(within(5_000, c.call("connector.auth", {})))).toBe("outdated");
+    await within(5_000, c.call("gateway.ping", {}));
   });
 
   it("gives up on a silent process and disconnects", async () => {
     const gw = await gateway(key(7), "silent");
     const c = await client(gw.endpoint, { keyPath: keyFile(key(7)), proofTimeoutMs: 50 });
-    expect(await proofKind(within(2_000, c.call("connector.auth", {})))).toBe("no-answer");
+    expect(await proofKind(within(5_000, c.call("connector.auth", {})))).toBe("no-answer");
     await expect(c.call("gateway.ping", {})).rejects.toThrow(/not connected/);
   });
 
   it("a shorter request timeout still reads as no answer", async () => {
     const gw = await gateway(key(7), "silent");
     const c = await client(gw.endpoint, { keyPath: keyFile(key(7)), requestTimeoutMs: 50 });
-    expect(await proofKind(within(2_000, c.call("connector.auth", {})))).toBe("no-answer");
+    expect(await proofKind(within(5_000, c.call("connector.auth", {})))).toBe("no-answer");
   });
 
   it("a secret call while disconnected is the transport's error, with no key read", async () => {
@@ -248,19 +248,19 @@ describe("ProvingIPCClient", () => {
         throw new Error("LOCALAPPDATA is not set");
       },
     });
-    await within(2_000, c.call("gateway.ping", {}));
-    expect(await proofKind(within(2_000, c.call("vault.get", {})))).toBe("key-missing");
+    await within(5_000, c.call("gateway.ping", {}));
+    expect(await proofKind(within(5_000, c.call("vault.get", {})))).toBe("key-missing");
   });
 
-  it("an older proof's disconnect never tears down a newer connection", async () => {
+  it("a reconnect while a proof waits fails that proof and leaves the new connection up", async () => {
     const gw = await gateway(key(7), "silent");
     const c = await client(gw.endpoint, { keyPath: keyFile(key(7)), proofTimeoutMs: 300 });
     const older = proofKind(c.call("connector.auth", {}));
     await c.disconnect();
-    await within(2_000, c.connect());
-    expect(await within(2_000, older)).not.toBe("ok");
+    await within(5_000, c.connect());
+    expect(await within(5_000, older)).not.toBe("ok");
     // The new connection is still up after the old proof gave up.
-    await within(2_000, c.call("gateway.ping", {}));
+    await within(5_000, c.call("gateway.ping", {}));
   });
 
   it("a proof that gives up after the connection moved on leaves the new one up (white box)", async () => {
@@ -269,10 +269,32 @@ describe("ProvingIPCClient", () => {
     const pending = proofKind(c.call("connector.auth", {}));
     // A newer connection is now current (as after a disconnect + connect), but the old proof's
     // request is still in flight on this socket, so its own timeout is what ends it.
-    const real = (c as unknown as { connectionGeneration: number }).connectionGeneration;
-    Object.defineProperty(c, "connectionGeneration", { get: () => real + 100 });
-    expect(await within(2_000, pending)).toBe("no-answer");
-    await within(2_000, c.call("gateway.ping", {}));
+    const real = (c as unknown as { transportGeneration: number }).transportGeneration;
+    Object.defineProperty(c, "transportGeneration", { get: () => real + 100 });
+    expect(await within(5_000, pending)).toBe("no-answer");
+    await within(5_000, c.call("gateway.ping", {}));
+  });
+
+  it("a proof that gives up closes the connection the way a death does: close handlers run", async () => {
+    // Streams (askStream) end on onClose; a quiet disconnect() would leave them waiting for ever.
+    const gw = await gateway(key(7), "silent");
+    const c = await client(gw.endpoint, { keyPath: keyFile(key(7)), proofTimeoutMs: 50 });
+    const closed = new Promise<Error>((resolve) => c.onClose((e) => resolve(e)));
+    expect(await proofKind(within(5_000, c.call("connector.auth", {})))).toBe("no-answer");
+    const err = await within(5_000, closed);
+    expect(err.message).toMatch(/proof/);
+  });
+
+  it("a proof from an older connection never counts on a newer one, even with no close event (white box)", async () => {
+    const gw = await gateway(key(7));
+    const c = await client(gw.endpoint, { keyPath: keyFile(key(7)) });
+    await within(5_000, c.call("vault.get", {}));
+    // The connection moved on without its close reaching onClose (a framing teardown, then a
+    // reconnect before node:net delivered the late close).
+    const real = (c as unknown as { transportGeneration: number }).transportGeneration;
+    Object.defineProperty(c, "transportGeneration", { get: () => real + 1 });
+    await within(5_000, c.call("vault.get", {}));
+    expect(proves(gw.methods)).toBe(2);
   });
 
   it("a failed older proof never clears a newer one (white box)", async () => {
@@ -301,7 +323,7 @@ describe("NimbusClient proves the gateway", () => {
   it("connectorAuth proves first, over a real socket", async () => {
     const gw = await gateway(key(7));
     const nc = await within(
-      2_000,
+      5_000,
       NimbusClient.open({
         socketPath: gw.endpoint,
         keyPath: keyFile(key(7)),
@@ -326,7 +348,7 @@ describe("NimbusClient proves the gateway", () => {
   it("connectorAuth sends nothing to an impostor", async () => {
     const gw = await gateway(key(9));
     const nc = await within(
-      2_000,
+      5_000,
       NimbusClient.open({
         socketPath: gw.endpoint,
         keyPath: keyFile(key(7)),

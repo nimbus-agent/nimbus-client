@@ -156,7 +156,7 @@ export class IPCClient {
   }
 
   /** For subclasses: whether a connection is up (read-only view of the transport's state). */
-  protected get isConnected(): boolean {
+  protected get transportConnected(): boolean {
     return this.connected;
   }
 
@@ -164,8 +164,25 @@ export class IPCClient {
    * For subclasses: which connection is current. Every `connect()` and `disconnect()` moves it,
    * so a value captured earlier that no longer matches names a connection that is gone.
    */
-  protected get connectionGeneration(): number {
+  protected get transportGeneration(): number {
     return this.generation;
+  }
+
+  /**
+   * For subclasses: end the current connection as a failure, not a caller's choice — pending calls
+   * reject with `err` and the {@link onClose} handlers run with it, exactly as when the socket
+   * dies. (`disconnect()` deliberately runs no close handler; a subclass that drops a connection
+   * on its own must not leave a stream waiting on one.)
+   */
+  protected abortConnection(err: Error): void {
+    if (!this.connected) return;
+    this.connected = false;
+    // The torn-down socket's late events now belong to no connection.
+    this.generation += 1;
+    this.failAll(err);
+    this.endWindowsTransport();
+    this.endUnixTransport();
+    this.notifyClosed(err);
   }
 
   async connect(): Promise<void> {

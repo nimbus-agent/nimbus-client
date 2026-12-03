@@ -85,17 +85,18 @@ export type GatewayProofErrorKind =
 /** Fixed text per kind: no path, key, nonce or proof — library errors end up in logs. */
 const MESSAGES: Readonly<Record<GatewayProofErrorKind, string>> = {
   "key-missing":
-    "Could not verify the Nimbus gateway: its proof key is missing or unreadable, so the secret was not sent. If the gateway was started by an older Nimbus, restart it (nimbus stop, then nimbus start). A demo gateway needs the keyPath option.",
+    "Could not verify the Nimbus gateway: its proof key is missing or unreadable, so the secret was not sent. If the gateway was started by an older Nimbus, restart it (nimbus stop, then nimbus start). If the gateway keeps its data somewhere else, pass the keyPath option.",
   impostor:
-    "Something other than your Nimbus gateway is answering on the gateway's socket. The secret was not sent.",
-  restarted: "The Nimbus gateway restarted while connecting. The secret was not sent; try again.",
+    "Something other than your Nimbus gateway is answering on the gateway's socket. The secret was not sent and the connection was closed.",
+  restarted:
+    "The Nimbus gateway restarted while connecting. The secret was not sent and the connection was closed; reconnect (open a new client) and try again.",
   refused: "The Nimbus gateway refused the proof. The secret was not sent.",
   unavailable:
     'The Nimbus gateway could not publish its proof key; its log says why, on a line starting "ipc proof: unavailable". The secret was not sent.',
   outdated:
     "The Nimbus gateway running now predates the proof, so the secret was not sent. Restart it (nimbus stop, then nimbus start).",
   "no-answer":
-    "The process on the gateway's socket did not answer the proof in time. The secret was not sent.",
+    "The process on the gateway's socket did not answer the proof in time. The secret was not sent and the connection was closed.",
   "connection-lost":
     "The connection to the Nimbus gateway closed during the proof. The secret was not sent.",
 };
