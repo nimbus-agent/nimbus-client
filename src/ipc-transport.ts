@@ -258,12 +258,24 @@ export class IPCClient {
 
   private async connectUnix(gen: number): Promise<void> {
     // Before either dial (Bun or node), on every connect and reconnect.
-    assertSocketDirSafe(this.socketPath, this.socketFolderContext());
+    const ctx = this.socketFolderContext();
+    assertSocketDirSafe(this.socketPath, ctx);
     if (HAS_BUN) {
       await this.connectUnixBun(gen);
-      return;
+    } else {
+      await this.connectUnixNode(gen);
     }
-    await this.connectUnixNode(gen);
+    // And again once connected: a folder another user created between the check and the dial
+    // is caught here, before anything is sent.
+    try {
+      assertSocketDirSafe(this.socketPath, ctx, "after");
+    } catch (e) {
+      this.connected = false;
+      this.generation += 1;
+      this.endWindowsTransport();
+      this.endUnixTransport();
+      throw e;
+    }
   }
 
   private async connectUnixBun(gen: number): Promise<void> {

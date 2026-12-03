@@ -14,9 +14,11 @@ import { join } from "node:path";
 
 import { IPCClient } from "./ipc-transport.js";
 import {
+  assertSocketDirSafe,
   checkPrivateSocketDir,
   defaultPosixSocketDir,
   fallbackDirPath,
+  physicalPath,
   privateSocketDirFor,
   SocketDirUnsafeError,
   socketFolderToCheck,
@@ -210,6 +212,35 @@ describe.skipIf(process.platform === "win32")("checkPrivateSocketDir (real folde
     );
     expect(err).toBeInstanceOf(SocketDirUnsafeError);
     expect(String(err)).toContain("(a symbolic link)");
+  });
+
+  test("a link chain past the kernel's 40-link budget is refused quickly, not walked exponentially", () => {
+    // a1 -> a2/a2 -> ... : each link names the next twice; without one shared budget the walk is 2^n.
+    const chain = join(root, "chain");
+    mkdirSync(chain);
+    // 24 links: under a depth-only limit of 40 (never tripped) yet 2^24 walks; well over the
+    // shared budget of 40, so it throws at once.
+    for (let i = 1; i < 24; i++) symlinkSync(`a${i + 1}/a${i + 1}`, join(chain, `a${i}`));
+    symlinkSync(".", join(chain, "a24"));
+    const t0 = Date.now();
+    expect(() => physicalPath(`${chain}/a1`)).toThrow("ELOOP");
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+
+  test("a folder that appears between the check and the dial is checked again once connected", () => {
+    const dir = join(root, `late-${euid}`, `nimbus-${euid}`);
+    mkdirSync(dir, { recursive: true });
+    chmodSync(dir, 0o755);
+    const sock = join(dir, "g.sock");
+    const ctx = { platform: process.platform, euid };
+    // Before the dial a missing folder passes; after a successful dial nothing but a private one does.
+    expect(() =>
+      assertSocketDirSafe(join(root, "absent", `nimbus-${euid}`, "s"), ctx),
+    ).not.toThrow();
+    expect(() =>
+      assertSocketDirSafe(join(root, "absent", `nimbus-${euid}`, "s"), ctx, "after"),
+    ).toThrow(SocketDirUnsafeError);
+    expect(() => assertSocketDirSafe(sock, ctx, "after")).toThrow(/mode 755/);
   });
 
   test("a missing fallback folder dials as usual (the gateway is simply not running)", async () => {
