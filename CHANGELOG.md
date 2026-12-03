@@ -2,6 +2,13 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.22.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.21.0...client-v0.22.0) (2026-12-03)
+
+
+### Features
+
+* check the private socket folder before dialling (Nimbus IPC secrets S5) ([#105](https://github.com/nimbus-agent/nimbus-client/issues/105)) ([72bb931](https://github.com/nimbus-agent/nimbus-client/commit/72bb931638ab2137803c3143dd75d829b78665a8))
+
 ## [0.21.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.20.1...client-v0.21.0) (2026-12-03)
 
 
