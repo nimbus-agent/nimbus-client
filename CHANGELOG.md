@@ -2,6 +2,13 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.20.1](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.20.0...client-v0.20.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* a gateway error that says it timed out is a refusal; re-check the connection before a secret ([#101](https://github.com/nimbus-agent/nimbus-client/issues/101)) ([4e3360b](https://github.com/nimbus-agent/nimbus-client/commit/4e3360b0da31057784371892d9f40101475340d4))
+
 ## [0.20.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.19.0...client-v0.20.0) (2026-12-03)
 
 
