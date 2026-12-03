@@ -19,6 +19,7 @@ import {
   fallbackDirPath,
   privateSocketDirFor,
   SocketDirUnsafeError,
+  socketFolderToCheck,
   traversedSocketFolder,
 } from "./socket-dir.js";
 
@@ -72,6 +73,18 @@ describe("socket folder derivation (S5 parity table)", () => {
     // macOS volumes are case-insensitive by default: a case variant names the same folder.
     expect(mac("/tmp/NIMBUS-501/x.sock")).toBe("/tmp/NIMBUS-501");
     expect(privateSocketDirFor(String.raw`\\.\pipe\nimbus-gateway`, "win32", 0)).toBeUndefined();
+  });
+});
+
+describe("socketFolderToCheck when nothing on the path resolves", () => {
+  test("a path whose folders do not exist is judged by its text alone", () => {
+    expect(socketFolderToCheck("/no-such-root-s5/a/g.sock", "linux", 1000)).toBeUndefined();
+    expect(socketFolderToCheck("/no-such-root-s5/nimbus-1000/g.sock", "linux", 1000)).toBe(
+      "/no-such-root-s5/nimbus-1000",
+    );
+    expect(socketFolderToCheck("/no-such-root-s5/nimbus-1000/g.sock", "win32", 1000)).toBe(
+      undefined,
+    );
   });
 });
 
@@ -184,6 +197,19 @@ describe.skipIf(process.platform === "win32")("checkPrivateSocketDir (real folde
     );
     expect(err).toBeInstanceOf(SocketDirUnsafeError);
     expect(String(err)).toContain(`${realpathSync(landed)} is not a private folder`);
+  });
+
+  test("a link AT the folder that points at a nimbus-<euid> folder is refused, not skipped", async () => {
+    const target = join(root, "target", `nimbus-${euid}`);
+    mkdirSync(target, { recursive: true });
+    chmodSync(target, 0o700);
+    symlinkSync(target, join(root, "alias"));
+    const err = await new IPCClient(join(root, "alias", "g.sock")).connect().then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(SocketDirUnsafeError);
+    expect(String(err)).toContain("(a symbolic link)");
   });
 
   test("a missing fallback folder dials as usual (the gateway is simply not running)", async () => {
