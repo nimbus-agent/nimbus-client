@@ -327,7 +327,7 @@ abandoned and superseded, never retagged.
 ## 9. The gateway proof is a fourth copy of shared constants
 
 `src/ipc-proof.ts` duplicates what the Nimbus gateway, the Nimbus CLI and the desktop bridge
-(Rust) also hold: the ten secret-carrying methods, both proof labels, the HMAC layout and the
+(Rust) also hold: the secret-carrying methods (thirteen since 0.21), both proof labels, the HMAC layout and the
 key-file name. Nothing in THIS repo can see the others, so the fixed vectors in
 `src/ipc-proof.test.ts` are the contract, and Nimbus's `scripts/ci/ipc-proof-parity.test.ts`
 imports this package's exports (`SECRET_IPC_METHODS`, `PROOF_LABEL_*`, `computeProof`,
