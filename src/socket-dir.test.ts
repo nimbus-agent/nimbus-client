@@ -243,6 +243,33 @@ describe.skipIf(process.platform === "win32")("checkPrivateSocketDir (real folde
     expect(() => assertSocketDirSafe(sock, ctx, "after")).toThrow(/mode 755/);
   });
 
+  test("a refusal after the dial tears the connection down before anything is sent", async () => {
+    const dir = join(root, "listen-ok", `nimbus-${euid}`);
+    mkdirSync(dir, { recursive: true });
+    chmodSync(dir, 0o700);
+    const sock = join(dir, "g.sock");
+    const server = Bun.listen({ unix: sock, socket: { data() {} } });
+    // The folder changes hands in the gap: by the second look it is open to others.
+    class SecondLookForeign extends IPCClient {
+      private looks = 0;
+      protected override socketFolderContext() {
+        this.looks += 1;
+        if (this.looks === 2) chmodSync(dir, 0o755);
+        return { platform: process.platform, euid };
+      }
+    }
+    try {
+      const err = await new SecondLookForeign(sock).connect().then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      expect(err).toBeInstanceOf(SocketDirUnsafeError);
+      expect(String(err)).toContain("(mode 755)");
+    } finally {
+      server.stop(true);
+    }
+  });
+
   test("a missing fallback folder dials as usual (the gateway is simply not running)", async () => {
     const t2 = join(root, "t2");
     mkdirSync(t2);
