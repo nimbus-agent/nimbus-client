@@ -20,19 +20,6 @@ import {
   SocketDirUnsafeError,
 } from "./socket-dir.js";
 
-/** An `IPCClient` whose fallback folder is computed against a test temp folder (Linux rules). */
-class TestClient extends IPCClient {
-  constructor(
-    path: string,
-    private readonly tmp: string,
-  ) {
-    super(path);
-  }
-  protected override socketFolderContext() {
-    return { platform: "linux" as const, euid: process.geteuid?.() ?? 0, tmp: this.tmp };
-  }
-}
-
 const env =
   (o: Record<string, string>) =>
   (k: string): string | undefined =>
@@ -62,29 +49,27 @@ describe("socket folder derivation (S5 parity table)", () => {
     expect(fallbackDirPath("darwin", 501, "/var/x")).toBe("/tmp/nimbus-501");
   });
 
-  test("which socket paths sit in the fallback folder", () => {
-    const linux = (p: string, tmp = "/tmp") => privateSocketDirFor(p, "linux", 1000, tmp);
+  test("which socket paths are checked: any folder named exactly nimbus-<euid>", () => {
+    const linux = (p: string) => privateSocketDirFor(p, "linux", 1000);
     expect(linux("/tmp/nimbus-1000/nimbus-gateway.sock")).toBe("/tmp/nimbus-1000");
-    expect(linux("/var/tmp/nimbus-1000/nimbus-gateway.sock", "/var/tmp")).toBe(
-      "/var/tmp/nimbus-1000",
-    );
+    // Whatever TMPDIR the gateway used: the client need not agree on the temp folder.
+    expect(linux("/var/tmp/nimbus-1000/nimbus-gateway.sock")).toBe("/var/tmp/nimbus-1000");
+    expect(linux("/home/u/nimbus-1000/x.sock")).toBe("/home/u/nimbus-1000");
     expect(linux("/run/user/1000/nimbus-gateway.sock")).toBeUndefined();
     expect(linux("/tmp/nimbus-1000/./x.sock")).toBe("/tmp/nimbus-1000");
     expect(linux("/tmp/nimbus-1000/../nimbus-1000/x.sock")).toBe("/tmp/nimbus-1000");
     expect(linux("/tmp/nimbus-1000/nimbus-gateway-demo-abc123.sock")).toBe("/tmp/nimbus-1000");
     expect(linux("/tmp/nimbus-1001/x.sock")).toBeUndefined();
-    const mac = (p: string) => privateSocketDirFor(p, "darwin", 501, "/var/x");
+    expect(linux("/tmp/nimbus-10000/x.sock")).toBeUndefined();
+    // Linux is case-sensitive: a case variant is a different folder.
+    expect(linux("/tmp/NIMBUS-1000/x.sock")).toBeUndefined();
+    const mac = (p: string) => privateSocketDirFor(p, "darwin", 501);
     expect(mac("/tmp/nimbus-501/nimbus-gateway.sock")).toBe("/tmp/nimbus-501");
     expect(mac("/private/tmp/nimbus-501/x.sock")).toBe("/private/tmp/nimbus-501");
     expect(mac("/var/folders/ab/T/nimbus-gateway.sock")).toBeUndefined();
     // macOS volumes are case-insensitive by default: a case variant names the same folder.
     expect(mac("/tmp/NIMBUS-501/x.sock")).toBe("/tmp/NIMBUS-501");
-    expect(mac("/Private/TMP/nimbus-501/x.sock")).toBe("/Private/TMP/nimbus-501");
-    // Linux is case-sensitive: a case variant is a different folder.
-    expect(linux("/tmp/NIMBUS-1000/x.sock")).toBeUndefined();
-    expect(privateSocketDirFor(String.raw`\\.\pipe\nimbus-gateway`, "win32", 0, "C:\\t")).toBe(
-      undefined,
-    );
+    expect(privateSocketDirFor(String.raw`\\.\pipe\nimbus-gateway`, "win32", 0)).toBeUndefined();
   });
 });
 
@@ -96,7 +81,7 @@ describe.skipIf(process.platform === "win32")("a relative socket path", () => {
       process.chdir(work);
       // Read back: macOS reports /tmp as /private/tmp once you are in it.
       const here = process.cwd();
-      expect(privateSocketDirFor("nimbus-1000/nimbus-gateway.sock", "linux", 1000, here)).toBe(
+      expect(privateSocketDirFor("nimbus-1000/nimbus-gateway.sock", "linux", 1000)).toBe(
         join(here, "nimbus-1000"),
       );
     } finally {
@@ -143,12 +128,10 @@ describe.skipIf(process.platform === "win32")("checkPrivateSocketDir (real folde
   });
 
   test("connect() refuses a socket in an unsafe fallback folder, before dialling", async () => {
-    const tmp = join(root, "t");
-    mkdirSync(tmp);
-    const dir = join(tmp, `nimbus-${euid}`);
+    const dir = join(root, `nimbus-${euid}`);
     mkdirSync(dir);
     chmodSync(dir, 0o755);
-    const client = new TestClient(join(dir, "nimbus-gateway.sock"), tmp);
+    const client = new IPCClient(join(dir, "nimbus-gateway.sock"));
     const err = await client.connect().then(
       () => undefined,
       (e: unknown) => e,
@@ -160,9 +143,9 @@ describe.skipIf(process.platform === "win32")("checkPrivateSocketDir (real folde
   });
 
   test("a missing fallback folder dials as usual (the gateway is simply not running)", async () => {
-    const tmp = join(root, "t2");
-    mkdirSync(tmp);
-    const client = new TestClient(join(tmp, `nimbus-${euid}`, "nimbus-gateway.sock"), tmp);
+    const t2 = join(root, "t2");
+    mkdirSync(t2);
+    const client = new IPCClient(join(t2, `nimbus-${euid}`, "nimbus-gateway.sock"));
     const err = await client.connect().then(
       () => undefined,
       (e: unknown) => e,
@@ -173,7 +156,7 @@ describe.skipIf(process.platform === "win32")("checkPrivateSocketDir (real folde
 
   test("a socket outside the fallback folder is never checked", async () => {
     const wide = mk("elsewhere", 0o755);
-    const client = new TestClient(join(wide, "nimbus-gateway.sock"), root);
+    const client = new IPCClient(join(wide, "nimbus-gateway.sock"));
     const err = await client.connect().then(
       () => undefined,
       (e: unknown) => e,

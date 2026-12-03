@@ -5,7 +5,8 @@
  * `<tmp>/nimbus-<euid>/` (macOS: `/tmp/nimbus-<euid>/`), a `0700` folder it creates. Another
  * local user could create that folder first, so a client checks it before dialling and refuses
  * one that is not a private folder owned by its own effective uid. Folders the user or the OS
- * chose (`XDG_RUNTIME_DIR`, a set `TMPDIR`) are not checked.
+ * chose (`XDG_RUNTIME_DIR`, a set `TMPDIR`) are not checked unless the socket's folder is itself
+ * named `nimbus-<euid>`.
  *
  * The gateway, the Nimbus CLI and the desktop bridge carry the same derivation; their parity
  * tests hold the copies equal.
@@ -41,25 +42,24 @@ export function defaultPosixSocketDir(
 }
 
 /**
- * The fallback folder when `socketPath` sits directly in it, else `undefined`. Never a folder on
- * Windows. A relative path is resolved against the working directory, as the dial resolves it;
- * `.` and `..` are normalised. On macOS `/private/tmp` is `/tmp`, and the comparison ignores case
- * (the default volume is case-insensitive; on a case-sensitive one a case variant is only checked
- * more strictly, never less).
+ * The socket's folder when it is a private-socket folder — named exactly `nimbus-<euid>` — else
+ * `undefined`; never on Windows. Deciding by the folder's NAME, not by recomputing the temp
+ * folder, means a client whose `TMPDIR` differs from the gateway's (or is relative) still checks
+ * the folder the gateway recorded in `gateway.json`; a folder of that name anywhere else is only
+ * checked more strictly, never less. A relative path is resolved against the working directory,
+ * as the dial resolves it. On macOS the name compares case-insensitively (the default volume is).
  */
 export function privateSocketDirFor(
   socketPath: string,
   platform: NodeJS.Platform,
   euid: number,
-  tmp: string,
 ): string | undefined {
   if (platform !== "linux" && platform !== "darwin") return undefined;
   const dir = posix.dirname(posix.resolve(socketPath));
-  const fallback = fallbackDirPath(platform, euid, tmp);
-  if (platform === "linux") return dir === fallback ? dir : undefined;
-  const d = dir.toLowerCase();
-  const f = fallback.toLowerCase();
-  return d === f || d === `/private${f}` ? dir : undefined;
+  const name = posix.basename(dir);
+  const want = `nimbus-${euid}`;
+  const hit = platform === "darwin" ? name.toLowerCase() === want : name === want;
+  return hit ? dir : undefined;
 }
 
 /**
@@ -93,9 +93,9 @@ export class SocketDirUnsafeError extends Error {
 /** Throws `SocketDirUnsafeError` when `socketPath` is in an unsafe fallback folder. */
 export function assertSocketDirSafe(
   socketPath: string,
-  ctx: { platform: NodeJS.Platform; euid: number; tmp: string },
+  ctx: { platform: NodeJS.Platform; euid: number },
 ): void {
-  const dir = privateSocketDirFor(socketPath, ctx.platform, ctx.euid, ctx.tmp);
+  const dir = privateSocketDirFor(socketPath, ctx.platform, ctx.euid);
   if (dir === undefined) return;
   const reason = checkPrivateSocketDir(dir, ctx.euid);
   if (reason === undefined || reason === "missing") return;

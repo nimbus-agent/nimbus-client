@@ -47,10 +47,12 @@ private folder instead of the shared temp folder: `<os.tmpdir()>/nimbus-<uid>/ni
 on Linux, `/tmp/nimbus-<uid>/nimbus-gateway.sock` on macOS (`<uid>` is the effective uid). A
 gateway with Nimbus's IPC secrets S5 change creates that folder with mode `0700`; an older gateway
 still listens in the shared temp folder. Another local user could create the folder first, so
-before every connect and reconnect `IPCClient` checks any socket path that sits in it, whichever
-way the path was chosen (the default, `gateway.json`, or an override; a relative path is resolved
-against the working directory, and on macOS the comparison ignores case). The folder must be a
-real folder (not a symbolic link), owned by this process's effective uid, with mode `0700`.
+before every connect and reconnect `IPCClient` checks the folder of any socket path whose folder is
+named exactly `nimbus-<uid>`, wherever it is and whichever way the path was chosen (the default,
+`gateway.json`, or an override). Deciding by the name means the check holds even when this process
+and the gateway see different temp folders. A relative path is resolved against the working
+directory, and on macOS the name compares case-insensitively. The folder must be a real folder (not
+a symbolic link), owned by this process's effective uid, with mode `0700`.
 
 `connect()` can then fail two ways:
 
@@ -59,8 +61,8 @@ real folder (not a symbolic link), owned by this process's effective uid, with m
 - **The usual dial error (`ENOENT`)** — the folder does not exist, so no gateway is listening there.
   This is the same error as any gateway that is not running.
 
-A socket in any other folder is not checked: `XDG_RUNTIME_DIR`, a set `TMPDIR`, or anywhere else
-you point it. If you set one of those variables to the fallback folder itself, it is checked.
+A socket in a folder with any other name is not checked: `XDG_RUNTIME_DIR`, a set `TMPDIR`, or
+anywhere else you point it.
 
 From 0.22.0, `getNimbusPaths().socketPath` names that folder. An app on an earlier version that
 dials `getNimbusPaths().socketPath` directly, instead of `discoverSocketPath()`, misses a current
