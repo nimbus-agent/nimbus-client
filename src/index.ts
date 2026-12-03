@@ -47,6 +47,16 @@ export {
   type SocketDiscoveryResult,
 } from "./discovery.js";
 export {
+  computeProof,
+  GatewayProofError,
+  type GatewayProofErrorKind,
+  PROOF_LABEL_CLIENT,
+  PROOF_LABEL_SERVER,
+  parseHex32,
+  proofKeyFileName,
+  SECRET_IPC_METHODS,
+} from "./ipc-proof.js";
+export {
   IPCClient,
   type IPCClientOptions,
   isJsonRpcError,
@@ -161,6 +171,7 @@ export {
   type WorkflowStepResult,
 } from "./nimbus-client.js";
 export { getNimbusPaths, type NimbusPaths } from "./paths.js";
+export { ProvingIPCClient, type ProvingIPCClientOptions } from "./proving-ipc-client.js";
 export type {
   AskStreamHandle,
   AskStreamOptions,
