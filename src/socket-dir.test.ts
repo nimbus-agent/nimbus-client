@@ -18,6 +18,7 @@ import {
   fallbackDirPath,
   privateSocketDirFor,
   SocketDirUnsafeError,
+  traversedSocketFolder,
 } from "./socket-dir.js";
 
 const env =
@@ -140,6 +141,34 @@ describe.skipIf(process.platform === "win32")("checkPrivateSocketDir (real folde
     expect(String(err)).toContain(`Refusing to connect to ${join(dir, "nimbus-gateway.sock")}`);
     expect(String(err)).toContain("mode 755");
     expect(String(err)).toContain("XDG_RUNTIME_DIR");
+  });
+
+  test("a link followed by .. is judged where the dial lands, not where the path text points", async () => {
+    // <root>/entry -> <root>/attacker/child, so <root>/entry/.. is <root>/attacker, not <root>.
+    mkdirSync(join(root, "attacker", "child"), { recursive: true });
+    const landed = join(root, "attacker", `nimbus-${euid}`);
+    mkdirSync(landed);
+    chmodSync(landed, 0o755);
+    symlinkSync(join(root, "attacker", "child"), join(root, "entry"));
+    const path = `${root}/entry/../nimbus-${euid}/nimbus-gateway.sock`;
+    const err = await new IPCClient(path).connect().then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(SocketDirUnsafeError);
+    expect(String(err)).toContain(`${landed} is not a private folder`);
+  });
+
+  test("a folder segment of .. after a link is resolved physically too", () => {
+    mkdirSync(join(root, "elsewhere-wide", "x"), { recursive: true });
+    chmodSync(join(root, "elsewhere-wide"), 0o755);
+    const named = join(root, `nimbus-${euid}-dotdot`);
+    mkdirSync(named);
+    symlinkSync(join(root, "elsewhere-wide", "x"), join(named, "sub"));
+    // Lexically the folder is <named>; the kernel lands in <root>/elsewhere-wide.
+    expect(traversedSocketFolder(`${named}/sub/../s.sock`, named)).toBe(
+      join(root, "elsewhere-wide"),
+    );
   });
 
   test("a missing fallback folder dials as usual (the gateway is simply not running)", async () => {

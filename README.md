@@ -54,12 +54,14 @@ and the gateway see different temp folders. A relative path is resolved against 
 directory, and on macOS the name compares case-insensitively. The folder must be a real folder (not
 a symbolic link), owned by this process's effective uid, with mode `0700`.
 
-`connect()` can then fail two ways:
+The folder checked is the one the dial actually reaches: a link earlier in the path followed by
+`..` is resolved the way the operating system resolves it. Among the ways `connect()` can fail:
 
 - **`SocketDirUnsafeError`** — the folder exists but is not private. The message names the folder
   and the fix.
-- **The usual dial error (`ENOENT`)** — the folder does not exist, so no gateway is listening there.
-  This is the same error as any gateway that is not running.
+- **The usual dial errors** — for example `ENOENT` when the socket path is not found (no gateway is
+  listening there), or `EACCES` when the socket is not accessible. These are the same errors as
+  without the check.
 
 A socket in a folder with any other name is not checked: `XDG_RUNTIME_DIR`, a set `TMPDIR`, or
 anywhere else you point it.

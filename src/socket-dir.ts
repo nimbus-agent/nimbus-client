@@ -11,7 +11,7 @@
  * The gateway, the Nimbus CLI and the desktop bridge carry the same derivation; their parity
  * tests hold the copies equal.
  */
-import { lstatSync } from "node:fs";
+import { lstatSync, readlinkSync } from "node:fs";
 import { posix } from "node:path";
 
 export type PosixPlatform = "linux" | "darwin";
@@ -78,6 +78,52 @@ export function checkPrivateSocketDir(dir: string, euid: number): string | undef
   return undefined;
 }
 
+/**
+ * `p` resolved the way the kernel walks it: each link is followed where it occurs, and `..` steps up
+ * from the REAL location reached so far. (`realpathSync`, `.native` included, normalises `..`
+ * lexically first under Bun, which is exactly the mismatch this avoids.) Throws on a missing
+ * component or a link loop.
+ */
+export function physicalPath(p: string, depth = 0): string {
+  if (depth > 40) throw new Error("ELOOP");
+  let cur = "/";
+  for (const seg of p.split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === "..") {
+      cur = posix.dirname(cur);
+      continue;
+    }
+    const next = posix.join(cur, seg);
+    if (lstatSync(next).isSymbolicLink()) {
+      const target = readlinkSync(next);
+      cur = physicalPath(target.startsWith("/") ? target : `${cur}/${target}`, depth + 1);
+    } else {
+      cur = next;
+    }
+  }
+  return cur;
+}
+
+/**
+ * The folder a dial to `socketPath` actually traverses: the real path of its parent joined with the
+ * folder's own name, so a link earlier in the path followed by `..` (`/a/link/../nimbus-1000/s`)
+ * is judged where the kernel lands, not where the lexical normalisation points. The folder itself
+ * is not resolved, so a final symbolic link is still seen and refused. Falls back to `lexical`
+ * when the parent cannot be resolved (then the dial cannot reach a folder there either).
+ */
+export function traversedSocketFolder(socketPath: string, lexical: string): string {
+  const raw = socketPath.startsWith("/") ? socketPath : `${process.cwd()}/${socketPath}`;
+  const rawDir = posix.dirname(raw);
+  const name = posix.basename(rawDir);
+  try {
+    // A folder segment of `.` or `..` is no name to keep: resolve the whole folder physically.
+    if (name === "." || name === ".." || name === "") return physicalPath(rawDir);
+    return posix.join(physicalPath(posix.dirname(rawDir)), name);
+  } catch {
+    return lexical;
+  }
+}
+
 /** A socket folder another user may control. The message names paths only, never contents. */
 export class SocketDirUnsafeError extends Error {
   constructor(socketPath: string, dir: string, reason: string) {
@@ -95,8 +141,9 @@ export function assertSocketDirSafe(
   socketPath: string,
   ctx: { platform: NodeJS.Platform; euid: number },
 ): void {
-  const dir = privateSocketDirFor(socketPath, ctx.platform, ctx.euid);
-  if (dir === undefined) return;
+  const lexical = privateSocketDirFor(socketPath, ctx.platform, ctx.euid);
+  if (lexical === undefined) return;
+  const dir = traversedSocketFolder(socketPath, lexical);
   const reason = checkPrivateSocketDir(dir, ctx.euid);
   if (reason === undefined || reason === "missing") return;
   throw new SocketDirUnsafeError(socketPath, dir, reason);
