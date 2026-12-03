@@ -155,6 +155,19 @@ export class IPCClient {
     this.requestTimeoutMs = opts?.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
   }
 
+  /** For subclasses: whether a connection is up (read-only view of the transport's state). */
+  protected get isConnected(): boolean {
+    return this.connected;
+  }
+
+  /**
+   * For subclasses: which connection is current. Every `connect()` and `disconnect()` moves it,
+   * so a value captured earlier that no longer matches names a connection that is gone.
+   */
+  protected get connectionGeneration(): number {
+    return this.generation;
+  }
+
   async connect(): Promise<void> {
     if (this.connected) {
       return;

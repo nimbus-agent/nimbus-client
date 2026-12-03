@@ -33,7 +33,8 @@ import {
   type WhyParams,
 } from "./agents.js";
 import { createAskStream } from "./ask-stream.js";
-import { IPCClient } from "./ipc-transport.js";
+import type { IPCClient } from "./ipc-transport.js";
+import { ProvingIPCClient } from "./proving-ipc-client.js";
 import type {
   AskStreamHandle,
   AskStreamOptions,
@@ -93,6 +94,12 @@ export type NimbusClientOptions = {
    * Default: 30000.
    */
   requestTimeoutMs?: number;
+  /**
+   * The gateway's proof key file, which `connectorAuth` proves the gateway against before it
+   * sends a secret. Default: beside the gateway's data (`getNimbusPaths().dataDir`). Pass it for
+   * a gateway whose data dir this package does not derive — a demo gateway (`NIMBUS_DEMO=1`).
+   */
+  keyPath?: string;
 };
 
 /** Parameters for {@link NimbusClient.searchRanked}. */
@@ -1283,8 +1290,10 @@ export class NimbusClient implements NimbusClientLike {
   }
 
   static async open(opts: NimbusClientOptions): Promise<NimbusClient> {
-    const ipc = new IPCClient(opts.socketPath, {
+    // Proves the gateway before any secret-carrying method (connectorAuth) leaves this process.
+    const ipc = new ProvingIPCClient(opts.socketPath, {
       ...(opts.requestTimeoutMs === undefined ? {} : { requestTimeoutMs: opts.requestTimeoutMs }),
+      ...(opts.keyPath === undefined ? {} : { keyPath: opts.keyPath }),
     });
     await ipc.connect();
     return new NimbusClient(ipc);

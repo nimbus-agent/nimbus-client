@@ -120,6 +120,37 @@ try {
 }
 ```
 
+### Proving the gateway before a secret
+
+`connectorAuth()` carries a token, so `NimbusClient` first proves that the process on the socket is
+your gateway. The gateway writes a fresh key to an owner-only file at every start; the client and
+the gateway each prove they hold it (an HMAC challenge in both directions) before the token is
+sent. A process that cannot answer gets nothing, and the call rejects with a `GatewayProofError`
+whose `kind` names the cause (`key-missing`, `impostor`, `restarted`, `refused`, `unavailable`,
+`outdated`, `no-answer`, `connection-lost`) and whose message names the fix. Every other method is
+untouched.
+
+```ts
+import { GatewayProofError, NimbusClient } from "@nimbus-dev/client";
+
+try {
+  await client.connectorAuth({ serviceId: "github", token });
+} catch (e) {
+  if (e instanceof GatewayProofError && e.kind === "outdated") {
+    // A gateway started by a Nimbus older than the proof: restart it (nimbus stop, nimbus start).
+  }
+}
+```
+
+- The key file is found beside the gateway's data (`getNimbusPaths().dataDir`). For a gateway
+  whose data dir this package does not derive — a demo gateway (`NIMBUS_DEMO=1`) — pass
+  `keyPath` to `NimbusClient.open`.
+- **Behaviour change in 0.20:** against a gateway older than the proof, `connectorAuth()` now
+  rejects with `outdated` or `key-missing` instead of sending the token; restarting the gateway
+  fixes it.
+- Talking to the transport directly? Use `ProvingIPCClient` (a drop-in `IPCClient`) and it holds
+  every secret-carrying method (`SECRET_IPC_METHODS`) the same way.
+
 ### Egress ledger (provable locality)
 
 Read-only view of the append-only, hash-chained egress ledger — every gated
