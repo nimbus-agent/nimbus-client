@@ -26,6 +26,7 @@ import type {
   ConnectorStatusResult,
   ConnectorSyncStatus,
   ConnectorSyncTelemetry,
+  DeclaredClientKind,
   DeployPreflightResult,
   DiagSnapshot,
   DiagVersion,
@@ -65,6 +66,8 @@ import type {
   SessionMemoryRole,
   SessionRecallHit,
   SessionRecallResult,
+  SessionSetPinnedResult,
+  SessionSetTitleResult,
   SessionTranscript,
   ToolCallLogEntry,
   WatcherSummary,
@@ -243,10 +246,15 @@ export function validateSessionRecall(method: string, v: unknown): SessionRecall
 
 function validateSessionListEntry(method: string, v: unknown): SessionListEntry {
   const o = record(method, v);
+  // A gateway older than titles and pins sends none of the three: that reads as untitled and
+  // unpinned. A field that is sent must have its type.
   return {
     sessionId: str(method, o, "sessionId"),
     lastWriteAt: num(method, o, "lastWriteAt"),
     chunkCount: num(method, o, "chunkCount"),
+    title: o["title"] === undefined ? null : nullableStr(method, o, "title"),
+    pinned: o["pinned"] === undefined ? false : bool(method, o, "pinned"),
+    pinnedAt: o["pinnedAt"] === undefined ? null : nullableNum(method, o, "pinnedAt"),
   };
 }
 
@@ -261,7 +269,42 @@ export function validateSessionList(method: string, v: unknown): SessionListResu
 /** Result of `session.clear`. */
 export function validateSessionClear(method: string, v: unknown): SessionClearResult {
   const o = record(method, v);
-  return { ok: bool(method, o, "ok"), cleared: str(method, o, "cleared") };
+  const out: SessionClearResult = { ok: bool(method, o, "ok"), cleared: str(method, o, "cleared") };
+  if (o["keptPinned"] !== undefined) out.keptPinned = num(method, o, "keptPinned");
+  return out;
+}
+
+/** Result of `session.setTitle`. */
+export function validateSessionSetTitle(method: string, v: unknown): SessionSetTitleResult {
+  const o = record(method, v);
+  return {
+    ok: bool(method, o, "ok"),
+    sessionId: str(method, o, "sessionId"),
+    title: nullableStr(method, o, "title"),
+  };
+}
+
+/** Result of `session.setPinned`. */
+export function validateSessionSetPinned(method: string, v: unknown): SessionSetPinnedResult {
+  const o = record(method, v);
+  return {
+    ok: bool(method, o, "ok"),
+    sessionId: str(method, o, "sessionId"),
+    pinned: bool(method, o, "pinned"),
+    pinnedAt: nullableNum(method, o, "pinnedAt"),
+  };
+}
+
+const DECLARED_KINDS: ReadonlySet<string> = new Set(["cli", "ui", "editor", "mcp"]);
+
+/**
+ * Result of `session.declareKind`: `{ kind }`, the kind the gateway kept for the connection. A kind
+ * this client does not know reads as `unknown`, the gateway's own word for an unrecognised one,
+ * rather than as a stronger kind.
+ */
+export function validateDeclareKind(method: string, v: unknown): DeclaredClientKind {
+  const kind = str(method, record(method, v), "kind");
+  return DECLARED_KINDS.has(kind) ? (kind as DeclaredClientKind) : "unknown";
 }
 
 /**
