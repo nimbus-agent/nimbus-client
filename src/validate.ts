@@ -80,6 +80,9 @@ import type {
 } from "./nimbus-client.js";
 import { EGRESS_COVERAGE_CLASSES, EGRESS_GRANULARITIES } from "./nimbus-client.js";
 
+// The field readers below are exported for the namespace modules (items.ts, consent-history.ts,
+// egress-feed.ts); index.ts re-exports only IpcResponseError, so they are not public API.
+
 /** Thrown when a Gateway response does not match its expected shape. */
 export class IpcResponseError extends Error {
   constructor(method: string, detail: string) {
@@ -92,18 +95,18 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-function record(method: string, v: unknown): Record<string, unknown> {
+export function record(method: string, v: unknown): Record<string, unknown> {
   if (!isRecord(v)) throw new IpcResponseError(method, "expected an object");
   return v;
 }
 
-function str(method: string, o: Record<string, unknown>, key: string): string {
+export function str(method: string, o: Record<string, unknown>, key: string): string {
   const v = o[key];
   if (typeof v !== "string") throw new IpcResponseError(method, `"${key}" must be a string`);
   return v;
 }
 
-function num(method: string, o: Record<string, unknown>, key: string): number {
+export function num(method: string, o: Record<string, unknown>, key: string): number {
   const v = o[key];
   if (typeof v !== "number" || !Number.isFinite(v)) {
     throw new IpcResponseError(method, `"${key}" must be a finite number`);
@@ -111,13 +114,13 @@ function num(method: string, o: Record<string, unknown>, key: string): number {
   return v;
 }
 
-function bool(method: string, o: Record<string, unknown>, key: string): boolean {
+export function bool(method: string, o: Record<string, unknown>, key: string): boolean {
   const v = o[key];
   if (typeof v !== "boolean") throw new IpcResponseError(method, `"${key}" must be a boolean`);
   return v;
 }
 
-function arr(method: string, v: unknown): unknown[] {
+export function arr(method: string, v: unknown): unknown[] {
   if (!Array.isArray(v)) throw new IpcResponseError(method, "expected an array");
   return v;
 }
@@ -142,17 +145,21 @@ function requireOk(method: string, o: Record<string, unknown>): void {
   if (!bool(method, o, "ok")) throw new IpcResponseError(method, `"ok" must be true`);
 }
 
-function optStr(o: Record<string, unknown>, key: string): string | undefined {
+export function optStr(o: Record<string, unknown>, key: string): string | undefined {
   const v = o[key];
   return typeof v === "string" ? v : undefined;
 }
 
-function optNum(o: Record<string, unknown>, key: string): number | undefined {
+export function optNum(o: Record<string, unknown>, key: string): number | undefined {
   const v = o[key];
   return typeof v === "number" && Number.isFinite(v) ? v : undefined;
 }
 
-function nullableNum(method: string, o: Record<string, unknown>, key: string): number | null {
+export function nullableNum(
+  method: string,
+  o: Record<string, unknown>,
+  key: string,
+): number | null {
   const v = o[key];
   if (v === null) return null;
   if (typeof v !== "number" || !Number.isFinite(v)) {
@@ -161,7 +168,11 @@ function nullableNum(method: string, o: Record<string, unknown>, key: string): n
   return v;
 }
 
-function nullableStr(method: string, o: Record<string, unknown>, key: string): string | null {
+export function nullableStr(
+  method: string,
+  o: Record<string, unknown>,
+  key: string,
+): string | null {
   const v = o[key];
   if (v === null) return null;
   if (typeof v !== "string") {
@@ -345,7 +356,28 @@ export function validateQueryItems(method: string, v: unknown): QueryItemsResult
   });
 
   const meta = record(method, o["meta"]);
-  return { items, meta: { limit: num(method, meta, "limit"), total: num(method, meta, "total") } };
+  const out: QueryItemsResult = {
+    items,
+    meta: { limit: num(method, meta, "limit"), total: num(method, meta, "total") },
+  };
+  // A gateway older than the cursor sends neither field; one that pages sends both.
+  if (o["hasMore"] !== undefined) {
+    out.hasMore = bool(method, o, "hasMore");
+    const next = o["nextCursor"];
+    if (next === null || next === undefined) {
+      out.nextCursor = null;
+    } else {
+      const c = record(method, next);
+      out.nextCursor = {
+        modifiedAt: num(method, c, "modifiedAt"),
+        indexPrimaryKey: str(method, c, "indexPrimaryKey"),
+      };
+    }
+    if (out.hasMore !== (out.nextCursor !== null)) {
+      throw new IpcResponseError(method, `"nextCursor" must be set exactly when "hasMore" is true`);
+    }
+  }
+  return out;
 }
 
 export function validateRankedItems(method: string, v: unknown): RankedSearchItem[] {

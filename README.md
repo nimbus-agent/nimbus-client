@@ -88,10 +88,11 @@ covers these gateway namespaces:
 | --- | --- |
 | Ask / agents | `agentInvoke`, the nine briefs (`agentsExpert`, `agentsImpact`, `agentsCatchup`, `agentsGhost`, `agentsConflicts`, `agentsHuddle`, `agentsJanitor`, `agentsPreflight`, `agentsWhy`) + `agentsWhyPeek` |
 | Index & search | `queryItems`, `searchRanked`, `searchRankedWithRetrieval`, `querySql` |
+| Items | `itemsResolveUrl`, `itemsResolveRef`, `itemsFetch`, `itemsReviews` |
 | Sessions | `getSessionTranscript`, `sessionAppend`, `sessionRecall`, `sessionList`, `sessionClear`, `sessionSetTitle`, `sessionSetPinned` |
 | Connection | `declaredKind` |
-| Audit | `auditList`, `auditVerify`, `auditGetSummary`, `auditToolCalls` |
-| Egress | `egressHead`, `egressList`, `egressVerify`, `egressProveWindow` |
+| Audit | `auditList`, `auditVerify`, `auditGetSummary`, `auditToolCalls`, `auditConsentHistory` |
+| Egress | `egressHead`, `egressList`, `egressVerify`, `egressProveWindow`, `subscribeEgressAppended` |
 | Connectors | `connectorListStatus`, `connectorStatus`, `connectorHealthHistory`, `connectorPause`, `connectorResume`, `connectorSetInterval`, `connectorSetConfig`, `connectorSync`, `connectorAuth`, `connectorAddMcp`, `connectorRemove`, `connectorReindex` |
 | Workflows | `workflowList`, `workflowSave`, `workflowDelete`, `workflowListRuns`, `workflowRun`, `workflowCancel` |
 | Metrics & deploy | `metricsDora`, `deployPreflight` |
@@ -214,6 +215,28 @@ await client.sessionSetPinned({ sessionId, pinned: true });
   its messages are kept until you unpin it or clear it by id. Against a gateway older than titles
   and pins, `sessionList()` entries read as untitled and unpinned, and the two setters fail with
   "method not found".
+
+### Items, paging and windows
+
+- `itemsResolveUrl(url)` finds the indexed item a url names: a hit says how it matched
+  (`exact`, `query_stripped` or `path_trimmed`); a miss says why (`not_indexed`,
+  `unresolvable_url`, or `ambiguous` with up to 5 candidates) and whether `itemsFetch` could
+  index it now (`fetchable`). `itemsResolveRef` finds a pull request or CI run by branch, or a
+  pull request by number. Both are served to every connection.
+- `itemsFetch(url)` fetches one item from its service and indexes it; it is an outbound request,
+  recorded in the egress ledger. `itemsReviews(id)` reads a pull request's reviews and review
+  comments from the index. Both, like `auditConsentHistory`, are served only to a connection that
+  declared `cli`, `ui` or `editor`.
+- `queryItems` pages: pass a page's `nextCursor` back as `cursor` while `hasMore` is `true`. A
+  gateway older than the cursor sends neither field and ignores `cursor`, so a loop that stops
+  when `hasMore` is not `true` reads one page there.
+- `searchRanked` and `searchRankedWithRetrieval` take `sinceMs` / `untilMs`, an inclusive window
+  on the item's modification time. The client also drops any hit outside the window (or with no
+  `modifiedAt`), so a gateway older than the window, which ignores it, cannot widen the answer;
+  the page can then be shorter than `limit`.
+- `subscribeEgressAppended` reports the ledger moving: `headId` is the newest row's id and
+  `rowCount` is the whole ledger's count, not the number of new rows. Read the rows with
+  `egressList`.
 
 ### Egress ledger (provable locality)
 

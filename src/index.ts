@@ -39,6 +39,13 @@ export {
   type PreflightParams,
   type WhyParams,
 } from "./agents.js";
+export type {
+  ConsentDecision,
+  ConsentDecisionStatus,
+  ConsentHistoryPage,
+  ConsentHistoryParams,
+  RecordedAnswerSource,
+} from "./consent-history.js";
 export {
   discoverSocketPath,
   type GatewayStateFile,
@@ -46,6 +53,7 @@ export {
   readGatewayState,
   type SocketDiscoveryResult,
 } from "./discovery.js";
+export type { EgressAppended } from "./egress-feed.js";
 export {
   computeProof,
   GatewayProofError,
@@ -64,6 +72,18 @@ export {
   jsonRpcErrorCode,
   jsonRpcErrorData,
 } from "./ipc-transport.js";
+export type {
+  FetchMissReason,
+  ItemsFetchResult,
+  ItemsResolveRefParams,
+  ItemsResolveRefResult,
+  ItemsResolveUrlResult,
+  ItemsReviewsResult,
+  RefCandidate,
+  ResolveCandidate,
+  ResolveMatchKind,
+  ReviewEntry,
+} from "./items.js";
 export { MockClient, type MockClientFixtures } from "./mock-client.js";
 export {
   type AuditStatus,
@@ -141,6 +161,7 @@ export {
   type PreflightCheck,
   type PreflightGap,
   type PrFinding,
+  type QueryItemsCursor,
   type RankedSearchItem,
   type RankedSearchParams,
   type RankedSearchWithRetrieval,
