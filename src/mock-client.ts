@@ -51,6 +51,7 @@ import type {
   ConnectorSyncParams,
   ConnectorSyncStatus,
   ConsentRespondParams,
+  DeclaredClientKind,
   DeployPreflightParams,
   DeployPreflightResult,
   DiagSnapshot,
@@ -81,6 +82,10 @@ import type {
   SessionListResult,
   SessionRecallParams,
   SessionRecallResult,
+  SessionSetPinnedParams,
+  SessionSetPinnedResult,
+  SessionSetTitleParams,
+  SessionSetTitleResult,
   SessionTranscript,
   WorkflowCancelParams,
   WorkflowCancelResult,
@@ -127,6 +132,8 @@ export type MockClientFixtures = {
   adminStatus?: GatewayStatus;
   sessionRecall?: SessionRecallResult;
   sessionList?: SessionListResult;
+  /** The kind {@link MockClient.declaredKind} reports. Default: `undefined` (undeclared). */
+  declaredKind?: DeclaredClientKind;
   metricsDora?: DoraMetricsResult;
   deployPreflight?: DeployPreflightResult;
   connectorSyncStatuses?: ConnectorSyncStatus[];
@@ -295,6 +302,25 @@ export class MockClient implements NimbusClientLike {
 
   sessionClear(_params?: SessionClearParams): Promise<SessionClearResult> {
     return Promise.resolve({ ok: true, cleared: "all" });
+  }
+
+  /** Echoes the title back, as the gateway does for a session it holds. */
+  sessionSetTitle(params: SessionSetTitleParams): Promise<SessionSetTitleResult> {
+    return Promise.resolve({ ok: true, sessionId: params.sessionId, title: params.title });
+  }
+
+  /** Echoes the pin back, stamped now when pinned and `null` when not. */
+  sessionSetPinned(params: SessionSetPinnedParams): Promise<SessionSetPinnedResult> {
+    return Promise.resolve({
+      ok: true,
+      sessionId: params.sessionId,
+      pinned: params.pinned,
+      pinnedAt: params.pinned ? Date.now() : null,
+    });
+  }
+
+  get declaredKind(): DeclaredClientKind | undefined {
+    return this.fixtures.declaredKind;
   }
 
   queryItems(_params: QueryItemsParams): Promise<QueryItemsResult> {

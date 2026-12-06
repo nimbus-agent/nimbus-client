@@ -635,7 +635,18 @@ describe("NimbusClient method dispatch", () => {
     ]);
     const result = await makeClient(ipc).sessionList();
     expect(ipc.calls[0]).toEqual({ method: "session.list", params: undefined });
-    expect(result).toEqual({ sessions: [{ sessionId: "s1", lastWriteAt: 1000, chunkCount: 3 }] });
+    expect(result).toEqual({
+      sessions: [
+        {
+          sessionId: "s1",
+          lastWriteAt: 1000,
+          chunkCount: 3,
+          title: null,
+          pinned: false,
+          pinnedAt: null,
+        },
+      ],
+    });
   });
 
   test("sessionClear forwards sessionId and validates { ok, cleared }", async () => {

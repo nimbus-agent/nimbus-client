@@ -34,7 +34,8 @@ function interfaceMembers(): string[] {
   if (end === -1) throw new Error("NimbusClientLike interface has no closing brace");
   const names = new Set<string>();
   for (const line of src.slice(start, end).split("\n")) {
-    const m = /^ {2}([a-zA-Z][a-zA-Z0-9_]*)[<(?:]/.exec(line);
+    // `readonly ` admits a property member (`declaredKind`) as well as a method.
+    const m = /^ {2}(?:readonly )?([a-zA-Z][a-zA-Z0-9_]*)[<(?:]/.exec(line);
     if (m?.[1] !== undefined) names.add(m[1]);
   }
   return [...names].sort();

@@ -88,7 +88,8 @@ covers these gateway namespaces:
 | --- | --- |
 | Ask / agents | `agentInvoke`, the nine briefs (`agentsExpert`, `agentsImpact`, `agentsCatchup`, `agentsGhost`, `agentsConflicts`, `agentsHuddle`, `agentsJanitor`, `agentsPreflight`, `agentsWhy`) + `agentsWhyPeek` |
 | Index & search | `queryItems`, `searchRanked`, `searchRankedWithRetrieval`, `querySql` |
-| Sessions | `getSessionTranscript`, `sessionAppend`, `sessionRecall`, `sessionList`, `sessionClear` |
+| Sessions | `getSessionTranscript`, `sessionAppend`, `sessionRecall`, `sessionList`, `sessionClear`, `sessionSetTitle`, `sessionSetPinned` |
+| Connection | `declaredKind` |
 | Audit | `auditList`, `auditVerify`, `auditGetSummary`, `auditToolCalls` |
 | Egress | `egressHead`, `egressList`, `egressVerify`, `egressProveWindow` |
 | Connectors | `connectorListStatus`, `connectorStatus`, `connectorHealthHistory`, `connectorPause`, `connectorResume`, `connectorSetInterval`, `connectorSetConfig`, `connectorSync`, `connectorAuth`, `connectorAddMcp`, `connectorRemove`, `connectorReindex` |
@@ -188,6 +189,31 @@ try {
   fixes it.
 - Talking to the transport directly? Use `ProvingIPCClient` (a drop-in `IPCClient`) and it holds
   every secret-carrying method (`SECRET_IPC_METHODS`) the same way.
+
+### Declaring what kind of client you are
+
+The gateway serves some methods only to the owner's own surfaces: the CLI (`cli`), the desktop
+app (`ui`) and an editor extension (`editor`). Pass `kind` to `NimbusClient.open` and the client
+declares it (`session.declareKind`) as the first frame on the connection:
+
+```ts
+const client = await NimbusClient.open({ socketPath, kind: "editor" });
+client.declaredKind; // "editor": the kind the gateway recorded
+await client.sessionSetTitle({ sessionId, title: "Fix the login bug" });
+await client.sessionSetPinned({ sessionId, pinned: true });
+```
+
+- The gateway records the first declaration on a connection and ignores any later one, and
+  `declaredKind` is the kind it kept. A connection that declared nothing reads as undeclared, and
+  the owner-only methods refuse it.
+- A gateway too old to know `session.declareKind` leaves the connection undeclared:
+  `open()` still resolves and `declaredKind` is `undefined`. Any other failure to declare rejects
+  `open()`.
+- The kind is a declaration, not proof: it keeps the gateway's record honest about who asked.
+- A pinned session is kept out of a clear with no id and out of the gateway's session expiry, so
+  its messages are kept until you unpin it or clear it by id. Against a gateway older than titles
+  and pins, `sessionList()` entries read as untitled and unpinned, and the two setters fail with
+  "method not found".
 
 ### Egress ledger (provable locality)
 

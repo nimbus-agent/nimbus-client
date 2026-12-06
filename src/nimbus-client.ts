@@ -33,7 +33,7 @@ import {
   type WhyParams,
 } from "./agents.js";
 import { createAskStream } from "./ask-stream.js";
-import type { IPCClient } from "./ipc-transport.js";
+import { type IPCClient, isJsonRpcError } from "./ipc-transport.js";
 import { ProvingIPCClient } from "./proving-ipc-client.js";
 import type {
   AskStreamHandle,
@@ -57,6 +57,7 @@ import {
   validateConnectorSetConfig,
   validateConnectorStatusResult,
   validateConnectorSyncStatusList,
+  validateDeclareKind,
   validateDeployPreflight,
   validateDiagSnapshot,
   validateDiagVersion,
@@ -76,6 +77,8 @@ import {
   validateSessionClear,
   validateSessionList,
   validateSessionRecall,
+  validateSessionSetPinned,
+  validateSessionSetTitle,
   validateSessionTranscript,
   validateWhyPeek,
   validateWorkflowCancel,
@@ -101,7 +104,28 @@ export type NimbusClientOptions = {
    * refuses `connector.auth` outright.)
    */
   keyPath?: string;
+  /**
+   * The kind of client this connection is, declared to the gateway (`session.declareKind`) as the
+   * first frame after connecting. The gateway records it once per connection (the first declaration
+   * wins) and serves some methods only to the owner's own surfaces: `cli`, `ui` (the desktop app) and
+   * `editor` (an editor extension). It is a declaration, not proof. A gateway too old to know the
+   * method leaves the connection undeclared, and {@link NimbusClient.declaredKind} is `undefined`.
+   * Omit it to stay undeclared.
+   */
+  kind?: DeclarableClientKind;
 };
+
+/** JSON-RPC "method not found": what a gateway older than a method answers it with. */
+const METHOD_NOT_FOUND = -32601;
+
+/** The kinds a client may declare with {@link NimbusClientOptions.kind}. */
+export type DeclarableClientKind = "cli" | "ui" | "editor" | "mcp";
+
+/**
+ * The kind the gateway recorded for this connection, as `session.declareKind` answered it. `unknown`
+ * is what the gateway keeps for a value it does not recognise.
+ */
+export type DeclaredClientKind = DeclarableClientKind | "unknown";
 
 /** Parameters for {@link NimbusClient.searchRanked}. */
 export type RankedSearchParams = {
@@ -272,6 +296,15 @@ export type SessionListEntry = {
   sessionId: string;
   lastWriteAt: number;
   chunkCount: number;
+  /** The owner's title for the session, or `null` (also `null` from a gateway older than titles and pins). */
+  title: string | null;
+  /**
+   * Whether the session is pinned. A pinned session is listed first, and is kept out of a clear with
+   * no id and out of the gateway's session expiry (`[session] memory_ttl_hours`).
+   */
+  pinned: boolean;
+  /** When the session was pinned (ms since epoch), or `null` when it is not. */
+  pinnedAt: number | null;
 };
 
 /** Result of {@link NimbusClient.sessionList}. */
@@ -295,6 +328,45 @@ export type SessionClearParams = {
 export type SessionClearResult = {
   ok: boolean;
   cleared: string;
+  /**
+   * On a clear with no id, how many pinned sessions were kept: a pin keeps its session out of a
+   * clear-all. Absent on a clear by id, and from a gateway older than titles and pins.
+   */
+  keptPinned?: number;
+};
+
+/**
+ * Parameters for {@link NimbusClient.sessionSetTitle}. `title` is 1 to 200 characters after
+ * trimming, with no control characters; `null` clears it. The gateway refuses a session it holds no
+ * messages for (`ERR_SESSION_NOT_FOUND`).
+ */
+export type SessionSetTitleParams = {
+  sessionId: string;
+  title: string | null;
+};
+
+/** Result of {@link NimbusClient.sessionSetTitle}: the session and the title as stored (trimmed). */
+export type SessionSetTitleResult = {
+  ok: boolean;
+  sessionId: string;
+  title: string | null;
+};
+
+/** Parameters for {@link NimbusClient.sessionSetPinned}. */
+export type SessionSetPinnedParams = {
+  sessionId: string;
+  pinned: boolean;
+};
+
+/**
+ * Result of {@link NimbusClient.sessionSetPinned}. Pinning an already pinned session keeps its
+ * original `pinnedAt`; unpinning returns `null`.
+ */
+export type SessionSetPinnedResult = {
+  ok: boolean;
+  sessionId: string;
+  pinned: boolean;
+  pinnedAt: number | null;
 };
 
 /**
@@ -1226,6 +1298,10 @@ export interface NimbusClientLike {
   sessionRecall(params: SessionRecallParams): Promise<SessionRecallResult>;
   sessionList(): Promise<SessionListResult>;
   sessionClear(params?: SessionClearParams): Promise<SessionClearResult>;
+  sessionSetTitle(params: SessionSetTitleParams): Promise<SessionSetTitleResult>;
+  sessionSetPinned(params: SessionSetPinnedParams): Promise<SessionSetPinnedResult>;
+  /** The kind the gateway recorded for this connection, or `undefined` when none was declared. */
+  readonly declaredKind: DeclaredClientKind | undefined;
   metricsDora(params: MetricsDoraParams): Promise<DoraMetricsResult>;
   deployPreflight(params: DeployPreflightParams): Promise<DeployPreflightResult>;
   queryItems(params: QueryItemsParams): Promise<QueryItemsResult>;
@@ -1285,9 +1361,16 @@ export interface NimbusClientLike {
  */
 export class NimbusClient implements NimbusClientLike {
   private readonly ipc: IPCClient;
+  /**
+   * The kind the gateway recorded for this connection when {@link NimbusClientOptions.kind} was
+   * passed to {@link NimbusClient.open}; `undefined` when no kind was declared or the gateway is too
+   * old to know `session.declareKind`.
+   */
+  readonly declaredKind: DeclaredClientKind | undefined;
 
-  private constructor(ipc: IPCClient) {
+  private constructor(ipc: IPCClient, declaredKind?: DeclaredClientKind) {
     this.ipc = ipc;
+    this.declaredKind = declaredKind;
   }
 
   static async open(opts: NimbusClientOptions): Promise<NimbusClient> {
@@ -1297,7 +1380,21 @@ export class NimbusClient implements NimbusClientLike {
       ...(opts.keyPath === undefined ? {} : { keyPath: opts.keyPath }),
     });
     await ipc.connect();
-    return new NimbusClient(ipc);
+    if (opts.kind === undefined) return new NimbusClient(ipc);
+    // The first frame on the connection: the gateway records the first declaration and ignores the rest.
+    let declared: DeclaredClientKind | undefined;
+    try {
+      declared = validateDeclareKind(
+        "session.declareKind",
+        await ipc.call("session.declareKind", { kind: opts.kind }),
+      );
+    } catch (e) {
+      // A gateway too old to know the method leaves the connection undeclared, as it always was.
+      if (isJsonRpcError(e) && e.code === METHOD_NOT_FOUND) return new NimbusClient(ipc);
+      await ipc.disconnect();
+      throw e;
+    }
+    return new NimbusClient(ipc, declared);
   }
 
   async agentInvoke(
@@ -1547,6 +1644,32 @@ export class NimbusClient implements NimbusClientLike {
   async sessionClear(params: SessionClearParams = {}): Promise<SessionClearResult> {
     const raw = await this.ipc.call("session.clear", { sessionId: params.sessionId });
     return validateSessionClear("session.clear", raw);
+  }
+
+  /**
+   * Name a session, or clear its title with `null`. Served only to a connection that declared
+   * `cli`, `ui` or `editor` ({@link NimbusClientOptions.kind}); any other is refused with
+   * `ERR_SESSION_FORBIDDEN_CLIENT`. A gateway older than titles and pins answers "method not found".
+   */
+  async sessionSetTitle(params: SessionSetTitleParams): Promise<SessionSetTitleResult> {
+    const raw = await this.ipc.call("session.setTitle", {
+      sessionId: params.sessionId,
+      title: params.title,
+    });
+    return validateSessionSetTitle("session.setTitle", raw);
+  }
+
+  /**
+   * Pin or unpin a session. A pin keeps the session out of a clear with no id and out of the
+   * gateway's session expiry, so its messages are kept until it is unpinned or cleared by id. Served
+   * to the same kinds as {@link NimbusClient.sessionSetTitle}.
+   */
+  async sessionSetPinned(params: SessionSetPinnedParams): Promise<SessionSetPinnedResult> {
+    const raw = await this.ipc.call("session.setPinned", {
+      sessionId: params.sessionId,
+      pinned: params.pinned,
+    });
+    return validateSessionSetPinned("session.setPinned", raw);
   }
 
   /**

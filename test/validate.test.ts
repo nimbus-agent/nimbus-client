@@ -469,7 +469,16 @@ describe("validate — happy paths", () => {
     const out = validateSessionList("session.list", {
       sessions: [{ sessionId: "s1", lastWriteAt: 100, chunkCount: 5 }],
     });
-    expect(out.sessions).toEqual([{ sessionId: "s1", lastWriteAt: 100, chunkCount: 5 }]);
+    expect(out.sessions).toEqual([
+      {
+        sessionId: "s1",
+        lastWriteAt: 100,
+        chunkCount: 5,
+        title: null,
+        pinned: false,
+        pinnedAt: null,
+      },
+    ]);
   });
 
   test("validateSessionClear accepts a single-session and an all-sessions result", () => {
