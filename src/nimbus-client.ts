@@ -33,7 +33,25 @@ import {
   type WhyParams,
 } from "./agents.js";
 import { createAskStream } from "./ask-stream.js";
+import {
+  type ConsentHistoryPage,
+  type ConsentHistoryParams,
+  consentHistoryWireParams,
+  validateConsentHistory,
+} from "./consent-history.js";
+import { type EgressAppended, GATEWAY_EVENT_METHOD, readEgressAppended } from "./egress-feed.js";
 import { type IPCClient, isJsonRpcError } from "./ipc-transport.js";
+import {
+  type ItemsFetchResult,
+  type ItemsResolveRefParams,
+  type ItemsResolveRefResult,
+  type ItemsResolveUrlResult,
+  type ItemsReviewsResult,
+  validateItemsFetch,
+  validateItemsResolveRef,
+  validateItemsResolveUrl,
+  validateItemsReviews,
+} from "./items.js";
 import { ProvingIPCClient } from "./proving-ipc-client.js";
 import type {
   AskStreamHandle,
@@ -141,7 +159,31 @@ export type RankedSearchParams = {
   semantic?: boolean;
   /** Neighbouring chunks to include per hit. The Gateway clamps to 0..8; default 2. */
   contextChunks?: number;
+  /**
+   * Only items modified at or after this time (ms since epoch, a non-negative integer). With
+   * `untilMs`, an inclusive window on the item's modification time. The client also drops any hit
+   * outside the window, or with no `modifiedAt`, so a gateway older than the window (which ignores
+   * it) never returns an item the window excludes; it can return fewer than `limit`.
+   */
+  sinceMs?: number;
+  /** Only items modified at or before this time; must be at least `sinceMs`. See `sinceMs`. */
+  untilMs?: number;
 };
+
+/** Keeps the hits inside `params`' modification-time window; all of them when it has none. */
+function withinWindow<T extends { modifiedAt?: number }>(
+  items: T[],
+  params: RankedSearchParams,
+): T[] {
+  const { sinceMs, untilMs } = params;
+  if (sinceMs === undefined && untilMs === undefined) return items;
+  return items.filter(
+    (it) =>
+      it.modifiedAt !== undefined &&
+      (sinceMs === undefined || it.modifiedAt >= sinceMs) &&
+      (untilMs === undefined || it.modifiedAt <= untilMs),
+  );
+}
 
 /**
  * The `index.searchRanked` wire params for a {@link RankedSearchParams}. Both
@@ -157,6 +199,8 @@ function rankedSearchWireParams(params: RankedSearchParams): Record<string, unkn
     limit: params.limit,
     semantic: params.semantic,
     contextChunks: params.contextChunks,
+    sinceMs: params.sinceMs,
+    untilMs: params.untilMs,
   };
 }
 
@@ -175,10 +219,25 @@ export type QueryItemsParams = {
   sinceMs?: number;
   untilMs?: number;
   limit?: number;
+  /** The `nextCursor` of the previous page; omit for the first page. */
+  cursor?: QueryItemsCursor;
 };
 
-/** Result of {@link NimbusClient.queryItems}. */
-export type QueryItemsResult = { items: IndexedItem[]; meta: { limit: number; total: number } };
+/** A position in `index.queryItems`' order (newest modified first), as the gateway returns it. */
+export type QueryItemsCursor = { modifiedAt: number; indexPrimaryKey: string };
+
+/**
+ * Result of {@link NimbusClient.queryItems}. `meta.total` is this page's length. `hasMore` and
+ * `nextCursor` come from a gateway that pages (Nimbus 12.3.0 and later): pass `nextCursor` back as
+ * `cursor` for the next page. From an older gateway both are absent and `cursor` is ignored, so
+ * stop when `hasMore` is not `true`.
+ */
+export type QueryItemsResult = {
+  items: IndexedItem[];
+  meta: { limit: number; total: number };
+  hasMore?: boolean;
+  nextCursor?: QueryItemsCursor | null;
+};
 
 /**
  * A ranked index hit: a {@link NimbusItem} enriched with ranking metadata.
@@ -1312,6 +1371,12 @@ export interface NimbusClientLike {
   auditVerify(params?: AuditVerifyParams): Promise<AuditVerifyResult>;
   auditGetSummary(): Promise<AuditSummary>;
   auditToolCalls(params?: AuditToolCallsParams): Promise<AuditToolCallsResult>;
+  auditConsentHistory(params?: ConsentHistoryParams): Promise<ConsentHistoryPage>;
+  itemsResolveUrl(url: string): Promise<ItemsResolveUrlResult>;
+  itemsResolveRef(params: ItemsResolveRefParams): Promise<ItemsResolveRefResult>;
+  itemsFetch(url: string): Promise<ItemsFetchResult>;
+  itemsReviews(id: string): Promise<ItemsReviewsResult>;
+  subscribeEgressAppended(handler: (ev: EgressAppended) => void): { dispose(): void };
   egressHead(): Promise<EgressHead>;
   egressList(params?: EgressListParams): Promise<EgressListResult>;
   egressVerify(): Promise<EgressVerifyResult>;
@@ -1706,13 +1771,20 @@ export class NimbusClient implements NimbusClientLike {
       sinceMs: params.sinceMs,
       untilMs: params.untilMs,
       limit: params.limit,
+      cursor:
+        params.cursor === undefined
+          ? undefined
+          : {
+              modifiedAt: params.cursor.modifiedAt,
+              indexPrimaryKey: params.cursor.indexPrimaryKey,
+            },
     });
     return validateQueryItems("index.queryItems", raw);
   }
 
   async searchRanked(params: RankedSearchParams = {}): Promise<RankedSearchItem[]> {
     const raw = await this.ipc.call("index.searchRanked", rankedSearchWireParams(params));
-    return validateRankedItems("index.searchRanked", raw);
+    return withinWindow(validateRankedItems("index.searchRanked", raw), params);
   }
 
   /**
@@ -1731,7 +1803,8 @@ export class NimbusClient implements NimbusClientLike {
       ...rankedSearchWireParams(params),
       envelope: true,
     });
-    return validateRankedSearchWithRetrieval("index.searchRanked", raw);
+    const out = validateRankedSearchWithRetrieval("index.searchRanked", raw);
+    return { ...out, items: withinWindow(out.items, params) };
   }
 
   async querySql(sql: string): Promise<{ rows: Record<string, unknown>[] }> {
@@ -1771,6 +1844,67 @@ export class NimbusClient implements NimbusClientLike {
       cursor: params.cursor,
     });
     return validateAuditToolCalls("audit.toolCalls", raw);
+  }
+
+  /**
+   * The owner's consent decisions, newest first, one page at a time: pass `nextCursor` back as
+   * `cursor`. Served only to a connection that declared `cli`, `ui` or `editor`
+   * ({@link NimbusClientOptions.kind}); an undeclared one gets `ERR_AUDIT_FORBIDDEN_CLIENT`.
+   */
+  async auditConsentHistory(params: ConsentHistoryParams = {}): Promise<ConsentHistoryPage> {
+    const raw = await this.ipc.call("audit.consentHistory", consentHistoryWireParams(params));
+    return validateConsentHistory("audit.consentHistory", raw);
+  }
+
+  /** Find the indexed item a url names (`items.resolve` with `url`). Served to every connection. */
+  async itemsResolveUrl(url: string): Promise<ItemsResolveUrlResult> {
+    const raw = await this.ipc.call("items.resolve", { url });
+    return validateItemsResolveUrl("items.resolve", raw);
+  }
+
+  /**
+   * Find a pull request or CI run by branch, or a pull request by number (`items.resolve`).
+   * Served to every connection.
+   */
+  async itemsResolveRef(params: ItemsResolveRefParams): Promise<ItemsResolveRefResult> {
+    const raw = await this.ipc.call("items.resolve", { ...params });
+    return validateItemsResolveRef("items.resolve", raw);
+  }
+
+  /**
+   * Fetch one item by url from its service now and index it (`items.fetch`). An outbound request,
+   * recorded in the egress ledger. Served only to `cli`, `ui` and `editor` connections.
+   */
+  async itemsFetch(url: string): Promise<ItemsFetchResult> {
+    const raw = await this.ipc.call("items.fetch", { url });
+    return validateItemsFetch("items.fetch", raw);
+  }
+
+  /**
+   * A pull request's reviews and review comments from the index, by the PR's item id
+   * (`items.reviews`). Served only to `cli`, `ui` and `editor` connections.
+   */
+  async itemsReviews(id: string): Promise<ItemsReviewsResult> {
+    const raw = await this.ipc.call("items.reviews", { id });
+    return validateItemsReviews("items.reviews", raw);
+  }
+
+  /**
+   * Observe the egress ledger moving (`gateway.event` of kind `egress.appended`). The event names
+   * the new head, not the new rows: read them with {@link NimbusClient.egressList}. A malformed
+   * event is dropped.
+   */
+  subscribeEgressAppended(handler: (ev: EgressAppended) => void): { dispose(): void } {
+    const onEvent = (params: unknown): void => {
+      const ev = readEgressAppended(params);
+      if (ev !== null) handler(ev);
+    };
+    this.ipc.onNotification(GATEWAY_EVENT_METHOD, onEvent);
+    return {
+      dispose: () => {
+        this.ipc.offNotification(GATEWAY_EVENT_METHOD, onEvent);
+      },
+    };
   }
 
   /** Egress ledger head hash + row count (read-only). */

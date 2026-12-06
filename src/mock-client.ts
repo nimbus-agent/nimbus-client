@@ -25,6 +25,15 @@ import type {
   SupportedAgentName,
   WhyParams,
 } from "./agents.js";
+import type { ConsentHistoryPage, ConsentHistoryParams } from "./consent-history.js";
+import type { EgressAppended } from "./egress-feed.js";
+import type {
+  ItemsFetchResult,
+  ItemsResolveRefParams,
+  ItemsResolveRefResult,
+  ItemsResolveUrlResult,
+  ItemsReviewsResult,
+} from "./items.js";
 import type {
   AuditSummary,
   AuditToolCallsParams,
@@ -132,6 +141,16 @@ export type MockClientFixtures = {
   adminStatus?: GatewayStatus;
   sessionRecall?: SessionRecallResult;
   sessionList?: SessionListResult;
+  /** Default: an empty last page. */
+  consentHistory?: ConsentHistoryPage;
+  /** Default: `{ found: false, reason: "not_indexed", service: null, fetchable: false }`. */
+  itemsResolveUrl?: ItemsResolveUrlResult;
+  /** Default: `{ found: false }`. */
+  itemsResolveRef?: ItemsResolveRefResult;
+  /** Default: `{ status: "unsupported_url" }`. */
+  itemsFetch?: ItemsFetchResult;
+  /** Default: `{ found: false }`. */
+  itemsReviews?: ItemsReviewsResult;
   /** The kind {@link MockClient.declaredKind} reports. Default: `undefined` (undeclared). */
   declaredKind?: DeclaredClientKind;
   metricsDora?: DoraMetricsResult;
@@ -368,6 +387,39 @@ export class MockClient implements NimbusClientLike {
     return Promise.resolve(
       this.fixtures.auditToolCalls ?? { toolCalls: [], hasMore: false, nextCursor: null },
     );
+  }
+
+  auditConsentHistory(_params?: ConsentHistoryParams): Promise<ConsentHistoryPage> {
+    return Promise.resolve(
+      this.fixtures.consentHistory ?? { decisions: [], hasMore: false, nextCursor: null },
+    );
+  }
+
+  itemsResolveUrl(_url: string): Promise<ItemsResolveUrlResult> {
+    return Promise.resolve(
+      this.fixtures.itemsResolveUrl ?? {
+        found: false,
+        reason: "not_indexed",
+        service: null,
+        fetchable: false,
+      },
+    );
+  }
+
+  itemsResolveRef(_params: ItemsResolveRefParams): Promise<ItemsResolveRefResult> {
+    return Promise.resolve(this.fixtures.itemsResolveRef ?? { found: false });
+  }
+
+  itemsFetch(_url: string): Promise<ItemsFetchResult> {
+    return Promise.resolve(this.fixtures.itemsFetch ?? { status: "unsupported_url" });
+  }
+
+  itemsReviews(_id: string): Promise<ItemsReviewsResult> {
+    return Promise.resolve(this.fixtures.itemsReviews ?? { found: false });
+  }
+
+  subscribeEgressAppended(_handler: (ev: EgressAppended) => void): { dispose(): void } {
+    return { dispose: () => undefined };
   }
 
   egressHead(): Promise<EgressHead> {
