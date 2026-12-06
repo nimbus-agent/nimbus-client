@@ -2,6 +2,14 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.24.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.23.1...client-v0.24.0) (2026-12-06)
+
+
+### Features
+
+* declare the connection's kind, and session titles and pins (Nimbus Phase 8.5) ([#111](https://github.com/nimbus-agent/nimbus-client/issues/111)) ([9265667](https://github.com/nimbus-agent/nimbus-client/commit/9265667624acff6932e8fdb2fcb73fa8cfb4bcf2))
+* items.resolve, items.fetch, items.reviews, audit.consentHistory, egress.appended, the queryItems cursor and the searchRanked window (Nimbus Phase 8.5) ([#113](https://github.com/nimbus-agent/nimbus-client/issues/113)) ([170fa03](https://github.com/nimbus-agent/nimbus-client/commit/170fa03503010498feff2984dc4c48e0d60667b9))
+
 ## [0.23.1](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.23.0...client-v0.23.1) (2026-12-03)
 
 
