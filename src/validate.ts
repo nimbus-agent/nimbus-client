@@ -352,6 +352,11 @@ export function validateQueryItems(method: string, v: unknown): QueryItemsResult
     if (url !== undefined) item.url = url;
     const parentId = optStr(r, "parentId");
     if (parentId !== undefined) item.parentId = parentId;
+    // Connector-specific metadata (a ci_run's `conclusion`, `workflowName`, …). Its keys are
+    // the connector's own and pass through as they are; anything but an object is dropped
+    // rather than failing the page, like the other optional fields.
+    const rawMeta = r["rawMeta"];
+    if (isRecord(rawMeta)) item.rawMeta = rawMeta;
     return item;
   });
 
