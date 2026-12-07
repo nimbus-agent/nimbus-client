@@ -165,6 +165,30 @@ describe("validate — happy paths", () => {
     });
   });
 
+  test("validateQueryItems keeps an item's rawMeta", () => {
+    const rawMeta = { conclusion: "success", workflowName: "CI", runId: 7, nested: { a: [1] } };
+    const { items } = validateQueryItems("m", {
+      items: [
+        { id: "r", indexPrimaryKey: "gh:r", service: "gh", itemType: "ci_run", name: "n", rawMeta },
+      ],
+      meta: { limit: 1, total: 1 },
+    });
+    expect(items[0]?.rawMeta).toEqual(rawMeta);
+  });
+
+  test("validateQueryItems drops a rawMeta that is not an object, keeping the item", () => {
+    for (const rawMeta of [null, "x", 3, ["a"]]) {
+      const { items } = validateQueryItems("m", {
+        items: [
+          { id: "r", indexPrimaryKey: "gh:r", service: "gh", itemType: "pr", name: "n", rawMeta },
+        ],
+        meta: { limit: 1, total: 1 },
+      });
+      expect(items).toHaveLength(1);
+      expect(Object.hasOwn(items[0] ?? {}, "rawMeta")).toBe(false);
+    }
+  });
+
   test("validateQueryItems rejects a row that is not an indexed item", () => {
     expect(() =>
       validateQueryItems("m", { items: [{ a: 1 }], meta: { limit: 1, total: 1 } }),

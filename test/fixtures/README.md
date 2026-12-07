@@ -87,3 +87,17 @@ agent-specific composite fields no guard names (`impact.startEntityId`,
 `catchup.involvement`, `janitor.peersClear`, …). Those need either per-element
 assertions here or a live-gateway integration check. Do not read a green gate as proof
 the whole body shape is unchanged.
+
+## `query-items-raw-meta-response.json`
+
+One `ci_run` row from a live `index.queryItems` response, pinning that each item's
+`rawMeta` reaches the caller. An earlier `validateQueryItems` rebuilt items from a fixed
+field list and dropped `rawMeta`, so the editor never saw a run's `conclusion`.
+
+- Captured: 2026-12-07, over the raw NDJSON socket, from an installed **Gateway 12.3.0**
+  (`index.queryItems` with `services: ["github_actions"]`, `types: ["ci_run"]`).
+- Values are redacted to synthetic ones (repo, branch, sha, run id, title, timestamps);
+  every key and every value's type is as the Gateway sent it, including the duplicated
+  snake_case keys inside `rawMeta`, which belong to the connector, not to this client.
+
+The rule above applies here too: re-capture, never hand-edit keys or types.

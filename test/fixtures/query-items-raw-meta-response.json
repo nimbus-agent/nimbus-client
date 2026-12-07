@@ -1,0 +1,35 @@
+{
+  "items": [
+    {
+      "id": "owner/repo#run-1001",
+      "service": "github_actions",
+      "itemType": "ci_run",
+      "name": "feat: wire up the widget — success",
+      "modifiedAt": 1700000005000,
+      "url": "https://github.test/owner/repo/actions/runs/1001",
+      "rawMeta": {
+        "workflowName": "CI",
+        "runId": 1001,
+        "event": "pull_request",
+        "headSha": "0000000000000000000000000000000000000001",
+        "headBranch": "feat/widget",
+        "durationMs": 76000,
+        "status": "completed",
+        "conclusion": "success",
+        "conclusion_raw": "success",
+        "branch": "feat/widget",
+        "repo": "owner/repo",
+        "workflow_name": "CI",
+        "head_sha": "0000000000000000000000000000000000000001",
+        "meta_v": 1
+      },
+      "indexPrimaryKey": "github_actions:owner/repo#run-1001"
+    }
+  ],
+  "meta": {
+    "limit": 1,
+    "total": 1
+  },
+  "hasMore": false,
+  "nextCursor": null
+}

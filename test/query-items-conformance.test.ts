@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { KNOWN_ITEM_TYPES } from "@nimbus-dev/sdk";
 import { validateQueryItems } from "../src/validate.ts";
+import rawMetaGolden from "./fixtures/query-items-raw-meta-response.json" with { type: "json" };
 import golden from "./fixtures/query-items-response.json" with { type: "json" };
 
 /**
@@ -46,6 +47,12 @@ describe("index.queryItems conformance", () => {
     for (const item of items) {
       expect(item.indexPrimaryKey).toBe(`${item.service}:${item.id}`);
     }
+  });
+
+  test("a ci_run's rawMeta survives validation (Gateway 12.3.0 wire)", () => {
+    const { items } = validateQueryItems("index.queryItems", rawMetaGolden);
+    expect(items[0]?.rawMeta?.["conclusion"]).toBe("success");
+    expect(items[0]?.rawMeta?.["workflowName"]).toBe("CI");
   });
 
   test("every itemType in the fixture is one this SDK knows", () => {
