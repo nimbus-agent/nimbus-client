@@ -84,9 +84,9 @@ describe("socketFolderToCheck when nothing on the path resolves", () => {
     expect(socketFolderToCheck("/no-such-root-s5/nimbus-1000/g.sock", "linux", 1000)).toBe(
       "/no-such-root-s5/nimbus-1000",
     );
-    expect(socketFolderToCheck("/no-such-root-s5/nimbus-1000/g.sock", "win32", 1000)).toBe(
-      undefined,
-    );
+    expect(
+      socketFolderToCheck("/no-such-root-s5/nimbus-1000/g.sock", "win32", 1000),
+    ).toBeUndefined();
   });
 });
 
