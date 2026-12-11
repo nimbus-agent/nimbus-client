@@ -279,23 +279,36 @@ export class IPCClient {
     }
   }
 
+  /**
+   * The Bun socket callbacks for the dial of generation `gen`. Kept as one method so the tests can
+   * drive them: Bun reports a reset peer through `close` on every real socket tried, so the
+   * `error` callback cannot be provoked from outside. Private, so it adds nothing to the API.
+   */
+  private unixSocketHandlers(gen: number): {
+    data: (socket: unknown, chunk: Uint8Array) => void;
+    close: () => void;
+    error: () => void;
+  } {
+    return {
+      data: (_socket, chunk) => {
+        if (!this.isCurrent(gen)) return;
+        this.onTransportData(chunk);
+      },
+      close: () => {
+        if (!this.isCurrent(gen)) return;
+        this.onUnixClosed(new Error("IPC connection closed"));
+      },
+      error: () => {
+        if (!this.isCurrent(gen)) return;
+        this.onUnixClosed(new Error("IPC connection error"));
+      },
+    };
+  }
+
   private async connectUnixBun(gen: number): Promise<void> {
     const socket = await Bun.connect({
       unix: this.socketPath,
-      socket: {
-        data: (_socket, chunk: Uint8Array) => {
-          if (!this.isCurrent(gen)) return;
-          this.onTransportData(chunk);
-        },
-        close: () => {
-          if (!this.isCurrent(gen)) return;
-          this.onUnixClosed(new Error("IPC connection closed"));
-        },
-        error: () => {
-          if (!this.isCurrent(gen)) return;
-          this.onUnixClosed(new Error("IPC connection error"));
-        },
-      },
+      socket: this.unixSocketHandlers(gen),
     });
     // Superseded while the dial was in flight (see `attachNetSocket`).
     if (!this.isCurrent(gen)) {
