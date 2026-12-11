@@ -280,11 +280,11 @@ export class IPCClient {
   }
 
   /**
-   * The Bun socket callbacks for the dial of generation `gen`. A seam for tests: Bun reports a
-   * reset peer through `close` on every real socket tried, so the `error` callback cannot be
-   * provoked from outside; production never overrides it.
+   * The Bun socket callbacks for the dial of generation `gen`. Kept as one method so the tests can
+   * drive them: Bun reports a reset peer through `close` on every real socket tried, so the
+   * `error` callback cannot be provoked from outside. Private, so it adds nothing to the API.
    */
-  protected unixSocketHandlers(gen: number): {
+  private unixSocketHandlers(gen: number): {
     data: (socket: unknown, chunk: Uint8Array) => void;
     close: () => void;
     error: () => void;

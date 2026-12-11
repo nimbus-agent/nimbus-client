@@ -7,12 +7,20 @@ import { IPCClient } from "./ipc-transport.js";
  *
  * Bun reports a reset peer through `close` on every real socket tried (an orderly destroy, a
  * destroy with unread bytes, a write after the peer left), so the `error` callback cannot be
- * provoked from outside. `unixSocketHandlers` is the seam; these tests call what it returns.
+ * provoked from outside. These tests call what the private `unixSocketHandlers` returns.
  */
 
+type UnixSocketHandlers = {
+  data: (socket: unknown, chunk: Uint8Array) => void;
+  close: () => void;
+  error: () => void;
+};
+
 class ExposedClient extends IPCClient {
-  handlers(gen: number): ReturnType<IPCClient["unixSocketHandlers"]> {
-    return this.unixSocketHandlers(gen);
+  handlers(gen: number): UnixSocketHandlers {
+    const method: unknown = Reflect.get(this, "unixSocketHandlers");
+    if (typeof method !== "function") throw new Error("unixSocketHandlers is not a method");
+    return Reflect.apply(method, this, [gen]) as UnixSocketHandlers;
   }
   currentGeneration(): number {
     const gen: unknown = Reflect.get(this, "generation");
