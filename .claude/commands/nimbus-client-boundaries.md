@@ -20,15 +20,15 @@ in the other three repos.
 
 ## 1. A `feat` here reaches nobody on its own
 
-Pins verified **2026-12-03**, with `0.19.0` on npm and `0.20.0` (the gateway proof) about to be cut.
+Pins verified **2026-12-11**, with `0.24.1` on npm.
 Re-derive the column before relying on it: it sat a full minor behind reality for
 several releases, which is the exact failure this section exists to describe.
 
 | Consumer | Pins | Reality |
 | --- | --- | --- |
-| `Nimbus` — **one site**, `packages/cli/package.json` (the root `package.json` pin was removed as unused in `nimbus-agent/Nimbus#1432`) | `^0.19.0` | a caret on `0.x` is minor-locked and **cannot** cross to 0.20; the IPC secrets S3 follow-up moves it |
-| `nimbus-vscode` | `^0.19.0` | 0.20 will not reach it either until its own pin bump |
-| `@nimbus-dev/sdk` (this package's only runtime dep) | `package.json` range `^2.0.0` (the published 0.18.0 still declares `^1.34.0`); floor `1.6.0`, asserted in `scripts/check-package-identity.test.ts` | never `workspace:*`, never add a second runtime dep |
+| `Nimbus` — **one site**, `packages/cli/package.json` (the root `package.json` pin was removed as unused in `nimbus-agent/Nimbus#1432`) | `^0.24.0` | a caret on `0.x` is minor-locked: 0.24.1 reaches it, a 0.25 will not until the pin moves |
+| `nimbus-vscode` | `^0.24.1` | a 0.25 will not reach it until its own pin bump |
+| `@nimbus-dev/sdk` (this package's only runtime dep) | `package.json` range `^2.3.0`; floor `1.6.0`, asserted in `scripts/check-package-identity.test.ts` | never `workspace:*`, never add a second runtime dep |
 
 Under `0.x` every `feat` is a **minor** bump, and a caret pin cannot cross a minor —
 so publishing a method here is half the job. The follow-up PRs must bump the Nimbus pin
@@ -132,11 +132,11 @@ see `CLAUDE.md`.
 
 ## 4. Promoting a gateway agent onto this surface
 
-Not "adding a tenth agent". The gateway already serves **17** kinds plus
+Not "adding a tenth agent". The gateway already serves **18** kinds plus
 `agents.whyPeek` (`AGENTS_RPC_HANDLERS` in `Nimbus/packages/gateway/src/ipc/agents-rpc.ts`)
-and this client wraps **9**. Of the other eight, `glossary`, `decisions` and
+and this client wraps **9**. Of the other nine, `glossary`, `decisions` and
 `ownership` have been in the sdk's `AGENT_NAMES` since sdk 2.0.0, so step 1 below is
-already done for them; `premortem`, `negotiate`, `changelog`, `standup` and `oncall`
+already done for them; `premortem`, `negotiate`, `changelog`, `standup`, `oncall` and `excellence`
 are not in it. So the first question is always *is it already in `AGENT_NAMES`?* That
 list is the set of brief shapes the sdk models, not the gateway's roster, so the answer
 can be no for an agent that ships.
