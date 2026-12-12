@@ -67,8 +67,8 @@ typecheck → lint → test (`CONTRIBUTING.md` § Pull requests).
 - GitHub only (`github.com/nimbus-agent/nimbus-client`). Unlike `Nimbus`, `nimbus-vscode`
   and `nimbus-web-clipper`, this repo has no GitLab mirror.
 - Releases: Conventional Commits → release-please → `npm publish --provenance` via OIDC (no npm token).
-  Squash merges keep the commit messages (`COMMIT_MESSAGES`), so local commit messages
-  reach `main` — the reverse of Nimbus, where only the PR title and body survive.
+  Squash merges use the PR title and body (`PR_TITLE` + `PR_BODY`, the same as every
+  repo in the org since 2026-12-12), so local commit messages do not reach `main`.
 - `.claude/commands/nimbus-client-boundaries.md` is this repo's skill for what is
   expensive to rediscover: consumer pins, which guards are load-bearing, gates that
   prove less than they look, and the release model.

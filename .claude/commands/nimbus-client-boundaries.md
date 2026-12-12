@@ -293,14 +293,14 @@ is *inside* the published CJS artifact, and any module-scope side effect in sdk
 source — the `fileURLToPath(import.meta.url)` that caused 0.7.0 — gets frozen into it.
 That is what the embedded-path CI step guards.
 
-## 8. Releasing: the merge model is inverted relative to Nimbus
+## 8. Releasing: the merge model
 
-**Getting this backwards costs a release.** This repo is squash-only with
-`squash_title = COMMIT_OR_PR_TITLE` and `squash_msg = COMMIT_MESSAGES`, so **local
-commit messages survive onto `main`** and a `Release-As:` trailer must live in a
-*commit message*. Nimbus is `PR_TITLE` + `PR_BODY`, where a trailer in a commit is
-discarded. Exactly inverted. With a single commit release-please parses that commit's
-subject; with several, the PR title.
+**Getting this wrong costs a release.** This repo is squash-only with
+`squash_title = PR_TITLE` and `squash_msg = PR_BODY`, the same as Nimbus and every
+other repo in the org (unified 2026-12-12; before that this repo kept the commit
+messages, so older history differs). The **PR title** is the commit subject
+release-please parses, and a `Release-As:` trailer must be the last line of the
+**PR description** — a trailer in a branch commit is discarded.
 
 Version arithmetic is `0.x` with `bump-minor-pre-major: true`, so the one thing worth
 remembering is **`feat!` → minor, not 1.0.0** (0.15.1 → 0.16.0 for the coverage-vector
