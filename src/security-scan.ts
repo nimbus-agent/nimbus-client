@@ -31,7 +31,10 @@ import {
 export type SecurityScanParams = {
   /** Scan only this service's items. */
   service?: string;
-  /** `true` adds the extended pattern tier; absent uses `nimbus.toml`'s `[security]` setting. */
+  /**
+   * `true` adds the extended pattern tier. The gateway honours only `true`: `false` or absent falls
+   * back to `nimbus.toml`'s `[security]` setting, so the key is sent only when `true`.
+   */
   extended?: boolean;
 };
 
@@ -50,6 +53,14 @@ export type SecurityScanOptions = {
    * from it is swallowed, so it cannot break the event dispatch.
    */
   onProgress?: (progress: SecurityScanProgress) => void;
+  /**
+   * Bounds the `security.scan` start acknowledgement only (the `{ jobId }` reply), overriding the
+   * connection's `requestTimeoutMs`; `0` disables it. The events that follow are never timed. At
+   * gateway 12.7.4 the scan runs synchronously, so that reply arrives only after the whole scan:
+   * an unfiltered scan of a large index can outlast the default 30 s, after which the caller has
+   * no `jobId` to cancel. Pass `service`, a larger `timeoutMs`, or both.
+   */
+  timeoutMs?: number;
 };
 
 /** Indexed blame for a code finding. */
@@ -329,10 +340,11 @@ export async function createSecurityScan(
 
   let reply: unknown;
   try {
-    reply = await ipc.call("security.scan", {
-      service: params.service,
-      extended: params.extended,
-    });
+    reply = await ipc.call(
+      "security.scan",
+      { service: params.service, ...(params.extended === true ? { extended: true } : {}) },
+      opts.timeoutMs === undefined ? undefined : { timeoutMs: opts.timeoutMs },
+    );
   } catch (e) {
     end();
     throw e;
