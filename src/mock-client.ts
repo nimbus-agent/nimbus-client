@@ -108,6 +108,7 @@ import type {
   WorkflowSaveParams,
 } from "./nimbus-client.js";
 import { NO_EGRESS_COVERAGE } from "./nimbus-client.js";
+import type { PrreviewRunParams, PrreviewRunResult } from "./prreview.js";
 import type { ServicesListParams, ServicesListResult, ServicesShowResult } from "./services.js";
 import type {
   AskStreamHandle,
@@ -161,6 +162,8 @@ export type MockClientFixtures = {
   flagsList?: FlagsListResult;
   /** Default: `{ flag: null }`. */
   flagsShow?: FlagsShowResult;
+  /** Default: an empty brief for the given URL (no history, no reviews, no size) and empty Markdown. */
+  prreviewRun?: PrreviewRunResult;
   /** The kind {@link MockClient.declaredKind} reports. Default: `undefined` (undeclared). */
   declaredKind?: DeclaredClientKind;
   metricsDora?: DoraMetricsResult;
@@ -458,6 +461,48 @@ export class MockClient implements NimbusClientLike {
 
   flagsShow(_key: string): Promise<FlagsShowResult> {
     return Promise.resolve(this.fixtures.flagsShow ?? { flag: null });
+  }
+
+  prreviewRun(params: PrreviewRunParams): Promise<PrreviewRunResult> {
+    return Promise.resolve(
+      this.fixtures.prreviewRun ?? {
+        markdown: "",
+        brief: {
+          kind: "pr_prereview",
+          agentVersion: 1,
+          generatedAt: 0,
+          latencyMs: 0,
+          gaps: [],
+          target: {
+            itemId: "",
+            service: "",
+            repo: "",
+            number: null,
+            title: "",
+            url: params.url,
+            state: null,
+            files: [],
+            filesCovered: false,
+            filesTruncated: false,
+            apiFileCount: null,
+          },
+          coChanges: [],
+          reviewNotes: null,
+          reviewTerms: [],
+          size: null,
+          counts: {
+            historyUsed: 0,
+            historyNoCoverage: 0,
+            historyTruncated: 0,
+            areasTotal: 0,
+            areasCut: 0,
+            areasThinHistory: 0,
+            findingsCut: 0,
+            reviewsMatched: 0,
+          },
+        },
+      },
+    );
   }
 
   subscribeEgressAppended(_handler: (ev: EgressAppended) => void): { dispose(): void } {

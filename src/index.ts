@@ -218,6 +218,19 @@ export {
 export { getNimbusPaths, type NimbusPaths } from "./paths.js";
 export { ProvingIPCClient, type ProvingIPCClientOptions } from "./proving-ipc-client.js";
 export type {
+  PrereviewBrief,
+  PrereviewCoChange,
+  PrereviewCounts,
+  PrereviewGapNote,
+  PrereviewPrRef,
+  PrereviewReviewNote,
+  PrereviewSize,
+  PrereviewTarget,
+  PrereviewTerm,
+  PrreviewRunParams,
+  PrreviewRunResult,
+} from "./prreview.js";
+export type {
   ServiceCodeownersState,
   ServiceSource,
   ServiceSourced,

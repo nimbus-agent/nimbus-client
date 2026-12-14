@@ -61,6 +61,7 @@ import {
   validateItemsReviews,
 } from "./items.js";
 import { ProvingIPCClient } from "./proving-ipc-client.js";
+import { type PrreviewRunParams, type PrreviewRunResult, validatePrreviewRun } from "./prreview.js";
 import {
   type ServicesListParams,
   type ServicesListResult,
@@ -1467,6 +1468,7 @@ export interface NimbusClientLike {
   servicesShow(id: string): Promise<ServicesShowResult>;
   flagsList(params?: FlagsListParams): Promise<FlagsListResult>;
   flagsShow(key: string): Promise<FlagsShowResult>;
+  prreviewRun(params: PrreviewRunParams): Promise<PrreviewRunResult>;
   subscribeEgressAppended(handler: (ev: EgressAppended) => void): { dispose(): void };
   egressHead(): Promise<EgressHead>;
   egressList(params?: EgressListParams): Promise<EgressListResult>;
@@ -2072,6 +2074,19 @@ export class NimbusClient implements NimbusClientLike {
   async flagsShow(key: string): Promise<FlagsShowResult> {
     const raw = await this.ipc.call("flags.show", { key });
     return validateFlagsShow("flags.show", raw);
+  }
+
+  /**
+   * A read-only pre-review of one indexed pull request (`prreview.run`): co-change history, the
+   * owner's own past reviews that bear on it, and its size against comparable PRs, plus the
+   * gateway's Markdown render. No model is reached and nothing is written. **Needs a declared
+   * kind:** served only to a connection that declared `cli`, `ui` or `editor`
+   * ({@link NimbusClientOptions.kind}); any other is refused with `ERR_PREREVIEW_FORBIDDEN_CLIENT`.
+   * A URL that is not an indexed PR is refused with `-32602`.
+   */
+  async prreviewRun(params: PrreviewRunParams): Promise<PrreviewRunResult> {
+    const raw = await this.ipc.call("prreview.run", { url: params.url });
+    return validatePrreviewRun("prreview.run", raw);
   }
 
   /**
