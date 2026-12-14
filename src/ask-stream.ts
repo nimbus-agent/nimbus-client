@@ -145,7 +145,12 @@ export function createAskStream(
     const params: Record<string, unknown> = { input };
     if (opts.sessionId !== undefined) params["sessionId"] = opts.sessionId;
     if (opts.agent !== undefined) params["agent"] = opts.agent;
-    const result = await ipc.call<{ streamId?: string }>("engine.askStream", params);
+    // `timeoutMs` bounds only this acknowledgement: tokens are notifications, never timed.
+    const result = await ipc.call<{ streamId?: string }>(
+      "engine.askStream",
+      params,
+      opts.timeoutMs === undefined ? undefined : { timeoutMs: opts.timeoutMs },
+    );
     const sid = result?.streamId;
     if (typeof sid !== "string") {
       events.push({ type: "error", code: "no_stream_id", message: "Gateway returned no streamId" });

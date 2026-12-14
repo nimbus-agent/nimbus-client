@@ -119,7 +119,7 @@ export class AgentBriefError extends Error {
   }
 }
 
-/** Thrown when neither notification arrives within the timeout. */
+/** Thrown when neither notification arrives within the budget left after the acknowledgement. */
 export class AgentTimeoutError extends Error {
   readonly agent: AgentName;
   readonly sessionId: string;

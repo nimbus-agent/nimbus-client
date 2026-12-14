@@ -126,7 +126,7 @@ export function arr(method: string, v: unknown): unknown[] {
 }
 
 /** An array field whose every element must be a string. */
-function strArr(method: string, o: Record<string, unknown>, key: string): string[] {
+export function strArr(method: string, o: Record<string, unknown>, key: string): string[] {
   return arr(method, o[key]).map((s) => {
     if (typeof s !== "string") {
       throw new IpcResponseError(method, `"${key}" must contain only strings`);
@@ -153,6 +153,52 @@ export function optStr(o: Record<string, unknown>, key: string): string | undefi
 export function optNum(o: Record<string, unknown>, key: string): number | undefined {
   const v = o[key];
   return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+}
+
+/*
+ * Strict optional readers (spec D3): an absent key reads as `undefined`; a key that is present
+ * but mistyped — `null` included — throws `IpcResponseError`, as `validateWorkflowRun`'s
+ * `status` does. Unlike `optStr` / `optNum`, which silently drop a mistyped value. New
+ * validators use these.
+ */
+
+export function strictOptStr(
+  method: string,
+  o: Record<string, unknown>,
+  key: string,
+): string | undefined {
+  const v = o[key];
+  if (v === undefined) return undefined;
+  if (typeof v !== "string") {
+    throw new IpcResponseError(method, `"${key}" must be a string when present`);
+  }
+  return v;
+}
+
+export function strictOptNum(
+  method: string,
+  o: Record<string, unknown>,
+  key: string,
+): number | undefined {
+  const v = o[key];
+  if (v === undefined) return undefined;
+  if (typeof v !== "number" || !Number.isFinite(v)) {
+    throw new IpcResponseError(method, `"${key}" must be a finite number when present`);
+  }
+  return v;
+}
+
+export function strictOptBool(
+  method: string,
+  o: Record<string, unknown>,
+  key: string,
+): boolean | undefined {
+  const v = o[key];
+  if (v === undefined) return undefined;
+  if (typeof v !== "boolean") {
+    throw new IpcResponseError(method, `"${key}" must be a boolean when present`);
+  }
+  return v;
 }
 
 export function nullableNum(

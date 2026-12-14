@@ -136,3 +136,86 @@ describe("runAgent (via the public agentsX methods)", () => {
     expect(ipc.notifHandlers.get("expert.briefError")).toHaveLength(0);
   });
 });
+
+describe("runAgent timeoutMs budget", () => {
+  const sleep = (ms: number): Promise<void> =>
+    new Promise((resolve) => {
+      setTimeout(resolve, ms);
+    });
+
+  /** Settles to a label, or "still-pending" after `ms`. */
+  async function stateAfter(p: Promise<unknown>, ms: number): Promise<string> {
+    const settled = p.then(
+      () => "resolved",
+      (e: unknown) => (e instanceof AgentTimeoutError ? "AgentTimeoutError" : "other-error"),
+    );
+    return await Promise.race([settled, sleep(ms).then(() => "still-pending")]);
+  }
+
+  test("an explicit timeoutMs bounds the acknowledgement call too", async () => {
+    const ipc = new FakeIpc([{ sessionId: "expert_1" }]);
+    const pending = makeClient(ipc).agentsExpert({ topicOrFile: "x" }, { timeoutMs: 5_000 });
+    await sleep(0);
+    ipc.emit("expert.briefReady", {
+      sessionId: "expert_1",
+      brief: "# b",
+      findings: expertFindings(),
+    });
+    await pending;
+    expect(ipc.calls).toEqual([
+      { method: "agents.expert", params: { topicOrFile: "x" }, opts: { timeoutMs: 5_000 } },
+    ]);
+  });
+
+  test("timeoutMs: 0 never throws AgentTimeoutError and disables the ack's timeout", async () => {
+    const ipc = new FakeIpc([{ sessionId: "expert_0" }]);
+    const pending = makeClient(ipc).agentsExpert({ topicOrFile: "x" }, { timeoutMs: 0 });
+    // Previously `setTimeout(…, 0)`: an immediate AgentTimeoutError.
+    expect(await stateAfter(pending, 60)).toBe("still-pending");
+    ipc.emit("expert.briefReady", {
+      sessionId: "expert_0",
+      brief: "# b",
+      findings: expertFindings(),
+    });
+    expect(await pending).toEqual(expertFindings());
+    expect(ipc.calls[0]?.opts).toEqual({ timeoutMs: 0 });
+  });
+
+  test("an ack that uses up the whole budget leaves nothing for the brief", async () => {
+    const ipc = new FakeIpc();
+    const release = ipc.deferMethod("agents.expert", { sessionId: "expert_late" });
+    const pending = makeClient(ipc).agentsExpert({ topicOrFile: "x" }, { timeoutMs: 30 });
+    pending.catch(() => undefined);
+    // The fake transport does not enforce the ack's timeout, so the ack can arrive past the
+    // budget: the brief wait then gets nothing and fails at once.
+    await sleep(60);
+    release();
+    expect(await stateAfter(pending, 20)).toBe("AgentTimeoutError");
+    expect(ipc.notifHandlers.get("expert.briefReady")).toHaveLength(0);
+  });
+
+  test("a slow ack leaves less for the brief", async () => {
+    const ipc = new FakeIpc();
+    const release = ipc.deferMethod("agents.expert", { sessionId: "expert_slow_ack" });
+    const pending = makeClient(ipc).agentsExpert({ topicOrFile: "x" }, { timeoutMs: 300 });
+    pending.catch(() => undefined);
+    await sleep(200);
+    release();
+    // ~100 ms of budget remains; a fresh 300 ms timer for the brief would still be pending.
+    expect(await stateAfter(pending, 250)).toBe("AgentTimeoutError");
+  });
+
+  test("a brief buffered before an over-budget ack is still delivered", async () => {
+    const ipc = new FakeIpc();
+    const release = ipc.deferMethod("agents.expert", { sessionId: "expert_fast" });
+    const pending = makeClient(ipc).agentsExpert({ topicOrFile: "x" }, { timeoutMs: 20 });
+    ipc.emit("expert.briefReady", {
+      sessionId: "expert_fast",
+      brief: "# b",
+      findings: expertFindings(),
+    });
+    await sleep(40);
+    release();
+    expect(await pending).toEqual(expertFindings());
+  });
+});

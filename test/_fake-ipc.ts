@@ -1,4 +1,4 @@
-import type { IPCClient } from "../src/ipc-transport.ts";
+import type { CallOptions, IPCClient } from "../src/ipc-transport.ts";
 import { NimbusClient } from "../src/nimbus-client.ts";
 
 /**
@@ -8,7 +8,8 @@ import { NimbusClient } from "../src/nimbus-client.ts";
  * future dispatch test) can reuse it instead of duplicating the fake.
  */
 
-export type CallSpy = { method: string; params: unknown };
+/** `opts` is recorded only when the caller passed it, so `{ method, params }` assertions hold. */
+export type CallSpy = { method: string; params: unknown; opts?: CallOptions };
 
 export class FakeIpc {
   public calls: CallSpy[] = [];
@@ -51,8 +52,8 @@ export class FakeIpc {
       release();
     };
   }
-  async call(method: string, params: unknown): Promise<unknown> {
-    this.calls.push({ method, params });
+  async call(method: string, params: unknown, opts?: CallOptions): Promise<unknown> {
+    this.calls.push(opts === undefined ? { method, params } : { method, params, opts });
     const gate = this.gates.get(method);
     if (gate !== undefined) await gate;
     const rejection = this.rejections.get(method);

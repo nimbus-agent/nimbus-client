@@ -722,3 +722,37 @@ describe("askStream — the gateway rejects engine.cancelStream", () => {
     expect(cancelStreamParams()).toEqual([{ streamId: DEFAULT_STREAM_ID }]);
   });
 });
+
+describe("askStream timeoutMs", () => {
+  test("passes timeoutMs to the engine.askStream acknowledgement only", async () => {
+    const { drain } = await startAndDrain(ipc, { timeoutMs: 90_000 });
+    ipc.emit("engine.streamToken", { streamId: DEFAULT_STREAM_ID, text: "a" });
+    ipc.emit("engine.streamDone", { streamId: DEFAULT_STREAM_ID });
+    await drain;
+    const start = ipc.calls.find((c) => c.method === "engine.askStream");
+    expect(start).toEqual({
+      method: "engine.askStream",
+      params: { input: "hello" },
+      opts: { timeoutMs: 90_000 },
+    });
+  });
+
+  test("timeoutMs: 0 is passed through as 0, not dropped", async () => {
+    const { handle, drain } = await startAndDrain(ipc, { timeoutMs: 0 });
+    await handle.cancel();
+    await drain;
+    expect(ipc.calls.find((c) => c.method === "engine.askStream")?.opts).toEqual({
+      timeoutMs: 0,
+    });
+  });
+
+  test("without timeoutMs, the acknowledgement carries no opts", async () => {
+    const { handle, drain } = await startAndDrain(ipc);
+    await handle.cancel();
+    await drain;
+    expect(ipc.calls.find((c) => c.method === "engine.askStream")).toEqual({
+      method: "engine.askStream",
+      params: { input: "hello" },
+    });
+  });
+});

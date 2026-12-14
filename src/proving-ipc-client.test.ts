@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +17,7 @@ import {
   parseHex32,
   proofMatches,
 } from "./ipc-proof.js";
+import { IPCClient } from "./ipc-transport.js";
 import { NimbusClient } from "./nimbus-client.js";
 import { ProvingIPCClient } from "./proving-ipc-client.js";
 
@@ -340,6 +341,27 @@ describe("ProvingIPCClient", () => {
     rejectOlder(new Error("older failed"));
     await older;
     expect(inner.proof).toBe(newer);
+  });
+});
+
+describe("ProvingIPCClient forwards per-call options", () => {
+  it("hands opts to IPCClient.call for a plain and a secret method", async () => {
+    const gw = await gateway(key(7));
+    const c = await client(gw.endpoint, { keyPath: keyFile(key(7)) });
+    const spy = spyOn(IPCClient.prototype, "call");
+    try {
+      await within(5_000, c.call("gateway.ping", {}, { timeoutMs: 1_234 }));
+      await within(5_000, c.call("connector.auth", { serviceId: "github" }, { timeoutMs: 0 }));
+      const forwarded = spy.mock.calls.filter(
+        ([m]) => m === "gateway.ping" || m === "connector.auth",
+      );
+      expect(forwarded).toEqual([
+        ["gateway.ping", {}, { timeoutMs: 1_234 }],
+        ["connector.auth", { serviceId: "github" }, { timeoutMs: 0 }],
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

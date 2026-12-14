@@ -2,6 +2,10 @@ import { describe, expect, test } from "bun:test";
 
 import {
   IpcResponseError,
+  strArr,
+  strictOptBool,
+  strictOptNum,
+  strictOptStr,
   validateAgentInvoke,
   validateAgentSession,
   validateAuditList,
@@ -1411,5 +1415,39 @@ describe("validateWorkflowList / validateWorkflowSave / validateWorkflowListRuns
     expect(() =>
       validateWorkflowRun("m", { runId: "run-1", dryRun: false, stepResults: [{}] }),
     ).toThrow(IpcResponseError);
+  });
+});
+
+describe("strict optional readers (spec D3)", () => {
+  const M = "test.method";
+
+  test("absent → undefined", () => {
+    expect(strictOptStr(M, {}, "k")).toBeUndefined();
+    expect(strictOptNum(M, {}, "k")).toBeUndefined();
+    expect(strictOptBool(M, {}, "k")).toBeUndefined();
+  });
+
+  test("present and well-typed → the value", () => {
+    expect(strictOptStr(M, { k: "" }, "k")).toBe("");
+    expect(strictOptNum(M, { k: 0 }, "k")).toBe(0);
+    expect(strictOptBool(M, { k: false }, "k")).toBe(false);
+  });
+
+  test("present and mistyped → IpcResponseError, null included", () => {
+    for (const bad of [null, 1, true, {}, []]) {
+      expect(() => strictOptStr(M, { k: bad }, "k")).toThrow(IpcResponseError);
+    }
+    for (const bad of [null, "1", true, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => strictOptNum(M, { k: bad }, "k")).toThrow(IpcResponseError);
+    }
+    for (const bad of [null, "true", 1]) {
+      expect(() => strictOptBool(M, { k: bad }, "k")).toThrow(IpcResponseError);
+    }
+  });
+
+  test("strArr is exported: strings pass, anything else throws", () => {
+    expect(strArr(M, { k: ["a", "b"] }, "k")).toEqual(["a", "b"]);
+    expect(() => strArr(M, { k: ["a", 1] }, "k")).toThrow(IpcResponseError);
+    expect(() => strArr(M, {}, "k")).toThrow(IpcResponseError);
   });
 });

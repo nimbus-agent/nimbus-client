@@ -65,6 +65,7 @@ export {
   SECRET_IPC_METHODS,
 } from "./ipc-proof.js";
 export {
+  type CallOptions,
   IPCClient,
   type IPCClientOptions,
   isJsonRpcError,

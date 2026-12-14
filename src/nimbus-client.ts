@@ -1338,9 +1338,13 @@ export type WorkflowRunParams = {
  * the in-memory stub stay interchangeable (and in sync at compile time).
  */
 export interface NimbusClientLike {
+  /**
+   * `timeoutMs` overrides the connection's `requestTimeoutMs` for this call only (`0`
+   * disables it) — for a model reply that may run past the connection's default.
+   */
   agentInvoke(
     input: string,
-    options?: { stream?: boolean; sessionId?: string; agent?: string },
+    options?: { stream?: boolean; sessionId?: string; agent?: string; timeoutMs?: number },
   ): Promise<{ reply?: string } & Record<string, unknown>>;
   askStream(input: string, opts?: AskStreamOptions): AskStreamHandle;
   subscribeHitl(handler: (req: HitlRequest) => void): { dispose(): void };
@@ -1387,6 +1391,11 @@ export interface NimbusClientLike {
   indexMetrics(): Promise<IndexMetrics>;
   diagSnapshot(): Promise<DiagSnapshot>;
   adminStatus(): Promise<GatewayStatus>;
+  /*
+   * The `agentsX` brief methods: `timeoutMs` (default `DEFAULT_AGENT_TIMEOUT_MS`) is ONE budget
+   * for the `agents.<name>` acknowledgement and the brief notification together — a slow ack
+   * leaves less for the brief. `0` disables both; it never means an immediate timeout.
+   */
   agentsExpert(p: ExpertParams, o?: { timeoutMs?: number }): Promise<ExpertBrief>;
   agentsImpact(p: ImpactParams, o?: { timeoutMs?: number }): Promise<ImpactBrief>;
   agentsCatchup(p?: CatchupParams, o?: { timeoutMs?: number }): Promise<CatchupBrief>;
@@ -1464,14 +1473,18 @@ export class NimbusClient implements NimbusClientLike {
 
   async agentInvoke(
     input: string,
-    options?: { stream?: boolean; sessionId?: string; agent?: string },
+    options?: { stream?: boolean; sessionId?: string; agent?: string; timeoutMs?: number },
   ): Promise<{ reply?: string } & Record<string, unknown>> {
-    const raw = await this.ipc.call("agent.invoke", {
-      input,
-      stream: options?.stream ?? false,
-      ...(options?.sessionId === undefined ? {} : { sessionId: options.sessionId }),
-      ...(options?.agent === undefined ? {} : { agent: options.agent }),
-    });
+    const raw = await this.ipc.call(
+      "agent.invoke",
+      {
+        input,
+        stream: options?.stream ?? false,
+        ...(options?.sessionId === undefined ? {} : { sessionId: options.sessionId }),
+        ...(options?.agent === undefined ? {} : { agent: options.agent }),
+      },
+      options?.timeoutMs === undefined ? undefined : { timeoutMs: options.timeoutMs },
+    );
     return validateAgentInvoke("agent.invoke", raw);
   }
 
@@ -1589,7 +1602,10 @@ export class NimbusClient implements NimbusClientLike {
     params: AgentParamsFor<A>,
     opts?: { timeoutMs?: number },
   ): Promise<BriefFor<A>> {
+    // One budget for the ack and the brief together: the ack gets all of it, the brief wait
+    // gets what the ack left. `0` disables both — never an immediate AgentTimeoutError.
     const timeoutMs = opts?.timeoutMs ?? DEFAULT_AGENT_TIMEOUT_MS;
+    const startedAt = Date.now();
     const buffered: AgentBriefEvent<A>[] = [];
     let sessionId: string | null = null;
     let deliver: ((ev: AgentBriefEvent<A>) => void) | null = null;
@@ -1605,7 +1621,13 @@ export class NimbusClient implements NimbusClientLike {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const method = `agents.${agent}`;
-      const raw = await this.ipc.call<unknown>(method, params);
+      // Only a caller's explicit budget bounds the ack; absent, the connection's timeout does,
+      // as it always has.
+      const raw = await this.ipc.call<unknown>(
+        method,
+        params,
+        opts?.timeoutMs === undefined ? undefined : { timeoutMs },
+      );
       const sid = validateAgentSession(method, raw).sessionId;
       sessionId = sid;
 
@@ -1616,9 +1638,15 @@ export class NimbusClient implements NimbusClientLike {
           resolve(early);
           return;
         }
+        if (timeoutMs <= 0) return;
+        const remaining = timeoutMs - (Date.now() - startedAt);
+        if (remaining <= 0) {
+          reject(new AgentTimeoutError(agent, sid, timeoutMs));
+          return;
+        }
         timer = setTimeout(() => {
           reject(new AgentTimeoutError(agent, sid, timeoutMs));
-        }, timeoutMs);
+        }, remaining);
       });
 
       if (!ev.ok) throw new AgentBriefError(agent, ev.sessionId, ev.error);
