@@ -6,7 +6,12 @@
  * must be handled — watching only briefReady turns every agent failure into a
  * timeout that hides the gateway's actual error message.
  */
-import { type AgentName, BRIEF_GUARDS, type BriefFor } from "@nimbus-dev/sdk";
+import {
+  type AgentName,
+  BRIEF_GUARDS,
+  type BriefFor,
+  type SynthesisProvenance,
+} from "@nimbus-dev/sdk";
 
 export const DEFAULT_AGENT_TIMEOUT_MS = 30_000;
 
@@ -104,7 +109,19 @@ export const SUPPORTED_AGENT_NAMES = Object.keys(SUPPORTED_AGENTS) as readonly S
 export type AgentParamsFor<A extends SupportedAgentName> = AgentParamsMap[A];
 
 export type AgentBriefEvent<A extends SupportedAgentName> =
-  | { ok: true; sessionId: string; brief: string; findings: BriefFor<A> }
+  | {
+      ok: true;
+      sessionId: string;
+      brief: string;
+      findings: BriefFor<A>;
+      /**
+       * The gateway's `BriefReadyPayload.synthesis`: whether `brief`'s markdown is a model
+       * rewrite or the deterministic render, and why a rewrite was not used. Absent when the
+       * gateway sent none (an older gateway) or sent one this client cannot read — it is
+       * checked only on its discriminant, a boolean `attempted`, and otherwise passed through.
+       */
+      synthesis?: SynthesisProvenance;
+    }
   | { ok: false; sessionId: string; error: string };
 
 /** Thrown when the gateway emits `<agent>.briefError` for our session. */
@@ -144,7 +161,24 @@ export function parseBriefReady<A extends SupportedAgentName>(
   const { sessionId, brief, findings } = params;
   if (typeof sessionId !== "string" || typeof brief !== "string") return null;
   if (!BRIEF_GUARDS[agent](findings)) return null;
-  return { ok: true, sessionId, brief, findings: findings as BriefFor<A> };
+  const synthesis = parseSynthesis(params["synthesis"]);
+  return {
+    ok: true,
+    sessionId,
+    brief,
+    findings: findings as BriefFor<A>,
+    ...(synthesis === undefined ? {} : { synthesis }),
+  };
+}
+
+/**
+ * A `synthesis` block, read on its real discriminant (`attempted`, a boolean) and otherwise
+ * passed through untouched. Anything else is dropped, never a reason to drop the brief: the
+ * brief is the answer, the provenance only describes how its markdown was made.
+ */
+function parseSynthesis(v: unknown): SynthesisProvenance | undefined {
+  if (!isRecord(v) || typeof v["attempted"] !== "boolean") return undefined;
+  return v as SynthesisProvenance;
 }
 
 /** Narrow a `<agent>.briefError` payload, or null if it is malformed. */

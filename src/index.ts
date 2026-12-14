@@ -17,6 +17,8 @@ export type {
   JanitorBrief,
   NimbusItem,
   PreflightBrief,
+  SynthesisDiscardReason,
+  SynthesisProvenance,
   WhyBrief,
   WhyFinding,
   WhyLane,
