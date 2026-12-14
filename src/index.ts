@@ -146,6 +146,11 @@ export type {
   ResolveMatchKind,
   ReviewEntry,
 } from "./items.js";
+export type {
+  MemoryListParams,
+  MemoryListResult,
+  StoredMemory,
+} from "./memory.js";
 export { MockClient, type MockClientFixtures } from "./mock-client.js";
 export {
   type AuditStatus,
@@ -386,4 +391,10 @@ export type {
   TourStep,
   TourStepKind,
 } from "./tour.js";
+export type {
+  TribalCluster,
+  TribalClusterStatus,
+  TribalListParams,
+  TribalListResult,
+} from "./tribal.js";
 export { IpcResponseError } from "./validate.js";

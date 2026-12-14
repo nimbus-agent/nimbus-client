@@ -100,6 +100,12 @@ import {
   validateItemsReviews,
 } from "./items.js";
 import {
+  type MemoryListParams,
+  type MemoryListResult,
+  memoryListWireParams,
+  validateMemoryList,
+} from "./memory.js";
+import {
   type OncallHandoffParams,
   type OncallHandoffResult,
   type OncallNowParams,
@@ -165,6 +171,12 @@ import {
   tourPlanWireParams,
   validateTourPlan,
 } from "./tour.js";
+import {
+  type TribalListParams,
+  type TribalListResult,
+  tribalListWireParams,
+  validateTribalList,
+} from "./tribal.js";
 import {
   validateAgentInvoke,
   validateAgentSession,
@@ -1577,6 +1589,8 @@ export interface NimbusClientLike {
   standingShow(id: string): Promise<StandingShowResult>;
   standingFires(params?: StandingFiresParams): Promise<StandingFiresResult>;
   standingSuggestions(): Promise<StandingSuggestionsResult>;
+  memoryList(params?: MemoryListParams): Promise<MemoryListResult>;
+  tribalList(params?: TribalListParams): Promise<TribalListResult>;
   registryList(): Promise<RegistryListResult>;
   registrySearch(
     params: RegistrySearchParams,
@@ -2465,6 +2479,32 @@ export class NimbusClient implements NimbusClientLike {
   async standingSuggestions(): Promise<StandingSuggestionsResult> {
     const raw = await this.ipc.call("standing.suggestions", {});
     return validateStandingSuggestions("standing.suggestions", raw);
+  }
+
+  /**
+   * The owner's long-term episodic memories (`memory.list`), with the store's status, one page at a
+   * time: `total` counts every retained memory, so page with `offset` until you have them all.
+   * Needs a connection opened with `kind` `cli`, `ui` or `editor`: any other is refused with
+   * `ERR_MEMORY_FORBIDDEN_CLIENT`. Read-only, from the local database: no model, nothing written;
+   * `memory.forget` is not exposed. Refused with `ERR_MEMORY_UNAVAILABLE` on a demo gateway or one
+   * without episodic memory. `limit` outside 1 to 500 or a negative `offset` is refused, not clamped.
+   * The namespace is refused over the LAN.
+   */
+  async memoryList(params: MemoryListParams = {}): Promise<MemoryListResult> {
+    const raw = await this.ipc.call("memory.list", memoryListWireParams(params));
+    return validateMemoryList("memory.list", raw);
+  }
+
+  /**
+   * The tribal-knowledge question clusters (`tribal.list`), newest `lastSeen` first: every
+   * cluster, or those in one `status`. Read-only, from the local database: no model, no connector,
+   * nothing written, no declared kind needed. Each row is a copy without the gateway's
+   * `representativeVec` (the raw embedding). The namespace is refused over the LAN, and exists only
+   * while `[tribal].enabled`: a gateway with it off answers `Method not found`.
+   */
+  async tribalList(params: TribalListParams = {}): Promise<TribalListResult> {
+    const raw = await this.ipc.call("tribal.list", tribalListWireParams(params));
+    return validateTribalList("tribal.list", raw);
   }
 
   /**

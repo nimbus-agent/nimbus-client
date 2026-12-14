@@ -55,6 +55,7 @@ import type {
   ItemsResolveUrlResult,
   ItemsReviewsResult,
 } from "./items.js";
+import type { MemoryListParams, MemoryListResult } from "./memory.js";
 import type {
   AuditSummary,
   AuditToolCallsParams,
@@ -168,6 +169,7 @@ import type {
   WorkflowRunStreamParams,
 } from "./stream-events.js";
 import type { TourPlanOptions, TourPlanParams, TourPlanResult } from "./tour.js";
+import type { TribalListParams, TribalListResult } from "./tribal.js";
 
 export type MockClientFixtures = {
   items?: IndexedItem[];
@@ -241,6 +243,10 @@ export type MockClientFixtures = {
   standingFires?: StandingFiresResult;
   /** Default: no suggestions. */
   standingSuggestions?: StandingSuggestionsResult;
+  /** Default: episodic memory off, nothing retained. */
+  memoryList?: MemoryListResult;
+  /** Default: no clusters. */
+  tribalList?: TribalListResult;
   /** Default: no registries. */
   registryList?: RegistryListResult;
   /** Default: no results and no errors. */
@@ -729,6 +735,22 @@ export class MockClient implements NimbusClientLike {
 
   standingSuggestions(): Promise<StandingSuggestionsResult> {
     return Promise.resolve(this.fixtures.standingSuggestions ?? { suggestions: [] });
+  }
+
+  memoryList(_params?: MemoryListParams): Promise<MemoryListResult> {
+    return Promise.resolve(
+      this.fixtures.memoryList ?? {
+        enabled: false,
+        retentionDays: 0,
+        pendingTurns: 0,
+        total: 0,
+        memories: [],
+      },
+    );
+  }
+
+  tribalList(_params?: TribalListParams): Promise<TribalListResult> {
+    return Promise.resolve(this.fixtures.tribalList ?? []);
   }
 
   registryList(): Promise<RegistryListResult> {

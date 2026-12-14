@@ -350,6 +350,19 @@ describe("MockClient defaults — standing.*", () => {
   });
 });
 
+describe("MockClient defaults — memory.* and tribal.*", () => {
+  test("episodic memory off with nothing retained, and no clusters", async () => {
+    expect(await c.memoryList()).toEqual({
+      enabled: false,
+      retentionDays: 0,
+      pendingTurns: 0,
+      total: 0,
+      memories: [],
+    });
+    expect(await c.tribalList()).toEqual([]);
+  });
+});
+
 describe("MockClient defaults — people.*", () => {
   test("an unknown person is null", async () => {
     expect(await c.peopleGet("p1")).toBeNull();
