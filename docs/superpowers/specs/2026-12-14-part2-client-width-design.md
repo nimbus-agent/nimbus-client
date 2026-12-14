@@ -95,7 +95,10 @@ labels it.
   `AgentTimeoutError`.
 - **`deploy.preflight`.** Two fixes. (a) `PREFLIGHT_GAP_VALUES` accepts four values and
   throws on any other; the pin has six (`unknown_service`, `ci_not_evaluable` added), so
-  today the method throws against 12.7.4 for an unconfigured service. It becomes the six
+  today the client throws on `ci_not_evaluable`, which the gateway does emit for a
+  service bound to a CI provider it cannot judge. (`unknown_service` is declared but not
+  emitted over IPC at 12.7.4: the live probe showed the gateway refuses a service
+  configured nowhere with a `-32602` JSON-RPC error before any result exists.) It becomes the six
   known values plus an unknown value tolerated (kept as its string), per
   `nimbus-client-boundaries` § 2. (b) `risk` (`level`, `why`, `factors[]`, `advisory`,
   `fail_at`, `verdict_escalated`) is added, optional, validated. The validator is

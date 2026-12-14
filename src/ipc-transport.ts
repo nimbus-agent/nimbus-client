@@ -35,7 +35,8 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 export interface CallOptions {
   /**
    * Timeout for this call only, in milliseconds, overriding the connection's
-   * `requestTimeoutMs` (shorter or longer). `0` disables it for this call.
+   * `requestTimeoutMs` (shorter or longer). Any value that is not greater than `0` —
+   * `0`, a negative number, `NaN` — disables it for this call, as for `requestTimeoutMs`.
    * Absent: the connection's timeout applies. The timeout error's message
    * starts `IPC request timed out after`, as the connection-level one does.
    */

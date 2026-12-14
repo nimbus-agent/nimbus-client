@@ -1033,12 +1033,10 @@ function optUrl(method: string, o: Record<string, unknown>, field: string): stri
 
 function validateIncidentFinding(method: string, v: unknown): IncidentFinding {
   const o = record(method, v);
+  // Known | string (D3): a state a newer gateway adds must not reject the whole result.
   const status = o["status"];
-  if (status !== "triggered" && status !== "acknowledged") {
-    throw new IpcResponseError(
-      method,
-      `incident finding "status" must be "triggered" or "acknowledged"`,
-    );
+  if (typeof status !== "string") {
+    throw new IpcResponseError(method, `incident finding "status" must be a string`);
   }
   return {
     ...o,
@@ -1054,12 +1052,10 @@ function validateIncidentFinding(method: string, v: unknown): IncidentFinding {
 
 function validateCiFinding(method: string, v: unknown): CiFinding {
   const o = record(method, v);
+  // Known | string (D3): a conclusion a newer gateway adds must not reject the whole result.
   const conclusion = o["conclusion"];
-  if (conclusion !== "failure" && conclusion !== "cancelled" && conclusion !== "timed_out") {
-    throw new IpcResponseError(
-      method,
-      `ci finding "conclusion" must be "failure", "cancelled", or "timed_out"`,
-    );
+  if (typeof conclusion !== "string") {
+    throw new IpcResponseError(method, `ci finding "conclusion" must be a string`);
   }
   const headSha = o["head_sha"];
   if (headSha !== null && typeof headSha !== "string") {
@@ -1143,6 +1139,8 @@ function validateDeployRisk(method: string, v: unknown): DeployRisk {
  */
 export function validateDeployPreflight(method: string, v: unknown): DeployPreflightResult {
   const o = record(method, v);
+  // The deliberate exception to D3's "unknown enum member kept as its string": `verdict` IS
+  // the decision, and an unknown verdict must not read as one, so it stays a strict enum.
   const verdict = o["verdict"];
   if (verdict !== "ok" && verdict !== "warn") {
     throw new IpcResponseError(method, `"verdict" must be "ok" or "warn"`);

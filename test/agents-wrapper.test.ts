@@ -218,4 +218,37 @@ describe("runAgent timeoutMs budget", () => {
     release();
     expect(await pending).toEqual(expertFindings());
   });
+
+  test("an ack timeout inside an explicit budget rejects with AgentTimeoutError", async () => {
+    const ipc = new FakeIpc();
+    ipc.failMethod("agents.expert", "IPC request timed out after 40ms: agents.expert");
+    const err = await makeClient(ipc)
+      .agentsExpert({ topicOrFile: "x" }, { timeoutMs: 40 })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AgentTimeoutError);
+    expect((err as AgentTimeoutError).sessionId).toBe("");
+    expect((err as Error).message).toContain("40ms");
+    expect(ipc.notifHandlers.get("expert.briefReady")).toHaveLength(0);
+    expect(ipc.notifHandlers.get("expert.briefError")).toHaveLength(0);
+  });
+
+  test("without an explicit budget, the ack's timeout stays the transport's error", async () => {
+    const ipc = new FakeIpc();
+    ipc.failMethod("agents.expert", "IPC request timed out after 30000ms: agents.expert");
+    const err = await makeClient(ipc)
+      .agentsExpert({ topicOrFile: "x" })
+      .catch((e: unknown) => e);
+    expect(err).not.toBeInstanceOf(AgentTimeoutError);
+    expect((err as Error).message).toStartWith("IPC request timed out after");
+  });
+
+  test("an ack failure that is not a timeout is passed through unchanged", async () => {
+    const ipc = new FakeIpc();
+    ipc.failMethod("agents.expert", "IPC client is not connected");
+    const err = await makeClient(ipc)
+      .agentsExpert({ topicOrFile: "x" }, { timeoutMs: 40 })
+      .catch((e: unknown) => e);
+    expect(err).not.toBeInstanceOf(AgentTimeoutError);
+    expect((err as Error).message).toBe("IPC client is not connected");
+  });
 });

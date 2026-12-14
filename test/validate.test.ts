@@ -937,56 +937,88 @@ describe("validate — rejections throw IpcResponseError", () => {
     }
   });
 
-  test("validateDeployPreflight rejects an invalid incident status", () => {
-    expect(() =>
-      validateDeployPreflight("deploy.preflight", {
-        ...PREFLIGHT_WIRE,
-        checks: {
-          ...PREFLIGHT_WIRE.checks,
-          active_p1_incidents: {
-            count: 1,
-            findings: [
-              {
-                id: "PD1",
-                title: "t",
-                status: "resolved",
-                severity: "critical",
-                opened_at_ms: 1,
-                pagerduty_service_id: "svc",
-                url: null,
-              },
-            ],
-            gap: null,
-          },
-        },
-      }),
-    ).toThrow(/"status" must be "triggered" or "acknowledged"/);
+  test("validateDeployPreflight keeps an unknown incident status and CI conclusion", () => {
+    const incident = {
+      id: "PD1",
+      title: "t",
+      status: "resolved",
+      severity: "critical",
+      opened_at_ms: 1,
+      pagerduty_service_id: "svc",
+      url: null,
+    };
+    const run = {
+      id: "r1",
+      title: "t",
+      conclusion: "action_required",
+      modified_at_ms: 1,
+      branch: "main",
+      head_sha: null,
+      url: null,
+    };
+    const out = validateDeployPreflight("deploy.preflight", {
+      ...PREFLIGHT_WIRE,
+      checks: {
+        ...PREFLIGHT_WIRE.checks,
+        active_p1_incidents: { count: 1, findings: [incident], gap: null },
+        failing_ci_runs: { count: 1, findings: [run], gap: null },
+      },
+    });
+    expect(out.checks.active_p1_incidents.findings[0]?.status).toBe("resolved");
+    expect(out.checks.failing_ci_runs.findings[0]?.conclusion).toBe("action_required");
   });
 
-  test("validateDeployPreflight rejects an invalid ci conclusion", () => {
-    expect(() =>
-      validateDeployPreflight("deploy.preflight", {
-        ...PREFLIGHT_WIRE,
-        checks: {
-          ...PREFLIGHT_WIRE.checks,
-          failing_ci_runs: {
-            count: 1,
-            findings: [
-              {
-                id: "r1",
-                title: "t",
-                conclusion: "success",
-                modified_at_ms: 1,
-                branch: "main",
-                head_sha: null,
-                url: null,
-              },
-            ],
-            gap: null,
+  test("validateDeployPreflight rejects a non-string incident status or CI conclusion", () => {
+    for (const status of [null, 1, undefined]) {
+      expect(() =>
+        validateDeployPreflight("deploy.preflight", {
+          ...PREFLIGHT_WIRE,
+          checks: {
+            ...PREFLIGHT_WIRE.checks,
+            active_p1_incidents: {
+              count: 1,
+              findings: [
+                {
+                  id: "PD1",
+                  title: "t",
+                  status,
+                  severity: "critical",
+                  opened_at_ms: 1,
+                  pagerduty_service_id: "svc",
+                  url: null,
+                },
+              ],
+              gap: null,
+            },
           },
-        },
-      }),
-    ).toThrow(/"conclusion" must be "failure", "cancelled", or "timed_out"/);
+        }),
+      ).toThrow(/incident finding "status" must be a string/);
+    }
+    for (const conclusion of [null, 1, undefined]) {
+      expect(() =>
+        validateDeployPreflight("deploy.preflight", {
+          ...PREFLIGHT_WIRE,
+          checks: {
+            ...PREFLIGHT_WIRE.checks,
+            failing_ci_runs: {
+              count: 1,
+              findings: [
+                {
+                  id: "r1",
+                  title: "t",
+                  conclusion,
+                  modified_at_ms: 1,
+                  branch: "main",
+                  head_sha: null,
+                  url: null,
+                },
+              ],
+              gap: null,
+            },
+          },
+        }),
+      ).toThrow(/ci finding "conclusion" must be a string/);
+    }
   });
 
   test("validateDeployPreflight rejects a non-string/non-null finding head_sha", () => {

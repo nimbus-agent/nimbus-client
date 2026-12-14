@@ -136,7 +136,11 @@ export class AgentBriefError extends Error {
   }
 }
 
-/** Thrown when neither notification arrives within the budget left after the acknowledgement. */
+/**
+ * Thrown when an agent run's budget runs out: neither notification arrived within what the
+ * acknowledgement left, or — inside an explicit `timeoutMs` — the acknowledgement itself timed
+ * out, in which case `sessionId` is `""` (the gateway never named one).
+ */
 export class AgentTimeoutError extends Error {
   readonly agent: AgentName;
   readonly sessionId: string;

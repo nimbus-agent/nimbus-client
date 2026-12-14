@@ -910,7 +910,9 @@ export type DoraMetricsResult = {
  * `PreflightGap` (`packages/gateway/src/preflight/preflight.ts`, gateway 12.7.4):
  *
  * - `unknown_service` — the service id is configured nowhere, so no check could run
- *   (distinct from `no_repos`: the service exists and has no repos bound).
+ *   (distinct from `no_repos`: the service exists and has no repos bound). Declared by
+ *   the gateway but not emitted over IPC at 12.7.4: there an unknown service is refused
+ *   with a `-32602` JSON-RPC error before any result exists.
  * - `ci_not_evaluable` — a CI provider bound to the service cannot be judged by this
  *   check (Jenkins, CircleCI, Bitbucket). Disclosure only; the verdict is unchanged.
  *
@@ -931,7 +933,8 @@ export type PreflightGap =
 export type IncidentFinding = {
   id: string;
   title: string;
-  status: "triggered" | "acknowledged";
+  /** A state this client does not know is kept as its string. */
+  status: "triggered" | "acknowledged" | (string & {});
   severity: string;
   opened_at_ms: number;
   pagerduty_service_id: string;
@@ -942,7 +945,8 @@ export type IncidentFinding = {
 export type CiFinding = {
   id: string;
   title: string;
-  conclusion: "failure" | "cancelled" | "timed_out";
+  /** A conclusion this client does not know is kept as its string. */
+  conclusion: "failure" | "cancelled" | "timed_out" | (string & {});
   modified_at_ms: number;
   branch: string;
   head_sha: string | null;
@@ -1457,7 +1461,11 @@ export interface NimbusClientLike {
   /*
    * The `agentsX` brief methods: `timeoutMs` (default `DEFAULT_AGENT_TIMEOUT_MS`) is ONE budget
    * for the `agents.<name>` acknowledgement and the brief notification together — a slow ack
-   * leaves less for the brief. `0` disables both; it never means an immediate timeout.
+   * leaves less for the brief — and running out of it, at either stage, rejects with
+   * `AgentTimeoutError`. `0` disables both; it never means an immediate timeout. When
+   * `timeoutMs` is NOT passed, the ack is bounded by the connection's `requestTimeoutMs` (its
+   * expiry is then the transport's timeout error) and the brief wait by what remains of the
+   * default budget.
    */
   agentsExpert(p: ExpertParams, o?: { timeoutMs?: number }): Promise<ExpertBrief>;
   agentsImpact(p: ImpactParams, o?: { timeoutMs?: number }): Promise<ImpactBrief>;
@@ -1496,6 +1504,14 @@ export interface NimbusClientLike {
 /**
  * Typed convenience wrapper over the Gateway JSON-RPC IPC surface.
  */
+/**
+ * The transport's own timeout (`IPCClient.call`'s message prefix), not a gateway's JSON-RPC
+ * error that merely says it timed out. The same test `ProvingIPCClient` makes.
+ */
+function isTransportTimeout(e: unknown): boolean {
+  return !isJsonRpcError(e) && e instanceof Error && e.message.startsWith("IPC request timed out");
+}
+
 export class NimbusClient implements NimbusClientLike {
   private readonly ipc: IPCClient;
   /**
@@ -1685,12 +1701,21 @@ export class NimbusClient implements NimbusClientLike {
     try {
       const method = `agents.${agent}`;
       // Only a caller's explicit budget bounds the ack; absent, the connection's timeout does,
-      // as it always has.
-      const raw = await this.ipc.call<unknown>(
-        method,
-        params,
-        opts?.timeoutMs === undefined ? undefined : { timeoutMs },
-      );
+      // as it always has. Inside an explicit budget, the ack running out is the budget running
+      // out: one budget, one error (`AgentTimeoutError`, with no session id yet).
+      let raw: unknown;
+      try {
+        raw = await this.ipc.call<unknown>(
+          method,
+          params,
+          opts?.timeoutMs === undefined ? undefined : { timeoutMs },
+        );
+      } catch (e) {
+        if (opts?.timeoutMs !== undefined && isTransportTimeout(e)) {
+          throw new AgentTimeoutError(agent, "", timeoutMs);
+        }
+        throw e;
+      }
       const sid = validateAgentSession(method, raw).sessionId;
       sessionId = sid;
 
