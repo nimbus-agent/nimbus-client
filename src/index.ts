@@ -30,6 +30,8 @@ export type {
   ExcellenceService,
   ExpertBrief,
   ExtractionSource,
+  GapCategory,
+  GapNote,
   GhostBrief,
   GlossaryBrief,
   GlossaryDefinitionSource,

@@ -65,8 +65,8 @@ export type WhyParams = { ref: string; line?: number };
 export type OwnershipParams = { path?: string; service?: string; itemUrl?: string };
 
 /**
- * `agents.decisions`. `sinceMs` is a look-back DURATION in ms (the brief's `query.sinceMs` is the
- * resolved absolute cutoff); `minConfidence` is 0..1 and defaults to `[decisions].min_confidence`;
+ * `agents.decisions`. `sinceMs` is a look-back DURATION in ms, with no upper bound (the brief's
+ * `query.sinceMs` is the resolved absolute cutoff); `minConfidence` is 0..1 and defaults to `[decisions].min_confidence`;
  * `explain` is honoured only when `true`; `limit` is a positive integer (gateway default 50).
  */
 export type DecisionsParams = {
@@ -98,7 +98,8 @@ export type ChangelogParams = { sinceMs?: number; service?: string };
 export type PremortemParams = { epicRef: string; services?: string[]; repropose?: boolean };
 
 /**
- * `agents.oncall`. `incidentId` OR `service` (not both); `sinceMs` is the chat look-back duration
+ * `agents.oncall`. `incidentId` OR `service` (not both). `incidentId` is the incident's INDEX ITEM
+ * id (e.g. `pagerduty:<external id>`), not a PagerDuty incident number; `sinceMs` is the chat look-back duration
  * (at most 90 days, default 24 hours). With neither, the gateway resolves the LOCAL OWNER —
  * `[user] mePersonId`, else `git config user.email` (it runs `git`), else the OS username — and
  * briefs the incident assigned to them; that zero-parameter shape is refused on a connection
@@ -118,8 +119,10 @@ export type StandupParams = { sinceMs?: number };
 /**
  * `agents.negotiate` — a contribution record for a review conversation. `sinceMs` is a look-back
  * duration of at most **365 days** (default 90 days). Without `personId` the subject is the local
- * owner, resolved as `standup` resolves it (including `git config user.email`); an owner it cannot
- * resolve is a gap in the brief, not a refusal.
+ * owner. On EVERY call, `personId` or not, the gateway resolves the local owner as `standup` does
+ * (`[user] mePersonId`, else `git config user.email` — it runs `git` — else the OS username), to
+ * tell whether the subject is someone else; set `[user] mePersonId` to avoid the subprocess. An
+ * owner it cannot resolve is a gap in the brief, not a refusal.
  */
 export type NegotiateParams = { sinceMs?: number; personId?: string };
 

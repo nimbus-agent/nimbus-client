@@ -1723,8 +1723,9 @@ export interface NimbusClientLike {
   agentsStandup(p?: StandupParams, o?: { timeoutMs?: number }): Promise<StandupBrief>;
   /**
    * `agents.negotiate`: a person's contribution record over a window (up to 365 days). Without
-   * `personId` the subject is the local owner, resolved as `agentsStandup` resolves it; one it
-   * cannot resolve is a gap in the brief, not a refusal.
+   * `personId` the subject is the local owner. Every call, with `personId` or not, resolves the
+   * local owner as `agentsStandup` does (it may run `git config user.email`, unless `[user]
+   * mePersonId` is set); an owner it cannot resolve is a gap in the brief, not a refusal.
    */
   agentsNegotiate(p?: NegotiateParams, o?: { timeoutMs?: number }): Promise<NegotiateBrief>;
   /** `agents.excellence`: change, DORA, flag and incident health of a declared service or team. */

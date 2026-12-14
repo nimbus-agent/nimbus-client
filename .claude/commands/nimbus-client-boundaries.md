@@ -20,14 +20,14 @@ in the other three repos.
 
 ## 1. A `feat` here reaches nobody on its own
 
-Pins verified **2026-12-03**, with `0.19.0` on npm and `0.20.0` (the gateway proof) about to be cut.
+Pins verified **2026-12-14**, with `0.25.0` on npm and this branch's `0.26.0` (the nine agents) next.
 Re-derive the column before relying on it: it sat a full minor behind reality for
 several releases, which is the exact failure this section exists to describe.
 
 | Consumer | Pins | Reality |
 | --- | --- | --- |
-| `Nimbus` — **one site**, `packages/cli/package.json` (the root `package.json` pin was removed as unused in `nimbus-agent/Nimbus#1432`) | `^0.19.0` | a caret on `0.x` is minor-locked and **cannot** cross to 0.20; the IPC secrets S3 follow-up moves it |
-| `nimbus-vscode` | `^0.19.0` | 0.20 will not reach it either until its own pin bump |
+| `Nimbus` — **one site**, `packages/cli/package.json` (the root `package.json` pin was removed as unused in `nimbus-agent/Nimbus#1432`) | `^0.24.0` | a caret on `0.x` is minor-locked and **cannot** cross to 0.25; its own pin bump moves it |
+| `nimbus-vscode` | `^0.24.1` | 0.25 will not reach it either until its own pin bump |
 | `@nimbus-dev/sdk` (this package's only runtime dep) | `package.json` range `^4.0.0`; floor `4.0.0`, asserted in `scripts/check-package-identity.test.ts` | never `workspace:*`, never add a second runtime dep |
 
 Under `0.x` every `feat` is a **minor** bump, and a caret pin cannot cross a minor —
