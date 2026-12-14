@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { MockClient } from "../src/mock-client.ts";
 import { NO_EGRESS_COVERAGE } from "../src/nimbus-client.ts";
+import { validatePrreviewRun } from "../src/prreview.ts";
 
 /**
  * Exercises every `MockClient` stub with **no fixtures configured**.
@@ -256,5 +257,34 @@ describe("MockClient defaults — flags.*", () => {
     expect(out.matched).toBe(0);
     expect(out.report.stale).toBe(0);
     expect(await c.flagsShow("k")).toEqual({ flag: null });
+  });
+});
+
+describe("MockClient defaults — prreview.*", () => {
+  test("an empty brief for the given URL, through the real validator", async () => {
+    const out = await c.prreviewRun({ url: "https://example.test/pr/1" });
+    expect(out.markdown).toBe("");
+    expect(out.brief.target.url).toBe("https://example.test/pr/1");
+    expect(out.brief.reviewNotes).toBeNull();
+    expect(validatePrreviewRun("t", out)).toEqual(out);
+  });
+});
+
+describe("MockClient defaults — iac.*", () => {
+  test("no findings", async () => {
+    expect(await c.iacDriftLatest()).toEqual({ findings: [] });
+  });
+});
+
+describe("MockClient defaults — security.*", () => {
+  test("a mock-scan handle: zero findings, cancelled absent, cancel resolves false", async () => {
+    const h = await c.securityScan();
+    expect(h.jobId).toBe("mock-scan");
+    const out = await h.done;
+    expect(out.jobId).toBe("mock-scan");
+    expect(out.findings).toEqual([]);
+    expect(out.findings_count).toBe(0);
+    expect("cancelled" in out).toBe(false);
+    expect(await h.cancel()).toBe(false);
   });
 });

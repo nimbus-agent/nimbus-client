@@ -48,6 +48,7 @@ import {
   validateFlagsList,
   validateFlagsShow,
 } from "./flags.js";
+import { type IacDriftLatestResult, validateIacDriftLatest } from "./iac.js";
 import { type IPCClient, isJsonRpcError } from "./ipc-transport.js";
 import {
   type ItemsFetchResult,
@@ -61,6 +62,13 @@ import {
   validateItemsReviews,
 } from "./items.js";
 import { ProvingIPCClient } from "./proving-ipc-client.js";
+import { type PrreviewRunParams, type PrreviewRunResult, validatePrreviewRun } from "./prreview.js";
+import {
+  createSecurityScan,
+  type SecurityScanHandle,
+  type SecurityScanOptions,
+  type SecurityScanParams,
+} from "./security-scan.js";
 import {
   type ServicesListParams,
   type ServicesListResult,
@@ -1467,6 +1475,12 @@ export interface NimbusClientLike {
   servicesShow(id: string): Promise<ServicesShowResult>;
   flagsList(params?: FlagsListParams): Promise<FlagsListResult>;
   flagsShow(key: string): Promise<FlagsShowResult>;
+  prreviewRun(params: PrreviewRunParams): Promise<PrreviewRunResult>;
+  iacDriftLatest(): Promise<IacDriftLatestResult>;
+  securityScan(
+    params?: SecurityScanParams,
+    opts?: SecurityScanOptions,
+  ): Promise<SecurityScanHandle>;
   subscribeEgressAppended(handler: (ev: EgressAppended) => void): { dispose(): void };
   egressHead(): Promise<EgressHead>;
   egressList(params?: EgressListParams): Promise<EgressListResult>;
@@ -2072,6 +2086,45 @@ export class NimbusClient implements NimbusClientLike {
   async flagsShow(key: string): Promise<FlagsShowResult> {
     const raw = await this.ipc.call("flags.show", { key });
     return validateFlagsShow("flags.show", raw);
+  }
+
+  /**
+   * A read-only pre-review of one indexed pull request (`prreview.run`): co-change history, the
+   * owner's own past reviews that bear on it, and its size against comparable PRs, plus the
+   * gateway's Markdown render. No model is reached and nothing is written. **Needs a declared
+   * kind:** served only to a connection that declared `cli`, `ui` or `editor`
+   * ({@link NimbusClientOptions.kind}); any other is refused with `ERR_PREREVIEW_FORBIDDEN_CLIENT`.
+   * A URL that is not an indexed PR is refused with `-32602`.
+   */
+  async prreviewRun(params: PrreviewRunParams): Promise<PrreviewRunResult> {
+    const raw = await this.ipc.call("prreview.run", { url: params.url });
+    return validatePrreviewRun("prreview.run", raw);
+  }
+
+  /**
+   * The stored latest Terraform drift finding per approved workdir (`iac.driftLatest`). Read-only:
+   * it runs no check. **Needs a declared kind:** served only to a connection that declared `cli`,
+   * `ui` or `editor` ({@link NimbusClientOptions.kind}); any other is refused with
+   * `ERR_IAC_DRIFT_OWNER_ONLY`. A gateway with no drift runner (a demo gateway) refuses with
+   * `ERR_IAC_DRIFT_UNAVAILABLE`.
+   */
+  async iacDriftLatest(): Promise<IacDriftLatestResult> {
+    return validateIacDriftLatest("iac.driftLatest", await this.ipc.call("iac.driftLatest"));
+  }
+
+  /**
+   * Start a secret scan of the local index (`security.scan`) and follow it to its end. Resolves a
+   * {@link SecurityScanHandle} once the gateway names the job: `done` settles on the job's own
+   * `security.scanDone` / `scanError` event (events for other jobs are ignored) or rejects when the
+   * connection closes first, and `cancel()` asks the gateway to stop it. **Writes one audit row**
+   * (`security.scan_completed`) when the scan finishes. No model is reached and nothing leaves the
+   * machine. The scan runs on the gateway in one go and often ends before the reply is read.
+   */
+  securityScan(
+    params: SecurityScanParams = {},
+    opts: SecurityScanOptions = {},
+  ): Promise<SecurityScanHandle> {
+    return createSecurityScan(this.ipc, params, opts);
   }
 
   /**

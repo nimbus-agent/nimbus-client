@@ -100,11 +100,15 @@ covers these gateway namespaces:
 | Diagnostics | `gatewayPing`, `diagGetVersion`, `diagSnapshot`, `indexMetrics`, `adminStatus` | |
 | Services | `servicesList`, `servicesShow` | Read-only, from the local index. `servicesShow` resolves `{ service: null }` for an unknown id. |
 | Flags | `flagsList`, `flagsShow` | Read-only, from the local index. `flagsList` carries an optional `note` when the named service binds no flags; `flagsShow` resolves `{ flag: null }` for an unknown key. An unknown `service` or an ambiguous bare key is refused. |
+| PR pre-review | `prreviewRun` | Read-only, from the local index; no model is reached. Needs a connection opened with `kind` (`cli`, `ui` or `editor`): any other is refused with `ERR_PREREVIEW_FORBIDDEN_CLIENT`. A URL that is not an indexed PR is refused. |
+| IaC drift | `iacDriftLatest` | Read-only: the stored latest finding per approved Terraform workdir; runs no check. Needs a connection opened with `kind` (`cli`, `ui` or `editor`): any other is refused with `ERR_IAC_DRIFT_OWNER_ONLY`. A demo gateway refuses with `ERR_IAC_DRIFT_UNAVAILABLE`. |
+| Security | `securityScan` | Resolves a `SecurityScanHandle` (`jobId`, `done`, `cancel()`). **Writes one audit row** (`security.scan_completed`) when the scan finishes; no model is reached and nothing leaves the machine. Its events are broadcast, so `done` follows only its own `jobId`; it rejects with `SecurityScanError` (carrying `code`) on a scan error and with the transport's error if the connection closes first. The outcome is marked `cancelled: true` only when the gateway answered the cancel `true`. |
 
 Streaming and subscriptions: `askStream` (`AskStreamHandle`), `workflowRunStream`
 (`WorkflowRunStreamHandle`), `subscribeHitl` (`HitlRequest`),
 `subscribeConnectorConfigChanged` (`ConnectorConfigChanged`),
-`subscribeAgentBrief` (`AgentBriefEvent`), and `cancelStream`.
+`subscribeAgentBrief` (`AgentBriefEvent`), `securityScan` (`SecurityScanHandle`), and
+`cancelStream`.
 
 ### Answering a typed confirmation
 

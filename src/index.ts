@@ -66,6 +66,12 @@ export type {
   FlagVerdictKind,
   FlagView,
 } from "./flags.js";
+export type {
+  IacDriftFinding,
+  IacDriftLatestResult,
+  IacDriftStarter,
+  IacDriftStatus,
+} from "./iac.js";
 export {
   computeProof,
   GatewayProofError,
@@ -217,6 +223,30 @@ export {
 } from "./nimbus-client.js";
 export { getNimbusPaths, type NimbusPaths } from "./paths.js";
 export { ProvingIPCClient, type ProvingIPCClientOptions } from "./proving-ipc-client.js";
+export type {
+  PrereviewBrief,
+  PrereviewCoChange,
+  PrereviewCounts,
+  PrereviewGapNote,
+  PrereviewPrRef,
+  PrereviewReviewNote,
+  PrereviewSize,
+  PrereviewTarget,
+  PrereviewTerm,
+  PrreviewRunParams,
+  PrreviewRunResult,
+} from "./prreview.js";
+export {
+  type SecurityFinding,
+  type SecurityFindingBlame,
+  SecurityScanError,
+  type SecurityScanHandle,
+  type SecurityScanOptions,
+  type SecurityScanOutcome,
+  type SecurityScanParams,
+  type SecurityScanProgress,
+  type SecuritySkippedConnector,
+} from "./security-scan.js";
 export type {
   ServiceCodeownersState,
   ServiceSource,

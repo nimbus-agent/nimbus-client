@@ -28,6 +28,7 @@ import type {
 import type { ConsentHistoryPage, ConsentHistoryParams } from "./consent-history.js";
 import type { EgressAppended } from "./egress-feed.js";
 import type { FlagsListParams, FlagsListResult, FlagsShowResult } from "./flags.js";
+import type { IacDriftLatestResult } from "./iac.js";
 import type {
   ItemsFetchResult,
   ItemsResolveRefParams,
@@ -108,6 +109,13 @@ import type {
   WorkflowSaveParams,
 } from "./nimbus-client.js";
 import { NO_EGRESS_COVERAGE } from "./nimbus-client.js";
+import type { PrreviewRunParams, PrreviewRunResult } from "./prreview.js";
+import type {
+  SecurityScanHandle,
+  SecurityScanOptions,
+  SecurityScanOutcome,
+  SecurityScanParams,
+} from "./security-scan.js";
 import type { ServicesListParams, ServicesListResult, ServicesShowResult } from "./services.js";
 import type {
   AskStreamHandle,
@@ -161,6 +169,15 @@ export type MockClientFixtures = {
   flagsList?: FlagsListResult;
   /** Default: `{ flag: null }`. */
   flagsShow?: FlagsShowResult;
+  /** Default: an empty brief for the given URL (no history, no reviews, no size) and empty Markdown. */
+  prreviewRun?: PrreviewRunResult;
+  /** Default: `{ findings: [] }` (no check has run). */
+  iacDriftLatest?: IacDriftLatestResult;
+  /**
+   * What {@link MockClient.securityScan}'s `done` resolves. Default: zero items and zero findings
+   * under `jobId: "mock-scan"`, with `cancelled` absent.
+   */
+  securityScanOutcome?: SecurityScanOutcome;
   /** The kind {@link MockClient.declaredKind} reports. Default: `undefined` (undeclared). */
   declaredKind?: DeclaredClientKind;
   metricsDora?: DoraMetricsResult;
@@ -458,6 +475,78 @@ export class MockClient implements NimbusClientLike {
 
   flagsShow(_key: string): Promise<FlagsShowResult> {
     return Promise.resolve(this.fixtures.flagsShow ?? { flag: null });
+  }
+
+  /**
+   * A handle with `jobId: "mock-scan"` whose `done` resolves the `securityScanOutcome` fixture and
+   * whose `cancel()` resolves `false` (the scan had already finished). `onProgress` is never called.
+   */
+  securityScan(
+    _params?: SecurityScanParams,
+    _opts?: SecurityScanOptions,
+  ): Promise<SecurityScanHandle> {
+    const outcome: SecurityScanOutcome = this.fixtures.securityScanOutcome ?? {
+      jobId: "mock-scan",
+      durationMs: 0,
+      scanned_at_ms: 0,
+      items_scanned: 0,
+      items_skipped_depth: 0,
+      findings_count: 0,
+      muted_count: 0,
+      findings: [],
+      skipped_connectors: [],
+    };
+    return Promise.resolve({
+      jobId: "mock-scan",
+      done: Promise.resolve(outcome),
+      cancel: () => Promise.resolve(false),
+    });
+  }
+
+  iacDriftLatest(): Promise<IacDriftLatestResult> {
+    return Promise.resolve(this.fixtures.iacDriftLatest ?? { findings: [] });
+  }
+
+  prreviewRun(params: PrreviewRunParams): Promise<PrreviewRunResult> {
+    return Promise.resolve(
+      this.fixtures.prreviewRun ?? {
+        markdown: "",
+        brief: {
+          kind: "pr_prereview",
+          agentVersion: 1,
+          generatedAt: 0,
+          latencyMs: 0,
+          gaps: [],
+          target: {
+            itemId: "",
+            service: "",
+            repo: "",
+            number: null,
+            title: "",
+            url: params.url,
+            state: null,
+            files: [],
+            filesCovered: false,
+            filesTruncated: false,
+            apiFileCount: null,
+          },
+          coChanges: [],
+          reviewNotes: null,
+          reviewTerms: [],
+          size: null,
+          counts: {
+            historyUsed: 0,
+            historyNoCoverage: 0,
+            historyTruncated: 0,
+            areasTotal: 0,
+            areasCut: 0,
+            areasThinHistory: 0,
+            findingsCut: 0,
+            reviewsMatched: 0,
+          },
+        },
+      },
+    );
   }
 
   subscribeEgressAppended(_handler: (ev: EgressAppended) => void): { dispose(): void } {
