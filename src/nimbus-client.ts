@@ -1,14 +1,23 @@
 import type {
   BriefFor,
   CatchupBrief,
+  ChangelogBrief,
   ConflictBrief,
+  DecisionsBrief,
+  ExcellenceBrief,
   ExpertBrief,
   GhostBrief,
+  GlossaryBrief,
   HuddleBrief,
   ImpactBrief,
   JanitorBrief,
+  NegotiateBrief,
   NimbusItem,
+  OncallBrief,
+  OwnershipBrief,
   PreflightBrief,
+  PremortemBrief,
+  StandupBrief,
   WhyBrief,
   WhyPeek,
 } from "@nimbus-dev/sdk";
@@ -19,16 +28,25 @@ import {
   type AgentParamsFor,
   AgentTimeoutError,
   type CatchupParams,
+  type ChangelogParams,
   type ConflictsParams,
   DEFAULT_AGENT_TIMEOUT_MS,
+  type DecisionsParams,
+  type ExcellenceParams,
   type ExpertParams,
   type GhostParams,
+  type GlossaryParams,
   type HuddleParams,
   type ImpactParams,
   type JanitorParams,
+  type NegotiateParams,
+  type OncallParams,
+  type OwnershipParams,
   type PreflightParams,
+  type PremortemParams,
   parseBriefError,
   parseBriefReady,
+  type StandupParams,
   type SupportedAgentName,
   type WhyParams,
 } from "./agents.js";
@@ -1677,6 +1695,41 @@ export interface NimbusClientLike {
   agentsPreflight(p: PreflightParams, o?: { timeoutMs?: number }): Promise<PreflightBrief>;
   agentsWhy(p: WhyParams, o?: { timeoutMs?: number }): Promise<WhyBrief>;
   agentsWhyPeek(p: WhyParams): Promise<WhyPeek>;
+  /** `agents.ownership`: owners of a path, a service or an item; with no scope, a coverage summary. */
+  agentsOwnership(p?: OwnershipParams, o?: { timeoutMs?: number }): Promise<OwnershipBrief>;
+  /** `agents.decisions`: decisions extracted from indexed discussion in a window. */
+  agentsDecisions(p?: DecisionsParams, o?: { timeoutMs?: number }): Promise<DecisionsBrief>;
+  /** `agents.glossary`: one term's definition, or the glossary when no `term` is given. */
+  agentsGlossary(p?: GlossaryParams, o?: { timeoutMs?: number }): Promise<GlossaryBrief>;
+  /** `agents.changelog`: merged PRs, deployments and incidents in a window. */
+  agentsChangelog(p?: ChangelogParams, o?: { timeoutMs?: number }): Promise<ChangelogBrief>;
+  /**
+   * `agents.premortem`: comparable past epics, risks, themes and proposed watchers for an epic.
+   * **WRITES on the gateway**: each proposed watcher is stored as a paused `watcher` row plus a
+   * tombstone, with no consent prompt; `repropose: true` first DELETES this epic's tombstones.
+   */
+  agentsPremortem(p: PremortemParams, o?: { timeoutMs?: number }): Promise<PremortemBrief>;
+  /**
+   * `agents.oncall`: an incident and what surrounds it. With no `incidentId` or `service` the
+   * gateway resolves the local owner (it may run `git config user.email`), and refuses that shape
+   * on an `mcp`, `push`, `http` or `chatops` connection; no active incident is a refusal.
+   */
+  agentsOncall(p?: OncallParams, o?: { timeoutMs?: number }): Promise<OncallBrief>;
+  /**
+   * `agents.standup`: the local owner's day. The gateway resolves the owner from `[user]
+   * mePersonId`, `git config user.email` (it runs `git`) or the OS username, and refuses when none
+   * matches an indexed person.
+   */
+  agentsStandup(p?: StandupParams, o?: { timeoutMs?: number }): Promise<StandupBrief>;
+  /**
+   * `agents.negotiate`: a person's contribution record over a window (up to 365 days). Without
+   * `personId` the subject is the local owner. Every call, with `personId` or not, resolves the
+   * local owner as `agentsStandup` does (it may run `git config user.email`, unless `[user]
+   * mePersonId` is set); an owner it cannot resolve is a gap in the brief, not a refusal.
+   */
+  agentsNegotiate(p?: NegotiateParams, o?: { timeoutMs?: number }): Promise<NegotiateBrief>;
+  /** `agents.excellence`: change, DORA, flag and incident health of a declared service or team. */
+  agentsExcellence(p?: ExcellenceParams, o?: { timeoutMs?: number }): Promise<ExcellenceBrief>;
   connectorListStatus(params?: { serviceId?: string }): Promise<ConnectorSyncStatus[]>;
   connectorStatus(params: ConnectorStatusParams): Promise<ConnectorStatusResult>;
   connectorHealthHistory(
@@ -1986,6 +2039,33 @@ export class NimbusClient implements NimbusClientLike {
   }
   agentsWhy(p: WhyParams, o?: { timeoutMs?: number }): Promise<WhyBrief> {
     return this.runAgent("why", p, o);
+  }
+  agentsOwnership(p?: OwnershipParams, o?: { timeoutMs?: number }): Promise<OwnershipBrief> {
+    return this.runAgent("ownership", p ?? {}, o);
+  }
+  agentsDecisions(p?: DecisionsParams, o?: { timeoutMs?: number }): Promise<DecisionsBrief> {
+    return this.runAgent("decisions", p ?? {}, o);
+  }
+  agentsGlossary(p?: GlossaryParams, o?: { timeoutMs?: number }): Promise<GlossaryBrief> {
+    return this.runAgent("glossary", p ?? {}, o);
+  }
+  agentsChangelog(p?: ChangelogParams, o?: { timeoutMs?: number }): Promise<ChangelogBrief> {
+    return this.runAgent("changelog", p ?? {}, o);
+  }
+  agentsPremortem(p: PremortemParams, o?: { timeoutMs?: number }): Promise<PremortemBrief> {
+    return this.runAgent("premortem", p, o);
+  }
+  agentsOncall(p?: OncallParams, o?: { timeoutMs?: number }): Promise<OncallBrief> {
+    return this.runAgent("oncall", p ?? {}, o);
+  }
+  agentsStandup(p?: StandupParams, o?: { timeoutMs?: number }): Promise<StandupBrief> {
+    return this.runAgent("standup", p ?? {}, o);
+  }
+  agentsNegotiate(p?: NegotiateParams, o?: { timeoutMs?: number }): Promise<NegotiateBrief> {
+    return this.runAgent("negotiate", p ?? {}, o);
+  }
+  agentsExcellence(p?: ExcellenceParams, o?: { timeoutMs?: number }): Promise<ExcellenceBrief> {
+    return this.runAgent("excellence", p ?? {}, o);
   }
   async agentsWhyPeek(p: WhyParams): Promise<WhyPeek> {
     const raw = await this.ipc.call("agents.whyPeek", {

@@ -1,13 +1,22 @@
 import type {
   BriefFor,
   CatchupBrief,
+  ChangelogBrief,
   ConflictBrief,
+  DecisionsBrief,
+  ExcellenceBrief,
   ExpertBrief,
   GhostBrief,
+  GlossaryBrief,
   HuddleBrief,
   ImpactBrief,
   JanitorBrief,
+  NegotiateBrief,
+  OncallBrief,
+  OwnershipBrief,
   PreflightBrief,
+  PremortemBrief,
+  StandupBrief,
   WhyBrief,
   WhyPeek,
 } from "@nimbus-dev/sdk";
@@ -15,13 +24,22 @@ import type {
 import type {
   AgentBriefEvent,
   CatchupParams,
+  ChangelogParams,
   ConflictsParams,
+  DecisionsParams,
+  ExcellenceParams,
   ExpertParams,
   GhostParams,
+  GlossaryParams,
   HuddleParams,
   ImpactParams,
   JanitorParams,
+  NegotiateParams,
+  OncallParams,
+  OwnershipParams,
   PreflightParams,
+  PremortemParams,
+  StandupParams,
   SupportedAgentName,
   WhyParams,
 } from "./agents.js";
@@ -334,6 +352,15 @@ export type MockClientFixtures = {
     janitor: JanitorBrief;
     preflight: PreflightBrief;
     why: WhyBrief;
+    ownership: OwnershipBrief;
+    decisions: DecisionsBrief;
+    glossary: GlossaryBrief;
+    changelog: ChangelogBrief;
+    premortem: PremortemBrief;
+    oncall: OncallBrief;
+    standup: StandupBrief;
+    negotiate: NegotiateBrief;
+    excellence: ExcellenceBrief;
   }>;
   whyPeek?: WhyPeek;
 };
@@ -419,32 +446,74 @@ export class MockClient implements NimbusClientLike {
     return Promise.resolve(fixture as BriefFor<A>);
   }
 
-  async agentsExpert(_p: ExpertParams): Promise<ExpertBrief> {
+  async agentsExpert(_p: ExpertParams, _o?: { timeoutMs?: number }): Promise<ExpertBrief> {
     return this.brief("expert");
   }
-  async agentsImpact(_p: ImpactParams): Promise<ImpactBrief> {
+  async agentsImpact(_p: ImpactParams, _o?: { timeoutMs?: number }): Promise<ImpactBrief> {
     return this.brief("impact");
   }
-  async agentsCatchup(_p?: CatchupParams): Promise<CatchupBrief> {
+  async agentsCatchup(_p?: CatchupParams, _o?: { timeoutMs?: number }): Promise<CatchupBrief> {
     return this.brief("catchup");
   }
-  async agentsGhost(_p: GhostParams): Promise<GhostBrief> {
+  async agentsGhost(_p: GhostParams, _o?: { timeoutMs?: number }): Promise<GhostBrief> {
     return this.brief("ghost");
   }
-  async agentsConflicts(_p: ConflictsParams): Promise<ConflictBrief> {
+  async agentsConflicts(_p: ConflictsParams, _o?: { timeoutMs?: number }): Promise<ConflictBrief> {
     return this.brief("conflicts");
   }
-  async agentsHuddle(_p?: HuddleParams): Promise<HuddleBrief> {
+  async agentsHuddle(_p?: HuddleParams, _o?: { timeoutMs?: number }): Promise<HuddleBrief> {
     return this.brief("huddle");
   }
-  async agentsJanitor(_p: JanitorParams): Promise<JanitorBrief> {
+  async agentsJanitor(_p: JanitorParams, _o?: { timeoutMs?: number }): Promise<JanitorBrief> {
     return this.brief("janitor");
   }
-  async agentsPreflight(_p: PreflightParams): Promise<PreflightBrief> {
+  async agentsPreflight(_p: PreflightParams, _o?: { timeoutMs?: number }): Promise<PreflightBrief> {
     return this.brief("preflight");
   }
-  async agentsWhy(_p: WhyParams): Promise<WhyBrief> {
+  async agentsWhy(_p: WhyParams, _o?: { timeoutMs?: number }): Promise<WhyBrief> {
     return this.brief("why");
+  }
+  async agentsOwnership(
+    _p?: OwnershipParams,
+    _o?: { timeoutMs?: number },
+  ): Promise<OwnershipBrief> {
+    return this.brief("ownership");
+  }
+  async agentsDecisions(
+    _p?: DecisionsParams,
+    _o?: { timeoutMs?: number },
+  ): Promise<DecisionsBrief> {
+    return this.brief("decisions");
+  }
+  async agentsGlossary(_p?: GlossaryParams, _o?: { timeoutMs?: number }): Promise<GlossaryBrief> {
+    return this.brief("glossary");
+  }
+  async agentsChangelog(
+    _p?: ChangelogParams,
+    _o?: { timeoutMs?: number },
+  ): Promise<ChangelogBrief> {
+    return this.brief("changelog");
+  }
+  async agentsPremortem(_p: PremortemParams, _o?: { timeoutMs?: number }): Promise<PremortemBrief> {
+    return this.brief("premortem");
+  }
+  async agentsOncall(_p?: OncallParams, _o?: { timeoutMs?: number }): Promise<OncallBrief> {
+    return this.brief("oncall");
+  }
+  async agentsStandup(_p?: StandupParams, _o?: { timeoutMs?: number }): Promise<StandupBrief> {
+    return this.brief("standup");
+  }
+  async agentsNegotiate(
+    _p?: NegotiateParams,
+    _o?: { timeoutMs?: number },
+  ): Promise<NegotiateBrief> {
+    return this.brief("negotiate");
+  }
+  async agentsExcellence(
+    _p?: ExcellenceParams,
+    _o?: { timeoutMs?: number },
+  ): Promise<ExcellenceBrief> {
+    return this.brief("excellence");
   }
   agentsWhyPeek(_p: WhyParams): Promise<WhyPeek> {
     if (this.fixtures.whyPeek === undefined) {

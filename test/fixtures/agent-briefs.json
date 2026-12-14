@@ -1,11 +1,11 @@
 {
   "expert": {
-    "sessionId": "expert_1784867791069_ed44c939",
-    "brief": "# Expert: src/payments/charge.ts\n## Top 0\n_no people matched_\n\n## Gaps\n\n- No items in the local index yet. (Run `nimbus connector sync <service>` for at least one connector.)\n- No sync_state row for service `github`. (Run `nimbus connector auth github` to register and sync.)\n- `reviewed` edges are defined in the schema but not yet emitted by the graph populator. (Tracked as a graph-populator follow-up; not gated on a specific Phase 5 wave.)\n- No `incident` graph entities — 0 incidents considered. (Tracked as a graph-populator follow-up on existing PagerDuty / Sentry connectors.)\n- No sync_state row for service `slack`. (Run `nimbus connector auth slack` to register and sync.)\n\n_generated in 0.0 s_",
+    "sessionId": "expert_1797254914009_60196692",
+    "brief": "# Expert: src/payments/charge.ts\n## Top 0\n_no people matched_\n\n## Gaps\n\n- No items in the local index yet. (Run `nimbus connector sync <service>` for at least one connector.)\n- No local git commits are indexed, so commit authorship cannot inform this answer. (Set `gitAware = true` on a `[[filesystem.roots]]` entry and sync.)\n- No `reviewed` edges yet — the GitHub connector has not indexed PR reviews. (Sync the GitHub connector so PR reviews are indexed.)\n- No `incident` graph entities — 0 incidents considered. (Run `nimbus connector sync pagerduty`. Incidents indexed before attribution shipped carry no actor emails — `nimbus index rebody --service pagerduty` re-fetches them.)\n- Service `slack` is not connected (no configured credential). (Run `nimbus connector auth slack` to register and sync.)\n\n_generated in 0.0 s_\n\n_Rendered deterministically — built-in briefs do not use an LLM, regardless of `[llm]` settings._\n",
     "findings": {
       "kind": "expert",
       "agentVersion": 1,
-      "generatedAt": 1784867791070,
+      "generatedAt": 1797254914010,
       "latencyMs": 1,
       "gaps": [
         {
@@ -14,23 +14,23 @@
           "remediation": "Run `nimbus connector sync <service>` for at least one connector."
         },
         {
-          "category": "missing_connector",
-          "detail": "No sync_state row for service `github`.",
-          "remediation": "Run `nimbus connector auth github` to register and sync."
+          "category": "missing_entity_type",
+          "detail": "No local git commits are indexed, so commit authorship cannot inform this answer.",
+          "remediation": "Set `gitAware = true` on a `[[filesystem.roots]]` entry and sync."
         },
         {
           "category": "missing_relation_emit",
-          "detail": "`reviewed` edges are defined in the schema but not yet emitted by the graph populator.",
-          "remediation": "Tracked as a graph-populator follow-up; not gated on a specific Phase 5 wave."
+          "detail": "No `reviewed` edges yet — the GitHub connector has not indexed PR reviews.",
+          "remediation": "Sync the GitHub connector so PR reviews are indexed."
         },
         {
           "category": "missing_entity_type",
           "detail": "No `incident` graph entities — 0 incidents considered.",
-          "remediation": "Tracked as a graph-populator follow-up on existing PagerDuty / Sentry connectors."
+          "remediation": "Run `nimbus connector sync pagerduty`. Incidents indexed before attribution shipped carry no actor emails — `nimbus index rebody --service pagerduty` re-fetches them."
         },
         {
           "category": "missing_connector",
-          "detail": "No sync_state row for service `slack`.",
+          "detail": "Service `slack` is not connected (no configured credential).",
           "remediation": "Run `nimbus connector auth slack` to register and sync."
         }
       ],
@@ -38,16 +38,20 @@
         "topicOrFile": "src/payments/charge.ts"
       },
       "ranked": []
+    },
+    "synthesis": {
+      "attempted": false,
+      "reason": "disabled"
     }
   },
   "impact": {
-    "sessionId": "impact_1784867791078_3adc1bf9",
-    "brief": "# Impact: src/payments/charge.ts\n_no downstream impact resolved_\n\n## Gaps\n\n- No items in the local index yet. (Run `nimbus connector sync <service>` for at least one connector.)\n- Cannot traverse `depends_on`: start entity did not resolve.\n- Cannot traverse `triggers`: start entity did not resolve.\n- No sync_state row for service `pagerduty`. (Run `nimbus connector auth pagerduty` to register and sync.)\n- No `dashboard` graph entities — 0 dashboards considered. (Phase 5 Wave D will populate `dashboard` via Metabase / Superset connectors.)\n- Cannot resolve downstream repos: start entity did not resolve.\n\n_generated in 0.0 s_",
+    "sessionId": "impact_1797254914063_6598aac4",
+    "brief": "# Impact: src/payments/charge.ts\n_no downstream impact resolved_\n\n## Gaps\n\n- No items in the local index yet. (Run `nimbus connector sync <service>` for at least one connector.)\n- Cannot traverse `depends_on`: start entity did not resolve.\n- Cannot traverse `triggers`: start entity did not resolve.\n- Service `pagerduty` is not connected (no configured credential). (Run `nimbus connector auth pagerduty` to register and sync.)\n- No `dashboard` graph entities — 0 dashboards considered. (Phase 5 Wave D will populate `dashboard` via Metabase / Superset connectors.)\n- Cannot resolve downstream repos: start entity did not resolve.\n\n_generated in 0.0 s_\n\n_Rendered deterministically — built-in briefs do not use an LLM, regardless of `[llm]` settings._\n",
     "findings": {
       "kind": "impact",
       "agentVersion": 1,
-      "generatedAt": 1784867791079,
-      "latencyMs": 1,
+      "generatedAt": 1797254914064,
+      "latencyMs": 0,
       "gaps": [
         {
           "category": "empty_index",
@@ -64,7 +68,7 @@
         },
         {
           "category": "missing_connector",
-          "detail": "No sync_state row for service `pagerduty`.",
+          "detail": "Service `pagerduty` is not connected (no configured credential).",
           "remediation": "Run `nimbus connector auth pagerduty` to register and sync."
         },
         {
@@ -82,16 +86,20 @@
       },
       "startEntityId": null,
       "affected": []
+    },
+    "synthesis": {
+      "attempted": false,
+      "reason": "disabled"
     }
   },
   "catchup": {
-    "sessionId": "catchup_1784867791087_f07f1662",
-    "brief": "# Catchup\n_no activity in the requested window_\n\n## Gaps\n\n- No items in the local index yet. (Run `nimbus connector sync <service>` for at least one connector.)\n- Could not resolve the current user — no override / git email / OS username matched a known person. (Set `[user] me_person_id` in your active profile's nimbus.toml, or run `nimbus people search <you>` to find your person id.)\n\n_generated in 0.0 s_",
+    "sessionId": "catchup_1797254914114_804a884e",
+    "brief": "# Catchup\n_no activity in the requested window_\n\n## Gaps\n\n- No items in the local index yet. (Run `nimbus connector sync <service>` for at least one connector.)\n- Could not resolve the current user — no override / git email / OS username matched a known person. (Set `[user] me_person_id` in your active profile's nimbus.toml, or run `nimbus people search <you>` to find your person id.)\n- No involvement signal was found for you on any axis — owned services, active repos, incident services or collaborators — so nothing below is weighted by your activity. The list is ordered by recency, and every relevance score is the same default. (Usually a split identity: run `nimbus people search <you>` and, if two records hold one human, `nimbus people link <a> <b>`. Otherwise the index holds no activity for you in this window yet.)\n\n_generated in 0.0 s_\n\n_Rendered deterministically — built-in briefs do not use an LLM, regardless of `[llm]` settings._\n",
     "findings": {
       "kind": "catchup",
       "agentVersion": 1,
-      "generatedAt": 1784867791104,
-      "latencyMs": 16,
+      "generatedAt": 1797254914139,
+      "latencyMs": 24,
       "gaps": [
         {
           "category": "empty_index",
@@ -102,6 +110,11 @@
           "category": "missing_user_identity",
           "detail": "Could not resolve the current user — no override / git email / OS username matched a known person.",
           "remediation": "Set `[user] me_person_id` in your active profile's nimbus.toml, or run `nimbus people search <you>` to find your person id."
+        },
+        {
+          "category": "missing_user_identity",
+          "detail": "No involvement signal was found for you on any axis — owned services, active repos, incident services or collaborators — so nothing below is weighted by your activity. The list is ordered by recency, and every relevance score is the same default.",
+          "remediation": "Usually a split identity: run `nimbus people search <you>` and, if two records hold one human, `nimbus people link <a> <b>`. Otherwise the index holds no activity for you in this window yet."
         }
       ],
       "query": {
@@ -115,16 +128,20 @@
         "collaboratorPersonIds": []
       },
       "sections": []
+    },
+    "synthesis": {
+      "attempted": false,
+      "reason": "disabled"
     }
   },
   "ghost": {
-    "sessionId": "ghost_1784867791112_a4327132",
-    "brief": "# Ghost: src/payments/charge.ts\n_no teammate context found_\n\n## Gaps\n\n- no known namespaces — pass --namespace <name>\n- no paired peers — run `nimbus team pair`\n\n_generated in 0.0 s_",
+    "sessionId": "ghost_1797254914189_d34de870",
+    "brief": "# Ghost: src/payments/charge.ts\n_no teammate context found_\n\n## Gaps\n\n- no known namespaces — pass --namespace <name>\n- no paired peers — run `nimbus team pair`\n\n_generated in 0.0 s_\n\n_Rendered deterministically — built-in briefs do not use an LLM, regardless of `[llm]` settings._\n",
     "findings": {
       "kind": "ghost",
       "agentVersion": 1,
-      "generatedAt": 1784867791113,
-      "latencyMs": 1,
+      "generatedAt": 1797254914190,
+      "latencyMs": 0,
       "gaps": [
         {
           "category": "missing_connector",
@@ -140,15 +157,19 @@
       },
       "startEntityId": null,
       "findings": []
+    },
+    "synthesis": {
+      "attempted": false,
+      "reason": "disabled"
     }
   },
   "conflicts": {
-    "sessionId": "conflicts_1784867791120_545b324d",
-    "brief": "# Conflicts: src/payments/charge.ts\n_no work-in-progress collisions found_\n\n## Gaps\n\n- no known namespaces — pass --namespace <name>\n- no paired peers — run `nimbus team pair`\n\n_generated in 0.0 s_",
+    "sessionId": "conflicts_1797254914242_d1beac6d",
+    "brief": "# Conflicts: src/payments/charge.ts\n_no work-in-progress collisions found_\n\n## Gaps\n\n- no known namespaces — pass --namespace <name>\n- no paired peers — run `nimbus team pair`\n\n_generated in 0.0 s_\n\n_Rendered deterministically — built-in briefs do not use an LLM, regardless of `[llm]` settings._\n",
     "findings": {
       "kind": "conflict",
       "agentVersion": 1,
-      "generatedAt": 1784867791120,
+      "generatedAt": 1797254914243,
       "latencyMs": 0,
       "gaps": [
         {
@@ -165,15 +186,19 @@
       },
       "startEntityId": null,
       "collisions": []
+    },
+    "synthesis": {
+      "attempted": false,
+      "reason": "disabled"
     }
   },
   "huddle": {
-    "sessionId": "huddle_1784867791128_b5770d3c",
-    "brief": "# Team Huddle\n_no teammate activity in the window_\n\n## Gaps\n\n- no known namespaces — pass --namespace <name>\n- no paired peers — run `nimbus team pair`\n\n_generated in 0.0 s_",
+    "sessionId": "huddle_1797254914292_5ae5e984",
+    "brief": "# Team Huddle\n_no teammate activity in the window_\n\n## Gaps\n\n- no known namespaces — pass --namespace <name>\n- no paired peers — run `nimbus team pair`\n\n_generated in 0.0 s_\n\n_Rendered deterministically — built-in briefs do not use an LLM, regardless of `[llm]` settings._\n",
     "findings": {
       "kind": "huddle",
       "agentVersion": 1,
-      "generatedAt": 1784867791128,
+      "generatedAt": 1797254914292,
       "latencyMs": 0,
       "gaps": [
         {
@@ -189,15 +214,19 @@
         "sinceMs": 259200000
       },
       "contributions": []
+    },
+    "synthesis": {
+      "attempted": false,
+      "reason": "disabled"
     }
   },
   "janitor": {
-    "sessionId": "janitor_1784867791135_a1fe4e5f",
-    "brief": "# Janitor: repo:acme/payments#branch/wip\n_coverage incomplete — proposal withheld (pass --allow-gaps to override)_\n\n## Gaps\n\n- resourceRef may contain only letters, digits, and _ : . - /\n- no paired peers — run `nimbus team pair`\n\n_generated in 0.0 s_",
+    "sessionId": "janitor_1797254914342_0209e694",
+    "brief": "# Janitor: repo:acme/payments#branch/wip\n_coverage incomplete — proposal withheld (pass --allow-gaps to override)_\n\n## Gaps\n\n- resourceRef may contain only letters, digits, and _ : . - /\n- no paired peers — run `nimbus team pair`\n\n_generated in 0.0 s_\n\n_Rendered deterministically — built-in briefs do not use an LLM, regardless of `[llm]` settings._\n",
     "findings": {
       "kind": "janitor",
       "agentVersion": 1,
-      "generatedAt": 1784867791135,
+      "generatedAt": 1797254914343,
       "latencyMs": 0,
       "gaps": [
         {
@@ -218,15 +247,19 @@
       "cleanupAction": null,
       "peersClear": 0,
       "peersTouched": []
+    },
+    "synthesis": {
+      "attempted": false,
+      "reason": "disabled"
     }
   },
   "preflight": {
-    "sessionId": "preflight_1784867791143_fc585317",
-    "brief": "# Preflight: HEAD\n_no downstream owners reachable_\n\n## Gaps\n\n- no paired peers — run `nimbus team pair`\n\n_generated in 0.0 s_",
+    "sessionId": "preflight_1797254914392_8ab3c9ea",
+    "brief": "# Preflight: HEAD\n_no downstream owners reachable_\n\n## Gaps\n\n- no paired peers — run `nimbus team pair`\n\n_generated in 0.0 s_\n\n_Rendered deterministically — built-in briefs do not use an LLM, regardless of `[llm]` settings._\n",
     "findings": {
       "kind": "preflight",
       "agentVersion": 1,
-      "generatedAt": 1784867791143,
+      "generatedAt": 1797254914392,
       "latencyMs": 0,
       "gaps": [
         {
@@ -241,15 +274,19 @@
       "downstreams": [],
       "anyFailed": false,
       "anyIncomplete": true
+    },
+    "synthesis": {
+      "attempted": false,
+      "reason": "disabled"
     }
   },
   "why": {
-    "sessionId": "why_1784867791151_d09ba223",
-    "brief": "# Why\n_Could not resolve `src/payments/charge.ts:42` to an indexed location._\n\n## Gaps\n\n- No items in the local index yet. (Run `nimbus connector sync <service>` for at least one connector.)\n- Cannot anchor authorship: no resolvable file/line subject for this ref.\n- `merged_as` edges are defined in the schema but not yet emitted by the graph populator. (PRs emit `merged_as` when github-sync records a merge commit SHA — sync the connector for this repo.)\n- `mentions` edges are defined in the schema but not yet emitted by the graph populator. (Messages emit `mentions` since 1a — connect Slack/Teams and sync.)\n- No `incident` graph entities — 0 incidents considered. (Tracked as a graph-populator follow-up on existing PagerDuty / Sentry connectors.)\n- No indexed code symbols for this file — enable code_index on the root and sync.\n\n_generated in 0.0 s_",
+    "sessionId": "why_1797254914442_4256d66d",
+    "brief": "# Why\n_Could not resolve `src/payments/charge.ts:42` to an indexed location._\n\n## Gaps\n\n- No items in the local index yet. (Run `nimbus connector sync <service>` for at least one connector.)\n- Cannot anchor authorship: no resolvable file/line subject for this ref.\n- `merged_as` edges are defined in the schema but not yet emitted by the graph populator. (PRs emit `merged_as` when github-sync records a merge commit SHA — sync the connector for this repo.)\n- `mentions` edges are defined in the schema but not yet emitted by the graph populator. (Messages emit `mentions` since 1a — connect Slack/Teams and sync.)\n- No `incident` graph entities — 0 incidents considered. (Run `nimbus connector sync pagerduty`. Incidents indexed before attribution shipped carry no actor emails — `nimbus index rebody --service pagerduty` re-fetches them.)\n- No indexed code symbols for this file — enable code_index on the root and sync.\n\n_generated in 0.0 s_\n\n_Rendered deterministically — built-in briefs do not use an LLM, regardless of `[llm]` settings._\n",
     "findings": {
       "kind": "why",
       "agentVersion": 1,
-      "generatedAt": 1784867791152,
+      "generatedAt": 1797254914443,
       "latencyMs": 1,
       "gaps": [
         {
@@ -274,7 +311,7 @@
         {
           "category": "missing_entity_type",
           "detail": "No `incident` graph entities — 0 incidents considered.",
-          "remediation": "Tracked as a graph-populator follow-up on existing PagerDuty / Sentry connectors."
+          "remediation": "Run `nimbus connector sync pagerduty`. Incidents indexed before attribution shipped carry no actor emails — `nimbus index rebody --service pagerduty` re-fetches them."
         },
         {
           "category": "missing_relation_emit",
@@ -287,6 +324,543 @@
       },
       "subject": null,
       "findings": []
+    },
+    "synthesis": {
+      "attempted": false,
+      "reason": "disabled"
+    }
+  },
+  "ownership": {
+    "sessionId": "ownership_1797254914492_66938e2a",
+    "brief": "## Ownership · src/payments/charge.ts\n### Coverage\n\n  roots 0/0 · files 0 · excluded 0 · services 0\n\n## Gaps\n\n- There are no git-aware filesystem roots configured, so no ownership can be derived. (Add a `[[filesystem.roots]]` block with `git_aware = true`, or run `nimbus index add <path>`.)\n- The ownership pass has not run yet. (Run `nimbus owners --refresh`, or wait for the next connector sync.)\n- Blame measures who wrote lines, not who is accountable. CODEOWNERS and on-call rotations are not factored into this ranking (CODEOWNERS is shown separately when indexed), and reviewer data (`reviewed` edges from GitHub PR reviews) is not either — so this is authorship-derived ownership. (Treat the ranking as a starting point for who to ask, not as an approval list.)\n\n_generated in 0.0 s_\n\n_Rendered deterministically — built-in briefs do not use an LLM, regardless of `[llm]` settings._\n",
+    "findings": {
+      "kind": "ownership",
+      "agentVersion": 1,
+      "generatedAt": 1797254914492,
+      "latencyMs": 0,
+      "gaps": [
+        {
+          "category": "missing_connector",
+          "detail": "There are no git-aware filesystem roots configured, so no ownership can be derived.",
+          "remediation": "Add a `[[filesystem.roots]]` block with `git_aware = true`, or run `nimbus index add <path>`."
+        },
+        {
+          "category": "missing_connector",
+          "detail": "The ownership pass has not run yet.",
+          "remediation": "Run `nimbus owners --refresh`, or wait for the next connector sync."
+        },
+        {
+          "category": "missing_relation_emit",
+          "detail": "Blame measures who wrote lines, not who is accountable. CODEOWNERS and on-call rotations are not factored into this ranking (CODEOWNERS is shown separately when indexed), and reviewer data (`reviewed` edges from GitHub PR reviews) is not either — so this is authorship-derived ownership.",
+          "remediation": "Treat the ranking as a starting point for who to ask, not as an approval list."
+        }
+      ],
+      "query": {
+        "path": "src/payments/charge.ts",
+        "service": null,
+        "itemUrl": null
+      },
+      "target": null,
+      "parentDirectory": null,
+      "service": null,
+      "codeowners": null,
+      "coverage": {
+        "lastPassAt": null,
+        "lastDurationMs": 0,
+        "rootsTotal": 0,
+        "rootsCovered": 0,
+        "rootsWithRemote": 0,
+        "filesCovered": 0,
+        "filesExcluded": 0,
+        "servicesBound": 0,
+        "ownersEmitted": 0,
+        "entitiesReaped": 0
+      }
+    },
+    "synthesis": {
+      "attempted": false,
+      "reason": "disabled"
+    }
+  },
+  "decisions": {
+    "sessionId": "decisions_1797254914542_74b8fa09",
+    "brief": "## Decisions · 90d · 0 found\n_No decisions found._\n\n## Gaps\n\n- The local index is empty, so no decisions could be extracted. (Connect a source and run a sync, then try again.)\n\n_generated in 0.0 s_\n\n_Rendered deterministically — built-in briefs do not use an LLM, regardless of `[llm]` settings._\n",
+    "findings": {
+      "kind": "decisions",
+      "agentVersion": 1,
+      "generatedAt": 1797254914542,
+      "latencyMs": 0,
+      "gaps": [
+        {
+          "category": "empty_index",
+          "detail": "The local index is empty, so no decisions could be extracted.",
+          "remediation": "Connect a source and run a sync, then try again."
+        }
+      ],
+      "query": {
+        "sinceMs": 1789478914542,
+        "service": null,
+        "minConfidence": 0,
+        "explain": false
+      },
+      "entries": [],
+      "stats": {
+        "total": 0,
+        "pending": 0,
+        "extracted": 0,
+        "vetoed": 0,
+        "lastPassAt": null,
+        "truncatedSources": 0
+      }
+    },
+    "synthesis": {
+      "attempted": false,
+      "reason": "disabled"
+    }
+  },
+  "glossary": {
+    "sessionId": "glossary_1797254914592_e5673c13",
+    "brief": "# Glossary\n\n_No terms extracted yet._\n\n## Gaps\n\n- The local index is empty, so no terminology could be extracted. (Connect a source and run a sync, then try again.)\n\n_generated in 0.0 s_\n\n_Rendered deterministically — built-in briefs do not use an LLM, regardless of `[llm]` settings._\n",
+    "findings": {
+      "kind": "glossary",
+      "agentVersion": 1,
+      "generatedAt": 1797254914593,
+      "latencyMs": 1,
+      "gaps": [
+        {
+          "category": "empty_index",
+          "detail": "The local index is empty, so no terminology could be extracted.",
+          "remediation": "Connect a source and run a sync, then try again."
+        }
+      ],
+      "query": {
+        "term": null,
+        "limit": 50
+      },
+      "mode": "list",
+      "entries": [],
+      "matchedVia": null,
+      "suggestions": [],
+      "stats": {
+        "total": 0,
+        "hidden": 0,
+        "pending": 0,
+        "vetoed": 0,
+        "manual": 0,
+        "agent": 0,
+        "lastPassAt": null,
+        "truncatedSources": 0
+      }
+    },
+    "synthesis": {
+      "attempted": false,
+      "reason": "disabled"
+    }
+  },
+  "changelog": {
+    "sessionId": "changelog_1797254914643_a434948f",
+    "brief": "# Changelog\n\n_window: last 3d (2026-12-11 → 2026-12-14)_\n_scope: all services_\nCounts and entries below cover only this window, and each entry is placed by when it happened wherever an event field carries that time — an entry timed instead from when the index last touched it is disclosed below.\n\n## Merged Pull Requests\n\n_None in this window._\n\n## Deployments\n\n_None in this window._\n\n## Incidents Opened\n\n_None in this window._\n\n## Incidents Resolved\n\n_None in this window._\n\n## Gaps\n\n- Dependency updates and configuration changes are not indexed as item types, so they are absent from this changelog. Their absence here does not mean none occurred. (No action available today — no connector indexes changed-file paths or dependency bumps as their own item type.)\n\n_generated in 0.0 s_\n\n_Rendered deterministically — built-in briefs do not use an LLM, regardless of `[llm]` settings._\n",
+    "findings": {
+      "kind": "changelog",
+      "agentVersion": 1,
+      "generatedAt": 1797254914643,
+      "latencyMs": 0,
+      "gaps": [
+        {
+          "category": "missing_entity_type",
+          "detail": "Dependency updates and configuration changes are not indexed as item types, so they are absent from this changelog. Their absence here does not mean none occurred.",
+          "remediation": "No action available today — no connector indexes changed-file paths or dependency bumps as their own item type."
+        }
+      ],
+      "query": {
+        "sinceMs": 1796995714643,
+        "nowMs": 1797254914643,
+        "service": null
+      },
+      "mergedPrs": [],
+      "deployments": [],
+      "incidentsOpened": [],
+      "incidentsResolved": [],
+      "counts": {
+        "mergedPrs": 0,
+        "deployments": 0,
+        "incidentsOpened": 0,
+        "incidentsResolved": 0
+      },
+      "indexTimedCount": 0,
+      "nonGithubMergedPrs": 0,
+      "truncatedCount": 0
+    },
+    "synthesis": {
+      "attempted": false,
+      "reason": "disabled"
+    }
+  },
+  "premortem": {
+    "sessionId": "premortem_1797254914694_6ca70060",
+    "brief": "# Pre-mortem: PAY-100\n_PAY-100 — Acme payments: move charges to the v2 ledger_\n\n## Gaps\n\n- `PAY-100` has no `parent_key` children in the index. This looks like a company-managed Jira project (`parent_key` is only populated for team-managed projects) — pass `--service`, or re-run once child PRs land. (Pass `--service <repo>`, or re-run once child PRs land.)\n- \"Comparable\" means these epics touched some of the same services. It does not mean they were architecturally or organisationally similar, and these are correlations, not causes.\n- Theme confidence tops out at 0.86, not 1.0: no connector indexes ticket comments, so a blocker argued out entirely in a Jira comment thread is invisible to theme extraction.\n- Pre-mortem for a Jira epic traces only `parent_key`-linked children, which Jira populates on team-managed projects only; a company-managed project's children cannot be traced the same way, and a Jira epic is compared only with other Jira epics.\n- Deploy failure is a watcher condition kind, not one of the five risks above: no deploy-failure risk is computed, so nothing is reported about deploy outcomes in this brief. The paused deploy-failure watcher proposed beside each incident watcher matches only deployments a CI job annotated through `POST /v1/deployments` for a configured service (`deployment.annotate` over local IPC maps no service, so it matches no service-scoped watcher); a deploy that only a connector indexed (Vercel, Prefect) records no `metadata.conclusion` and matches nothing.\n\n_generated in 0.0 s_\n\n_Rendered deterministically — built-in briefs do not use an LLM, regardless of `[llm]` settings._\n",
+    "findings": {
+      "kind": "premortem",
+      "agentVersion": 1,
+      "generatedAt": 1797254914694,
+      "latencyMs": 0,
+      "gaps": [
+        {
+          "category": "missing_relation_emit",
+          "detail": "`PAY-100` has no `parent_key` children in the index. This looks like a company-managed Jira project (`parent_key` is only populated for team-managed projects) — pass `--service`, or re-run once child PRs land.",
+          "remediation": "Pass `--service <repo>`, or re-run once child PRs land."
+        },
+        {
+          "category": "missing_relation_emit",
+          "detail": "\"Comparable\" means these epics touched some of the same services. It does not mean they were architecturally or organisationally similar, and these are correlations, not causes."
+        },
+        {
+          "category": "missing_connector",
+          "detail": "Theme confidence tops out at 0.86, not 1.0: no connector indexes ticket comments, so a blocker argued out entirely in a Jira comment thread is invisible to theme extraction."
+        },
+        {
+          "category": "missing_connector",
+          "detail": "Pre-mortem for a Jira epic traces only `parent_key`-linked children, which Jira populates on team-managed projects only; a company-managed project's children cannot be traced the same way, and a Jira epic is compared only with other Jira epics."
+        },
+        {
+          "category": "missing_relation_emit",
+          "detail": "Deploy failure is a watcher condition kind, not one of the five risks above: no deploy-failure risk is computed, so nothing is reported about deploy outcomes in this brief. The paused deploy-failure watcher proposed beside each incident watcher matches only deployments a CI job annotated through `POST /v1/deployments` for a configured service (`deployment.annotate` over local IPC maps no service, so it matches no service-scoped watcher); a deploy that only a connector indexed (Vercel, Prefect) records no `metadata.conclusion` and matches nothing."
+        }
+      ],
+      "query": {
+        "epicRef": "PAY-100",
+        "serviceOverrides": null
+      },
+      "epic": {
+        "itemId": "jira:PAY-100",
+        "key": "PAY-100",
+        "title": "Acme payments: move charges to the v2 ledger"
+      },
+      "services": [],
+      "cohort": {
+        "members": [],
+        "scannedCount": 0,
+        "oldestResolvedAtMs": null
+      },
+      "risks": [],
+      "themes": [],
+      "watchers": []
+    },
+    "synthesis": {
+      "attempted": false,
+      "reason": "disabled"
+    }
+  },
+  "oncall": {
+    "sessionId": "oncall_1797254914744_d4457646",
+    "brief": "# On-call\n\n_incident: acme payments: elevated charge failures — triggered_\n_chat window: last 1d (2026-12-13 13:28Z → 2026-12-14 13:28Z)_\nIncident status comes from the last PagerDuty sync, and this index has no record of one having completed — so an incident shown here as open may have been closed already.\n\n## Incident\n\n- **Status:** triggered\n- **Severity:** P1\n- **Urgency:** high\n- **Opened:** 2026-12-14 11:28Z\n- **Assigned to:** dev@acme.example\n- **Service:** _unmapped (`PACMEPAY`)_\n- **On call now:** _no on-call data indexed_\n\n## Last deployment before the alert\n\n_None found._\n\n## Change in that deployment\n\n_None found._\n\n## CI\n\n_None found._\n\n## Chat\n\n_None in this window._\n\n## Prior incidents on this service\n\n_None found._\n\n## Gaps\n\n- How any earlier incident was resolved is absent and cannot be listed: an incident is indexed with its status as its entire body, so no resolution note, remediation step or postmortem link exists anywhere in the index. Prior incidents below can say who closed one and when, never what they did. (No action available today — the PagerDuty connector indexes no resolution narrative. Where your team writes postmortems into a connected wiki, `nimbus ask` over that content is the closest available answer.)\n- The contents of the change below are absent: no connector indexes a patch, a changed-file list or a commit message body, so a pull request is described by its title and its added/removed line counts and nothing more. Those counts say how big a change was, never what it did. (No action available today — open the linked pull request to read the diff.)\n- Only PagerDuty incidents are covered. OpsGenie has no Nimbus connector, so if your team pages through it this brief has nothing to select from and its silence is not evidence that nobody is paged. (No action available today — no OpsGenie connector exists to configure.)\n- No configured service claims the PagerDuty service `PACMEPAY`, so there is no repository, environment or service name to scope by. The deployment, change, CI and chat sections below are empty for that reason and not because nothing happened. (Add the PagerDuty service id to a `[metrics.dora.<service>]` or `[ci.service.<service>]` block in nimbus.toml — the same binding `nimbus metrics dora` already uses.)\n- No on-call schedule data is indexed, so the brief cannot say who is on call for this service. PagerDuty schedules or Jira Service Management Operations have not synced. (Connect PagerDuty (`nimbus connector auth pagerduty`) or Jira Service Management (`nimbus connector auth jira`), then let a sync run; the next brief reads the shifts.)\n\n_generated in 0.0 s_\n\n_Rendered deterministically — built-in briefs do not use an LLM, regardless of `[llm]` settings._\n",
+    "findings": {
+      "kind": "oncall",
+      "agentVersion": 1,
+      "generatedAt": 1797254914745,
+      "latencyMs": 1,
+      "gaps": [
+        {
+          "category": "missing_entity_type",
+          "detail": "How any earlier incident was resolved is absent and cannot be listed: an incident is indexed with its status as its entire body, so no resolution note, remediation step or postmortem link exists anywhere in the index. Prior incidents below can say who closed one and when, never what they did.",
+          "remediation": "No action available today — the PagerDuty connector indexes no resolution narrative. Where your team writes postmortems into a connected wiki, `nimbus ask` over that content is the closest available answer."
+        },
+        {
+          "category": "missing_entity_type",
+          "detail": "The contents of the change below are absent: no connector indexes a patch, a changed-file list or a commit message body, so a pull request is described by its title and its added/removed line counts and nothing more. Those counts say how big a change was, never what it did.",
+          "remediation": "No action available today — open the linked pull request to read the diff."
+        },
+        {
+          "category": "missing_connector",
+          "detail": "Only PagerDuty incidents are covered. OpsGenie has no Nimbus connector, so if your team pages through it this brief has nothing to select from and its silence is not evidence that nobody is paged.",
+          "remediation": "No action available today — no OpsGenie connector exists to configure."
+        },
+        {
+          "category": "missing_entity_type",
+          "detail": "No configured service claims the PagerDuty service `PACMEPAY`, so there is no repository, environment or service name to scope by. The deployment, change, CI and chat sections below are empty for that reason and not because nothing happened.",
+          "remediation": "Add the PagerDuty service id to a `[metrics.dora.<service>]` or `[ci.service.<service>]` block in nimbus.toml — the same binding `nimbus metrics dora` already uses."
+        },
+        {
+          "category": "missing_connector",
+          "detail": "No on-call schedule data is indexed, so the brief cannot say who is on call for this service. PagerDuty schedules or Jira Service Management Operations have not synced.",
+          "remediation": "Connect PagerDuty (`nimbus connector auth pagerduty`) or Jira Service Management (`nimbus connector auth jira`), then let a sync run; the next brief reads the shifts."
+        }
+      ],
+      "query": {
+        "sinceMs": 1797168514745,
+        "nowMs": 1797254914745
+      },
+      "selection": "explicit",
+      "incident": {
+        "id": "pagerduty:INC-ACME-1",
+        "title": "acme payments: elevated charge failures",
+        "url": null,
+        "status": "triggered",
+        "severity": "P1",
+        "urgency": "high",
+        "openedAtMs": 1797247714743,
+        "pagerdutyServiceId": "PACMEPAY",
+        "assigneeEmails": ["dev@acme.example"]
+      },
+      "otherActiveIncidents": [],
+      "syncFreshness": {
+        "lastSyncMs": null,
+        "ageMs": null,
+        "reason": "no_sync_record"
+      },
+      "onCallNow": {
+        "status": "no_data",
+        "asOfMs": 1797254914745,
+        "shifts": [],
+        "next": [],
+        "sources": [],
+        "gaps": [
+          "No on-call shifts are indexed: connect PagerDuty or Jira Service Management (`nimbus connector auth pagerduty` / `nimbus connector auth jira`) and let a sync run."
+        ]
+      },
+      "binding": {
+        "nimbusServiceId": null,
+        "pagerdutyServiceId": "PACMEPAY"
+      },
+      "deployment": null,
+      "change": null,
+      "ciRun": null,
+      "messages": [],
+      "priorIncidents": [],
+      "counts": {
+        "messages": 0,
+        "priorIncidents": 0
+      },
+      "truncatedCount": 0
+    },
+    "synthesis": {
+      "attempted": false,
+      "reason": "disabled"
+    }
+  },
+  "standup": {
+    "sessionId": "standup_1797254914796_971c4826",
+    "brief": "# Standup\n\n_window: last 1d (2026-12-13 13:28Z → 2026-12-14 13:28Z)_\n_for: `Acme Dev` (pinned by `[user] mePersonId`)_\nCounts and entries below cover only this window, and each entry is placed by when it happened wherever the index records that time — an entry that may instead sit in the wrong window is disclosed below.\n\n## Pull requests active\n\n_None in this window._\n\n## Pull requests merged\n\n_None in this window._\n\n## Reviews given\n\n_None in this window._\n\n## Tickets opened\n\n_None in this window._\n\n## Incidents responded to\n\n_None in this window._\n\n## Slack activity\n\n_None in this window._\n\n## Gaps\n\n- Every section is attributed through the single indexed person this standup resolved to, so anything your connectors recorded under a different account or email address is absent. Where one human appears in the index as two people — a work email on commits and a different address on tickets, say — this brief covers whichever half was resolved and says nothing about the other. (Check `nimbus people list` for a second record that is also you, and pin the one you want with `[user] mePersonId` in nimbus.toml.)\n- Deployments you triggered are absent and cannot be listed: no connector records who started a deployment. Every `ci_run` row is indexed with no author, an annotated deployment posted to `POST /v1/deployments` carries none either, and the relationship graph holds no person-to-deployment edge. Their absence here says nothing about whether you deployed. (No action available today — the attribution is missing at the connector, not in your configuration. `nimbus changelog` lists deployments without attributing them.)\n- Tickets you moved or commented on are absent and cannot be listed: ticket comments are not indexed as items, and Jira and Linear are indexed with only a ticket's current status rather than its transitions, so there is no record of a status change. Only tickets you OPENED in the window appear below. (No action available today — no connector indexes ticket comments or status transitions as their own item type.)\n\n_generated in 0.0 s_\n\n_Rendered deterministically — built-in briefs do not use an LLM, regardless of `[llm]` settings._\n",
+    "findings": {
+      "kind": "standup",
+      "agentVersion": 1,
+      "generatedAt": 1797254914796,
+      "latencyMs": 1,
+      "gaps": [
+        {
+          "category": "missing_user_identity",
+          "detail": "Every section is attributed through the single indexed person this standup resolved to, so anything your connectors recorded under a different account or email address is absent. Where one human appears in the index as two people — a work email on commits and a different address on tickets, say — this brief covers whichever half was resolved and says nothing about the other.",
+          "remediation": "Check `nimbus people list` for a second record that is also you, and pin the one you want with `[user] mePersonId` in nimbus.toml."
+        },
+        {
+          "category": "missing_relation_emit",
+          "detail": "Deployments you triggered are absent and cannot be listed: no connector records who started a deployment. Every `ci_run` row is indexed with no author, an annotated deployment posted to `POST /v1/deployments` carries none either, and the relationship graph holds no person-to-deployment edge. Their absence here says nothing about whether you deployed.",
+          "remediation": "No action available today — the attribution is missing at the connector, not in your configuration. `nimbus changelog` lists deployments without attributing them."
+        },
+        {
+          "category": "missing_entity_type",
+          "detail": "Tickets you moved or commented on are absent and cannot be listed: ticket comments are not indexed as items, and Jira and Linear are indexed with only a ticket's current status rather than its transitions, so there is no record of a status change. Only tickets you OPENED in the window appear below.",
+          "remediation": "No action available today — no connector indexes ticket comments or status transitions as their own item type."
+        }
+      ],
+      "query": {
+        "sinceMs": 1797168514796,
+        "nowMs": 1797254914796
+      },
+      "identity": {
+        "personId": "person-acme-dev",
+        "source": "override",
+        "displayName": "Acme Dev",
+        "personRowExists": true
+      },
+      "prsActive": [],
+      "prsMerged": [],
+      "reviews": [],
+      "ticketsOpened": [],
+      "incidents": [],
+      "messages": [],
+      "counts": {
+        "prsActive": 0,
+        "prsMerged": 0,
+        "reviews": 0,
+        "ticketsOpened": 0,
+        "incidents": 0,
+        "messages": 0
+      },
+      "threadCount": 0,
+      "approximateCount": 0,
+      "nonGithubMergedPrs": 0,
+      "truncatedCount": 0
+    },
+    "synthesis": {
+      "attempted": false,
+      "reason": "disabled"
+    }
+  },
+  "negotiate": {
+    "sessionId": "negotiate_1797254914846_81ed4e67",
+    "brief": "# Negotiation brief\n**Subject:** Acme Dev — brief requested for someone other than you\n_window: last 90d — items authored by the subject that were ACTIVE in this window; the index records last-modified, not created. Two lanes sit outside it: decisions windows on its recorded decision date, and ownership is not windowed at all (it is an all-time snapshot) · generated 2026-12-14T13:28:34.872Z_\n## PRs authored\n\n- 0 PR(s), 0 merged\n## PRs reviewed\n\n- 0 review(s): 0 approved, 0 changes requested, 0 other/unknown\n## Tickets\n\n- 0 opened, 0 closed by an authored PR\n## Incidents\n\n- 0 resolved, 0 assigned\n## Ownership\n\n- no recorded ownership\n- ownership pass: never run (`nimbus owners --refresh`)\n- this is authorship-derived ownership — who wrote the lines, not who is formally accountable. CODEOWNERS and on-call rotations are not factored into this ranking, and reviewer data (`reviewed` edges from GitHub PR reviews) is not either.\n## Decisions\n\n- 0 decision(s) attributed to Acme Dev\n- 0 decision(s) in this index have no indexed author and are not counted above — they are not necessarily theirs\n## Writing\n\n- 0 doc(s), 0 note(s), 0 message(s) authored\n## Sources\n\n- personal document sources are not enabled (set `[negotiate] personal_sources` in nimbus.toml to include them)\n## Evidence not available from the index\n\n- on-call shifts\n- deploys triggered\n\n## Gaps\n\n- No items in the local index yet. (Run `nimbus connector sync <service>` for at least one connector.)\n- The subject `person-acme-dev` is an indexed person but has no `authored`, `opened` or `reviewed` edges at all, so PRs authored, PRs reviewed, tickets, decisions and writing below are structurally zero — not measurements of what this human did. (Run `nimbus people search <name>`: if a second record holds this human's activity, `nimbus people link <a> <b>` merges them. If not, the index genuinely holds nothing for this person yet.)\n- Service `pagerduty` is not connected (no configured credential). (Run `nimbus connector auth pagerduty` to register and sync.)\n- Service `sentry` is not connected (no configured credential). (Run `nimbus connector auth sentry` to register and sync.)\n\n_generated in 0.0 s_\n\n_Rendered deterministically — built-in briefs do not use an LLM, regardless of `[llm]` settings._\n",
+    "findings": {
+      "kind": "negotiate",
+      "agentVersion": 1,
+      "generatedAt": 1797254914872,
+      "latencyMs": 25,
+      "gaps": [
+        {
+          "category": "empty_index",
+          "detail": "No items in the local index yet.",
+          "remediation": "Run `nimbus connector sync <service>` for at least one connector."
+        },
+        {
+          "category": "missing_user_identity",
+          "detail": "The subject `person-acme-dev` is an indexed person but has no `authored`, `opened` or `reviewed` edges at all, so PRs authored, PRs reviewed, tickets, decisions and writing below are structurally zero — not measurements of what this human did.",
+          "remediation": "Run `nimbus people search <name>`: if a second record holds this human's activity, `nimbus people link <a> <b>` merges them. If not, the index genuinely holds nothing for this person yet."
+        },
+        {
+          "category": "missing_connector",
+          "detail": "Service `pagerduty` is not connected (no configured credential).",
+          "remediation": "Run `nimbus connector auth pagerduty` to register and sync."
+        },
+        {
+          "category": "missing_connector",
+          "detail": "Service `sentry` is not connected (no configured credential).",
+          "remediation": "Run `nimbus connector auth sentry` to register and sync."
+        }
+      ],
+      "query": {
+        "sinceMs": 7776000000
+      },
+      "subject": {
+        "personId": "person-acme-dev",
+        "source": "explicit",
+        "displayName": "Acme Dev",
+        "isOther": true
+      },
+      "sources": {
+        "personalDocsConfigured": false,
+        "personalDocsRecognised": [],
+        "personalDocsUnrecognised": [],
+        "personalDocsConfigKey": "[negotiate] personal_sources"
+      },
+      "unavailableEvidence": ["on-call shifts", "deploys triggered"],
+      "authoredPrs": {
+        "count": 0,
+        "merged": 0,
+        "mergedCoverage": {
+          "covered": 0,
+          "total": 0
+        },
+        "evidence": {
+          "refs": [],
+          "total": 0
+        },
+        "stats": null,
+        "statsCoverage": {
+          "covered": 0,
+          "total": 0
+        }
+      },
+      "reviewedPrs": {
+        "count": 0,
+        "approved": 0,
+        "changesRequested": 0,
+        "otherOrUnknown": 0,
+        "evidence": {
+          "refs": [],
+          "total": 0
+        }
+      },
+      "incidents": {
+        "resolved": 0,
+        "assigned": 0,
+        "unattributable": 0,
+        "errorIssuesAssigned": 0,
+        "evidence": {
+          "refs": [],
+          "total": 0
+        }
+      },
+      "tickets": {
+        "opened": 0,
+        "closedByAuthoredPr": 0,
+        "evidence": {
+          "refs": [],
+          "total": 0
+        },
+        "agentActions": {
+          "excluded": 0,
+          "unmatched": 0
+        }
+      },
+      "ownership": {
+        "services": [],
+        "directories": [],
+        "lastPassAt": null,
+        "truncated": false,
+        "unmappedIdentitiesInIndex": 0
+      },
+      "decisions": {
+        "authored": 0,
+        "unattributable": 0,
+        "evidence": {
+          "refs": [],
+          "total": 0
+        }
+      },
+      "writing": {
+        "docs": 0,
+        "notes": 0,
+        "messages": 0,
+        "evidence": {
+          "refs": [],
+          "total": 0
+        },
+        "agentActions": {
+          "excluded": 0,
+          "unmatched": 0
+        }
+      }
+    },
+    "synthesis": {
+      "attempted": false,
+      "reason": "disabled"
+    }
+  },
+  "excellence": {
+    "sessionId": "excellence_1797254914921_522b766a",
+    "brief": "# Excellence · all declared services\n\n_recent change could not be computed: declared services only: no declared service is in scope_\n_DORA could not be computed: declared services only: no declared service is in scope_\n_flags could not be computed: declared services only: no declared service is in scope_\n_incidents could not be computed: declared services only: no declared service is in scope_\n\n## Services\n\n_No services in scope._\n\n## Recent change — last 30 days\n\nrecent change could not be computed: declared services only: no declared service is in scope\n\n## DORA\n\nDORA could not be computed: declared services only: no declared service is in scope\n\n## Flags\n\nflags could not be computed: declared services only: no declared service is in scope\n\n## Incidents\n\nincidents could not be computed: declared services only: no declared service is in scope\n\n_generated in 0.0 s_\n\n_Rendered deterministically — built-in briefs do not use an LLM, regardless of `[llm]` settings._\n",
+    "findings": {
+      "kind": "excellence",
+      "agentVersion": 1,
+      "generatedAt": 1797254914921,
+      "latencyMs": 0,
+      "gaps": [],
+      "query": {
+        "service": null,
+        "team": null,
+        "windowDays": 30
+      },
+      "services": [],
+      "change": {
+        "ok": false,
+        "reason": "declared services only: no declared service is in scope"
+      },
+      "dora": {
+        "ok": false,
+        "reason": "declared services only: no declared service is in scope"
+      },
+      "flags": {
+        "ok": false,
+        "reason": "declared services only: no declared service is in scope"
+      },
+      "incidents": {
+        "ok": false,
+        "reason": "declared services only: no declared service is in scope"
+      }
+    },
+    "synthesis": {
+      "attempted": false,
+      "reason": "disabled"
     }
   }
 }
