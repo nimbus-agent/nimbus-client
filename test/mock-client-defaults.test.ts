@@ -318,3 +318,14 @@ describe("MockClient defaults — people.*", () => {
     expect(await c.peopleGet("p1")).toBeNull();
   });
 });
+
+describe("MockClient defaults — briefing.*", () => {
+  test("no run yet, an empty list, a disabled status, and get echoes the id", async () => {
+    expect((await c.briefingLatest()).run).toBeNull();
+    expect((await c.briefingList()).runs).toEqual([]);
+    const s = await c.briefingStatus();
+    expect(s.enabled).toBe(false);
+    expect(s.lastRun).toBeNull();
+    expect((await c.briefingGet("b1")).run.id).toBe("b1");
+  });
+});

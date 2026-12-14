@@ -42,6 +42,22 @@ export {
   type WhyParams,
 } from "./agents.js";
 export type {
+  BriefingCounts,
+  BriefingDeadlines,
+  BriefingFiredBy,
+  BriefingGetResult,
+  BriefingLatestResult,
+  BriefingListParams,
+  BriefingListResult,
+  BriefingRun,
+  BriefingRunStatus,
+  BriefingRunSummary,
+  BriefingSourceService,
+  BriefingSourceStatus,
+  BriefingStatusResult,
+  BriefingToastOutcome,
+} from "./briefing.js";
+export type {
   ConsentDecision,
   ConsentDecisionStatus,
   ConsentHistoryPage,
