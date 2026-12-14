@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { AGENT_KIND, type AgentBrief, BRIEF_GUARDS } from "@nimbus-dev/sdk";
 
 import { SUPPORTED_AGENT_NAMES, type SupportedAgentName } from "../src/agents.ts";
-import { MockClient } from "../src/mock-client.ts";
+import { MockClient, type MockClientFixtures } from "../src/mock-client.ts";
 import type { NimbusClientLike } from "../src/nimbus-client.ts";
 import { FakeIpc, makeClient } from "./_fake-ipc.ts";
 import golden from "./fixtures/agent-briefs.json" with { type: "json" };
@@ -122,6 +122,41 @@ describe("every agentsX method dispatches to its own agent", () => {
       });
     });
   }
+
+  test("MockClient's own methods take the same timeout options as NimbusClient", async () => {
+    // Typed as the concrete class, not NimbusClientLike: `implements` does not give a concrete
+    // method the interface's optional parameter, so a missing `_o` only shows up here (typecheck).
+    const mock: MockClient = new MockClient({
+      agentBriefs: Object.fromEntries(
+        SUPPORTED_AGENT_NAMES.map((a) => [a, fixtures[a].findings]),
+      ) as NonNullable<MockClientFixtures["agentBriefs"]>,
+    });
+    const o = { timeoutMs: 1_000 };
+    const withOptions: Record<SupportedAgentName, () => Promise<AgentBrief>> = {
+      expert: () => mock.agentsExpert(PARAMS.expert, o),
+      impact: () => mock.agentsImpact(PARAMS.impact, o),
+      catchup: () => mock.agentsCatchup(PARAMS.catchup, o),
+      ghost: () => mock.agentsGhost(PARAMS.ghost, o),
+      conflicts: () => mock.agentsConflicts(PARAMS.conflicts, o),
+      huddle: () => mock.agentsHuddle(PARAMS.huddle, o),
+      janitor: () => mock.agentsJanitor(PARAMS.janitor, o),
+      preflight: () => mock.agentsPreflight(PARAMS.preflight, o),
+      why: () => mock.agentsWhy(PARAMS.why, o),
+      ownership: () => mock.agentsOwnership(PARAMS.ownership, o),
+      decisions: () => mock.agentsDecisions(PARAMS.decisions, o),
+      glossary: () => mock.agentsGlossary(PARAMS.glossary, o),
+      changelog: () => mock.agentsChangelog(PARAMS.changelog, o),
+      premortem: () =>
+        mock.agentsPremortem({ ...PARAMS.premortem, services: [...PARAMS.premortem.services] }, o),
+      oncall: () => mock.agentsOncall(PARAMS.oncall, o),
+      standup: () => mock.agentsStandup(PARAMS.standup, o),
+      negotiate: () => mock.agentsNegotiate(PARAMS.negotiate, o),
+      excellence: () => mock.agentsExcellence(PARAMS.excellence, o),
+    };
+    for (const agent of SUPPORTED_AGENT_NAMES) {
+      expect((await withOptions[agent]()).kind).toBe(AGENT_KIND[agent]);
+    }
+  });
 
   test("the agents whose params are optional send {} when called with none", async () => {
     // These agents are callable with no argument at all. An omitted argument must reach the wire
