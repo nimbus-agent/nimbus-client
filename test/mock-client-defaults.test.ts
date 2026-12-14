@@ -300,3 +300,15 @@ describe("MockClient defaults — oncall.*", () => {
     expect("records" in h).toBe(false);
   });
 });
+
+describe("MockClient defaults — incident.*", () => {
+  test("nothing stored: no_data, the null get arm, empty timeline, findings and proposals", async () => {
+    expect((await c.incidentList()).status).toBe("no_data");
+    expect(await c.incidentGet("x")).toEqual({ record: null, reason: "no_item" });
+    expect((await c.incidentTimeline({ id: "x" })).events).toEqual([]);
+    expect(await c.incidentFindings()).toEqual({ findings: [] });
+    const p = await c.incidentProposals({ id: "x" });
+    expect(p.proposals).toEqual([]);
+    expect(p.advisory).toBe(false);
+  });
+});

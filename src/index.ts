@@ -72,6 +72,26 @@ export type {
   IacDriftStarter,
   IacDriftStatus,
 } from "./iac.js";
+export type {
+  IncidentConfidenceTerm,
+  IncidentFindingsParams,
+  IncidentFindingsResult,
+  IncidentGetResult,
+  IncidentListParams,
+  IncidentListResult,
+  IncidentProposal,
+  IncidentProposalEvidence,
+  IncidentProposalsParams,
+  IncidentProposalsResult,
+  IncidentRadarFinding,
+  IncidentRecordDetail,
+  IncidentSource,
+  IncidentSummary,
+  IncidentTimelineEvent,
+  IncidentTimelineParams,
+  IncidentTimelineResult,
+  IncidentVersion,
+} from "./incident.js";
 export {
   computeProof,
   GatewayProofError,

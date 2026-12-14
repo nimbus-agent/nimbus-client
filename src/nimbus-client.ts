@@ -49,6 +49,26 @@ import {
   validateFlagsShow,
 } from "./flags.js";
 import { type IacDriftLatestResult, validateIacDriftLatest } from "./iac.js";
+import {
+  type IncidentFindingsParams,
+  type IncidentFindingsResult,
+  type IncidentGetResult,
+  type IncidentListParams,
+  type IncidentListResult,
+  type IncidentProposalsParams,
+  type IncidentProposalsResult,
+  type IncidentTimelineParams,
+  type IncidentTimelineResult,
+  incidentFindingsWireParams,
+  incidentListWireParams,
+  incidentProposalsWireParams,
+  incidentTimelineWireParams,
+  validateIncidentFindings,
+  validateIncidentGet,
+  validateIncidentList,
+  validateIncidentProposals,
+  validateIncidentTimeline,
+} from "./incident.js";
 import { type IPCClient, isJsonRpcError } from "./ipc-transport.js";
 import {
   type ItemsFetchResult,
@@ -1487,6 +1507,11 @@ export interface NimbusClientLike {
   flagsShow(key: string): Promise<FlagsShowResult>;
   prreviewRun(params: PrreviewRunParams): Promise<PrreviewRunResult>;
   iacDriftLatest(): Promise<IacDriftLatestResult>;
+  incidentList(params?: IncidentListParams): Promise<IncidentListResult>;
+  incidentGet(id: string): Promise<IncidentGetResult>;
+  incidentTimeline(params: IncidentTimelineParams): Promise<IncidentTimelineResult>;
+  incidentFindings(params?: IncidentFindingsParams): Promise<IncidentFindingsResult>;
+  incidentProposals(params: IncidentProposalsParams): Promise<IncidentProposalsResult>;
   oncallNow(params?: OncallNowParams): Promise<OncallNowResult>;
   oncallHandoff(params?: OncallHandoffParams): Promise<OncallHandoffResult>;
   securityScan(
@@ -2122,6 +2147,64 @@ export class NimbusClient implements NimbusClientLike {
    */
   async iacDriftLatest(): Promise<IacDriftLatestResult> {
     return validateIacDriftLatest("iac.driftLatest", await this.ipc.call("iac.driftLatest"));
+  }
+
+  /**
+   * The stored incident records, newest first (`incident.list`). Read-only, from the local
+   * index. **Needs a declared kind:** served only to a connection that declared `cli`, `ui` or
+   * `editor` ({@link NimbusClientOptions.kind}); any other is refused with
+   * `ERR_INCIDENT_FORBIDDEN_CLIENT`. An empty `records` is read through `status`
+   * (`none` / `no_data`).
+   */
+  async incidentList(params: IncidentListParams = {}): Promise<IncidentListResult> {
+    const raw = await this.ipc.call("incident.list", incidentListWireParams(params));
+    return validateIncidentList("incident.list", raw);
+  }
+
+  /**
+   * One stored incident record by record id or trigger item id (`incident.get`). Resolves
+   * `{ record: null, reason }` when none is stored (`no_item`, or `not_assembled` with the
+   * `triggerItemId`). An ambiguous id is refused with `ERR_INCIDENT_AMBIGUOUS` and an item that
+   * is not a trigger with `ERR_INCIDENT_NOT_A_TRIGGER`. Read-only. **Needs a declared kind**
+   * (`cli`, `ui` or `editor`): any other is refused with `ERR_INCIDENT_FORBIDDEN_CLIENT`.
+   */
+  async incidentGet(id: string): Promise<IncidentGetResult> {
+    return validateIncidentGet("incident.get", await this.ipc.call("incident.get", { id }));
+  }
+
+  /**
+   * The timeline of a stored record (`incident.timeline`), for its current version or a stored
+   * one. A record that is not stored is refused with `ERR_INCIDENT_NOT_FOUND`. Read-only.
+   * **Needs a declared kind** (`cli`, `ui` or `editor`): any other is refused with
+   * `ERR_INCIDENT_FORBIDDEN_CLIENT`.
+   */
+  async incidentTimeline(params: IncidentTimelineParams): Promise<IncidentTimelineResult> {
+    const raw = await this.ipc.call("incident.timeline", incidentTimelineWireParams(params));
+    return validateIncidentTimeline("incident.timeline", raw);
+  }
+
+  /**
+   * The radar's and the anomaly baseline's findings (`incident.findings`): open ones first,
+   * newest first, then cleared ones with `all`. Read-only. **Needs a declared kind** (`cli`,
+   * `ui` or `editor`): any other is refused with `ERR_INCIDENT_FORBIDDEN_CLIENT`.
+   */
+  async incidentFindings(params: IncidentFindingsParams = {}): Promise<IncidentFindingsResult> {
+    const raw = await this.ipc.call("incident.findings", incidentFindingsWireParams(params));
+    return validateIncidentFindings("incident.findings", raw);
+  }
+
+  /**
+   * The remediation proposals for a stored record (`incident.proposals`). **This WRITES:** it
+   * derives the proposals and stores them in the gateway, and from a `cli` connection it also
+   * revives every denied, expired, superseded or failed proposal of the record back to
+   * `proposed` with a fresh TTL, undoing the owner's earlier outcome; pass `revive: false` to
+   * opt out. A `ui` or `editor` connection stores new proposals but revives none. It never runs
+   * a proposal. **Needs a declared kind** (`cli`, `ui` or `editor`): any other is refused with
+   * `ERR_INCIDENT_FORBIDDEN_CLIENT`.
+   */
+  async incidentProposals(params: IncidentProposalsParams): Promise<IncidentProposalsResult> {
+    const raw = await this.ipc.call("incident.proposals", incidentProposalsWireParams(params));
+    return validateIncidentProposals("incident.proposals", raw);
   }
 
   /**

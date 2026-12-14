@@ -30,6 +30,17 @@ import type { EgressAppended } from "./egress-feed.js";
 import type { FlagsListParams, FlagsListResult, FlagsShowResult } from "./flags.js";
 import type { IacDriftLatestResult } from "./iac.js";
 import type {
+  IncidentFindingsParams,
+  IncidentFindingsResult,
+  IncidentGetResult,
+  IncidentListParams,
+  IncidentListResult,
+  IncidentProposalsParams,
+  IncidentProposalsResult,
+  IncidentTimelineParams,
+  IncidentTimelineResult,
+} from "./incident.js";
+import type {
   ItemsFetchResult,
   ItemsResolveRefParams,
   ItemsResolveRefResult,
@@ -179,6 +190,16 @@ export type MockClientFixtures = {
   prreviewRun?: PrreviewRunResult;
   /** Default: `{ findings: [] }` (no check has run). */
   iacDriftLatest?: IacDriftLatestResult;
+  /** Default: `no_data` with no records and no sources. */
+  incidentList?: IncidentListResult;
+  /** Default: `{ record: null, reason: "no_item" }`. */
+  incidentGet?: IncidentGetResult;
+  /** Default: record `mock`, version 1, no events or notes. */
+  incidentTimeline?: IncidentTimelineResult;
+  /** Default: no findings. */
+  incidentFindings?: IncidentFindingsResult;
+  /** Default: record `mock`, version 1, advisory off, nothing proposed. */
+  incidentProposals?: IncidentProposalsResult;
   /** Default: `no_data` with no shifts. */
   oncallNow?: OncallNowResult;
   /** Default: an `ok` handoff over a 12-hour window with every section empty, no `records`. */
@@ -515,6 +536,44 @@ export class MockClient implements NimbusClientLike {
 
   iacDriftLatest(): Promise<IacDriftLatestResult> {
     return Promise.resolve(this.fixtures.iacDriftLatest ?? { findings: [] });
+  }
+
+  incidentList(_params?: IncidentListParams): Promise<IncidentListResult> {
+    return Promise.resolve(
+      this.fixtures.incidentList ?? { status: "no_data", records: [], sources: [] },
+    );
+  }
+
+  incidentGet(_id: string): Promise<IncidentGetResult> {
+    return Promise.resolve(this.fixtures.incidentGet ?? { record: null, reason: "no_item" });
+  }
+
+  incidentTimeline(_params: IncidentTimelineParams): Promise<IncidentTimelineResult> {
+    return Promise.resolve(
+      this.fixtures.incidentTimeline ?? {
+        recordId: "mock",
+        version: 1,
+        currentVersion: 1,
+        events: [],
+        notes: [],
+      },
+    );
+  }
+
+  incidentFindings(_params?: IncidentFindingsParams): Promise<IncidentFindingsResult> {
+    return Promise.resolve(this.fixtures.incidentFindings ?? { findings: [] });
+  }
+
+  incidentProposals(_params: IncidentProposalsParams): Promise<IncidentProposalsResult> {
+    return Promise.resolve(
+      this.fixtures.incidentProposals ?? {
+        recordId: "mock",
+        version: 1,
+        advisory: false,
+        proposals: [],
+        unavailable: [],
+      },
+    );
   }
 
   oncallNow(_params?: OncallNowParams): Promise<OncallNowResult> {
