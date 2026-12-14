@@ -25,6 +25,7 @@ import type {
   SupportedAgentName,
   WhyParams,
 } from "./agents.js";
+import type { ApprovalsGetResult, ApprovalsListResult } from "./approvals.js";
 import type {
   BriefingGetResult,
   BriefingLatestResult,
@@ -213,6 +214,10 @@ export type MockClientFixtures = {
   oncallNow?: OncallNowResult;
   /** Default: an `ok` handoff over a 12-hour window with every section empty, no `records`. */
   oncallHandoff?: OncallHandoffResult;
+  /** Default: no proposals. */
+  approvalsList?: ApprovalsListResult;
+  /** Default: an expired action proposal carrying the requested id, no input lines. */
+  approvalsGet?: ApprovalsGetResult;
   /** Default: an empty plan. */
   tourPlan?: TourPlanResult;
   /** Default: `{ run: null }`. */
@@ -631,6 +636,29 @@ export class MockClient implements NimbusClientLike {
         freshness: [],
         historyStartsMs: null,
         gaps: [],
+      },
+    );
+  }
+
+  approvalsList(): Promise<ApprovalsListResult> {
+    return Promise.resolve(this.fixtures.approvalsList ?? { proposals: [] });
+  }
+
+  approvalsGet(id: string): Promise<ApprovalsGetResult> {
+    return Promise.resolve(
+      this.fixtures.approvalsGet ?? {
+        id,
+        state: "expired",
+        actionType: "",
+        wave: null,
+        typedConfirm: false,
+        label: null,
+        labelSource: "declared",
+        summary: "",
+        createdAt: 0,
+        expiresAt: null,
+        inputLines: [],
+        note: "",
       },
     );
   }

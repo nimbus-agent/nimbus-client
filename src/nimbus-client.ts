@@ -32,6 +32,12 @@ import {
   type SupportedAgentName,
   type WhyParams,
 } from "./agents.js";
+import {
+  type ApprovalsGetResult,
+  type ApprovalsListResult,
+  validateApprovalsGet,
+  validateApprovalsList,
+} from "./approvals.js";
 import { createAskStream } from "./ask-stream.js";
 import {
   type BriefingGetResult,
@@ -1540,6 +1546,8 @@ export interface NimbusClientLike {
   briefingGet(id: string): Promise<BriefingGetResult>;
   briefingStatus(): Promise<BriefingStatusResult>;
   peopleGet(id: string): Promise<PeopleGetResult>;
+  approvalsList(): Promise<ApprovalsListResult>;
+  approvalsGet(id: string): Promise<ApprovalsGetResult>;
   securityScan(
     params?: SecurityScanParams,
     opts?: SecurityScanOptions,
@@ -2307,6 +2315,29 @@ export class NimbusClient implements NimbusClientLike {
   async briefingStatus(): Promise<BriefingStatusResult> {
     const raw = await this.ipc.call("briefing.status", {});
     return validateBriefingStatus("briefing.status", raw);
+  }
+
+  /**
+   * The owner's queue of agent-proposed actions (`approvals.list`), oldest first, at most 200.
+   * Needs a connection opened with `kind` `cli`, `ui` or `editor`: any other is refused with
+   * `ERR_CAPTURE_FORBIDDEN_CLIENT`. **It writes:** before reading, the gateway expires every
+   * proposal whose time has run out and writes an audit row for each. It reaches no model and runs
+   * no proposal; approving or declining is not exposed here.
+   */
+  async approvalsList(): Promise<ApprovalsListResult> {
+    const raw = await this.ipc.call("approvals.list", {});
+    return validateApprovalsList("approvals.list", raw);
+  }
+
+  /**
+   * One proposed action by id (`approvals.get`). Same declared-kind requirement and same expiry
+   * sweep and audit write as {@link approvalsList}. An unknown id, or a capture that is not an
+   * action, is refused (`ERR_CAPTURE_NOT_FOUND` / `ERR_CAPTURE_STATE`). The typed preview and the
+   * target's current state are shown only when the owner approves, so they are not in the reply.
+   */
+  async approvalsGet(id: string): Promise<ApprovalsGetResult> {
+    const raw = await this.ipc.call("approvals.get", { id });
+    return validateApprovalsGet("approvals.get", raw);
   }
 
   /**

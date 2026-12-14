@@ -313,6 +313,16 @@ describe("MockClient defaults — incident.*", () => {
   });
 });
 
+describe("MockClient defaults — approvals.*", () => {
+  test("an empty queue and an expired detail carrying the id", async () => {
+    expect(await c.approvalsList()).toEqual({ proposals: [] });
+    const g = await c.approvalsGet("cap_9");
+    expect(g.id).toBe("cap_9");
+    expect(g.state).toBe("expired");
+    expect(g.inputLines).toEqual([]);
+  });
+});
+
 describe("MockClient defaults — people.*", () => {
   test("an unknown person is null", async () => {
     expect(await c.peopleGet("p1")).toBeNull();

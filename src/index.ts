@@ -42,6 +42,13 @@ export {
   type WhyParams,
 } from "./agents.js";
 export type {
+  ApprovalLabelSource,
+  ApprovalProposal,
+  ApprovalState,
+  ApprovalsGetResult,
+  ApprovalsListResult,
+} from "./approvals.js";
+export type {
   BriefingCounts,
   BriefingDeadlines,
   BriefingFiredBy,
