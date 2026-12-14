@@ -1514,6 +1514,8 @@ function isTransportTimeout(e: unknown): boolean {
 
 export class NimbusClient implements NimbusClientLike {
   private readonly ipc: IPCClient;
+  /** Rejecters of the agent brief waits in flight, failed by {@link close}. */
+  private readonly pendingBriefWaits = new Set<(err: Error) => void>();
   /**
    * The kind the gateway recorded for this connection when {@link NimbusClientOptions.kind} was
    * passed to {@link NimbusClient.open}; `undefined` when no kind was declared or the gateway is too
@@ -1698,6 +1700,10 @@ export class NimbusClient implements NimbusClientLike {
     });
 
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // The brief wait ends on its notification, its budget, or the connection going away: an
+    // unexpected close (the transport's `onClose`) or this client's own `close()`, which runs
+    // no close handler. Without these a `timeoutMs: 0` wait would outlive the connection.
+    let failWait: ((err: Error) => void) | undefined;
     try {
       const method = `agents.${agent}`;
       // Only a caller's explicit budget bounds the ack; absent, the connection's timeout does,
@@ -1726,6 +1732,9 @@ export class NimbusClient implements NimbusClientLike {
           resolve(early);
           return;
         }
+        failWait = reject;
+        this.ipc.onClose(reject);
+        this.pendingBriefWaits.add(reject);
         if (timeoutMs <= 0) return;
         const remaining = timeoutMs - (performance.now() - startedAt);
         if (remaining <= 0) {
@@ -1741,6 +1750,10 @@ export class NimbusClient implements NimbusClientLike {
       return ev.findings;
     } finally {
       if (timer !== undefined) clearTimeout(timer);
+      if (failWait !== undefined) {
+        this.ipc.offClose(failWait);
+        this.pendingBriefWaits.delete(failWait);
+      }
       sub.dispose();
     }
   }
@@ -2323,6 +2336,11 @@ export class NimbusClient implements NimbusClientLike {
   }
 
   async close(): Promise<void> {
+    // `disconnect()` fails pending calls but runs no close handler, so the agent brief waits —
+    // which are not calls — are failed here, with the transport's own message.
+    const waits = [...this.pendingBriefWaits];
+    this.pendingBriefWaits.clear();
     await this.ipc.disconnect();
+    for (const fail of waits) fail(new Error("IPC disconnected"));
   }
 }

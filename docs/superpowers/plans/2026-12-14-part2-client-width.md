@@ -86,7 +86,7 @@ This task also adds the strict optional readers D3 needs, exported from `validat
 
 **Files:** `src/agents.ts` (`AgentBriefEvent`, `parseBriefReady`), `test/agents.test.ts`.
 
-- [ ] Tests: a `briefReady` with each of the three `synthesis` arms delivers it; without it, no key (absent, not `undefined`); a `synthesis` that is not a record with a boolean `attempted` is dropped (key absent) and the brief is **still delivered**.
+- [ ] Tests: a `briefReady` with each of the three `synthesis` arms delivers it; without it, no key (absent, not `undefined`); a `synthesis` that is not a record with a boolean `attempted`, or whose arm lacks or mistypes a field it promises (`reason`; `used`; `model` and `remote`; `violations`, `detail` or `persona` when present), is dropped (key absent) and the brief is **still delivered**.
 - [ ] Implement using the SDK's `SynthesisProvenance` (discriminant `attempted`, not `kind`); re-export `SynthesisProvenance` and `SynthesisDiscardReason` from `src/index.ts`. Commit `feat: brief events carry the gateway's synthesis provenance`.
 
 ---

@@ -137,6 +137,59 @@ describe("runAgent (via the public agentsX methods)", () => {
   });
 });
 
+describe("runAgent and the connection going away", () => {
+  const settled = async (p: Promise<unknown>): Promise<unknown> => {
+    const r = await Promise.race([
+      p.then(
+        () => "resolved",
+        (e: unknown) => e,
+      ),
+      new Promise((resolve) => {
+        setTimeout(() => resolve("still-pending"), 50);
+      }),
+    ]);
+    return r;
+  };
+
+  test("an unexpected close fails a timeoutMs: 0 brief wait and cleans up", async () => {
+    const ipc = new FakeIpc([{ sessionId: "expert_drop" }]);
+    const pending = makeClient(ipc).agentsExpert({ topicOrFile: "x" }, { timeoutMs: 0 });
+    pending.catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 0));
+    const err = new Error("socket closed");
+    ipc.emitClose(err);
+    expect(await settled(pending)).toBe(err);
+    expect(ipc.closeHandlers.size).toBe(0);
+    expect(ipc.notifHandlers.get("expert.briefReady")).toHaveLength(0);
+  });
+
+  test("close() fails a brief wait in flight", async () => {
+    const ipc = new FakeIpc([{ sessionId: "expert_close" }]);
+    const client = makeClient(ipc);
+    const pending = client.agentsExpert({ topicOrFile: "x" }, { timeoutMs: 0 });
+    pending.catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 0));
+    await client.close();
+    const r = await settled(pending);
+    expect(r).toBeInstanceOf(Error);
+    expect((r as Error).message).toBe("IPC disconnected");
+    expect(ipc.closeHandlers.size).toBe(0);
+  });
+
+  test("a delivered brief leaves no close handler behind", async () => {
+    const ipc = new FakeIpc([{ sessionId: "expert_ok" }]);
+    const pending = makeClient(ipc).agentsExpert({ topicOrFile: "x" }, { timeoutMs: 0 });
+    await new Promise((r) => setTimeout(r, 0));
+    ipc.emit("expert.briefReady", {
+      sessionId: "expert_ok",
+      brief: "# b",
+      findings: expertFindings(),
+    });
+    expect(await pending).toEqual(expertFindings());
+    expect(ipc.closeHandlers.size).toBe(0);
+  });
+});
+
 describe("runAgent timeoutMs budget", () => {
   const sleep = (ms: number): Promise<void> =>
     new Promise((resolve) => {

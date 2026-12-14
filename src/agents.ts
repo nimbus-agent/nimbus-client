@@ -117,8 +117,10 @@ export type AgentBriefEvent<A extends SupportedAgentName> =
       /**
        * The gateway's `BriefReadyPayload.synthesis`: whether `brief`'s markdown is a model
        * rewrite or the deterministic render, and why a rewrite was not used. Absent when the
-       * gateway sent none (an older gateway) or sent one this client cannot read — it is
-       * checked only on its discriminant, a boolean `attempted`, and otherwise passed through.
+       * gateway sent none (an older gateway) or sent one this client cannot read — each arm is
+       * checked for the fields it promises (`attempted`, `used`, `reason`, `model`, `remote`, and
+       * `violations`, `detail` and `persona` when present); unknown keys and an unknown `reason`
+       * string pass through.
        */
       synthesis?: SynthesisProvenance;
     }
