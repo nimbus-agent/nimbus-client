@@ -4,7 +4,9 @@
  * four reads are typed here: `standing.list`, `standing.show`, `standing.fires` and
  * `standing.suggestions`. Creating, resuming, pausing and revoking a rule and dismissing a
  * suggestion are not exposed: the first two widen what runs unprompted and need a `cli` connection
- * plus a human consent answer, and the owner ruled the narrowing calls out as well.
+ * plus a human consent answer, and the gateway has no connection-kind gate on the other three
+ * writes (`standing.pause`, `standing.revoke`, `standing.dismissSuggestion`), so any connection
+ * could make them.
  *
  * All four read the local database: no model is reached, no connector is called and nothing is
  * written. No declared kind is needed. The namespace is refused over the LAN.

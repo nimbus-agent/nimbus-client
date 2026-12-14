@@ -17,6 +17,7 @@
  * `handleInfo`) and `extensions/registry/registry-resolve.ts` (`readIndexes`).
  */
 
+import type { CallOptions } from "./ipc-transport.js";
 import {
   arr,
   bool,
@@ -30,10 +31,7 @@ import {
 } from "./validate.js";
 
 /** Per-call options for the network-reaching registry reads. */
-export type RegistryCallOptions = {
-  /** Overrides the connection's request timeout for this call; `0` disables it. */
-  timeoutMs?: number;
-};
+export type RegistryCallOptions = CallOptions;
 
 /** One registry the owner added. Unknown keys pass through. */
 export type RegistryListEntry = {
@@ -71,7 +69,7 @@ export type RegistryQuality = { score: number; cases: number; passed: number };
 export type RegistryVerifiedPublisher = { github: string; verifiedAt: string };
 
 /** One matching extension. Unknown keys pass through. */
-export type RegistrySearchResult = {
+export type RegistrySearchHit = {
   /** The registry the match came from. */
   registry: string;
   id: string;
@@ -89,8 +87,8 @@ export type RegistrySearchResult = {
 export type RegistryReadError = { registry: string; error: string };
 
 /** Result of {@link NimbusClient.registrySearch}. Unknown keys pass through. */
-export type RegistrySearchOutcome = {
-  results: RegistrySearchResult[];
+export type RegistrySearchResult = {
+  results: RegistrySearchHit[];
   /** Registries that failed to fetch or verify; the rest still answered. */
   errors: RegistryReadError[];
   /** Present only with `includeBuiltin`: the built-in registry was skipped because of the air gap. */
@@ -219,7 +217,7 @@ function verifiedPublisher(
   return { ...r, github: str(method, r, "github"), verifiedAt: str(method, r, "verifiedAt") };
 }
 
-export function validateRegistrySearch(method: string, v: unknown): RegistrySearchOutcome {
+export function validateRegistrySearch(method: string, v: unknown): RegistrySearchResult {
   const o = record(method, v);
   const builtinSkipped = strictOptBool(method, o, "builtinSkippedForAirGap");
   return {

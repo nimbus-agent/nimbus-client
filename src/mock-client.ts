@@ -143,8 +143,8 @@ import type {
   RegistryInfoParams,
   RegistryInfoResult,
   RegistryListResult,
-  RegistrySearchOutcome,
   RegistrySearchParams,
+  RegistrySearchResult,
 } from "./registry.js";
 import type {
   SecurityScanHandle,
@@ -285,7 +285,7 @@ export type MockClientFixtures = {
   /** Default: no registries. */
   registryList?: RegistryListResult;
   /** Default: no results and no errors. */
-  registrySearch?: RegistrySearchOutcome;
+  registrySearch?: RegistrySearchResult;
   /** Default: with `reportOnly`, the requested id with no report URL; otherwise a bare entry for that id with no versions. */
   registryInfo?: RegistryInfoResult;
   /** Default: an empty plan. */
@@ -605,8 +605,9 @@ export class MockClient implements NimbusClientLike {
   }
 
   /**
-   * A handle with `jobId: "mock-scan"` whose `done` resolves the `securityScanOutcome` fixture and
-   * whose `cancel()` resolves `false` (the scan had already finished). `onProgress` is never called.
+   * A handle carrying the `securityScanOutcome` fixture's `jobId` (`"mock-scan"` by default) whose
+   * `done` resolves that fixture and whose `cancel()` resolves `false` (the scan had already
+   * finished). `onProgress` is never called.
    */
   securityScan(
     _params?: SecurityScanParams,
@@ -624,7 +625,7 @@ export class MockClient implements NimbusClientLike {
       skipped_connectors: [],
     };
     return Promise.resolve({
-      jobId: "mock-scan",
+      jobId: outcome.jobId,
       done: Promise.resolve(outcome),
       cancel: () => Promise.resolve(false),
     });
@@ -866,7 +867,7 @@ export class MockClient implements NimbusClientLike {
   registrySearch(
     _params: RegistrySearchParams,
     _opts?: RegistryCallOptions,
-  ): Promise<RegistrySearchOutcome> {
+  ): Promise<RegistrySearchResult> {
     return Promise.resolve(this.fixtures.registrySearch ?? { results: [], errors: [] });
   }
 

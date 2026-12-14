@@ -341,7 +341,7 @@ export type {
   RegistryListResult,
   RegistryQuality,
   RegistryReadError,
-  RegistrySearchOutcome,
+  RegistrySearchHit,
   RegistrySearchParams,
   RegistrySearchResult,
   RegistryVerifiedPublisher,

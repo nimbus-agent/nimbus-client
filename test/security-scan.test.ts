@@ -396,4 +396,11 @@ describe("MockClient securityScan", () => {
     const h = await new MockClient({ securityScanOutcome: o }).securityScan();
     expect(await h.done).toBe(o);
   });
+
+  test("the handle's jobId is the fixture outcome's, not a fixed one", async () => {
+    const o = { ...validateSecurityScanDone("t", done()), jobId: "fixture-job" };
+    const h = await new MockClient({ securityScanOutcome: o }).securityScan();
+    expect(h.jobId).toBe("fixture-job");
+    expect((await h.done).jobId).toBe("fixture-job");
+  });
 });

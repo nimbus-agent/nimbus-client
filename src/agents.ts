@@ -147,7 +147,10 @@ export class AgentTimeoutError extends Error {
   readonly agent: AgentName;
   readonly sessionId: string;
   constructor(agent: AgentName, sessionId: string, timeoutMs: number) {
-    super(`agents.${agent} did not report within ${timeoutMs}ms (${sessionId})`);
+    // `""`: the acknowledgement itself ran out of the budget, so there is no session to name.
+    super(
+      `agents.${agent} did not report within ${timeoutMs}ms${sessionId === "" ? "" : ` (${sessionId})`}`,
+    );
     this.name = "AgentTimeoutError";
     this.agent = agent;
     this.sessionId = sessionId;

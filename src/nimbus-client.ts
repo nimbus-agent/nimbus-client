@@ -93,7 +93,7 @@ import {
   validateIncidentProposals,
   validateIncidentTimeline,
 } from "./incident.js";
-import { type IPCClient, isJsonRpcError } from "./ipc-transport.js";
+import { effectiveTimeoutMs, type IPCClient, isJsonRpcError } from "./ipc-transport.js";
 import {
   type ItemsFetchResult,
   type ItemsResolveRefParams,
@@ -129,8 +129,8 @@ import {
   type RegistryInfoParams,
   type RegistryInfoResult,
   type RegistryListResult,
-  type RegistrySearchOutcome,
   type RegistrySearchParams,
+  type RegistrySearchResult,
   registryInfoWireParams,
   registrySearchWireParams,
   validateRegistryInfo,
@@ -1079,7 +1079,10 @@ export type PreflightGap =
   | "ci_not_evaluable"
   | (string & {});
 
-/** An active-incident finding in a `deploy.preflight` result. */
+/**
+ * An active-incident finding in a `deploy.preflight` result. Not the radar's finding: that is
+ * {@link IncidentRadarFinding}, from `incident.findings`.
+ */
 export type IncidentFinding = {
   id: string;
   title: string;
@@ -1637,7 +1640,7 @@ export interface NimbusClientLike {
   registrySearch(
     params: RegistrySearchParams,
     opts?: RegistryCallOptions,
-  ): Promise<RegistrySearchOutcome>;
+  ): Promise<RegistrySearchResult>;
   registryInfo(params: RegistryInfoParams, opts?: RegistryCallOptions): Promise<RegistryInfoResult>;
   securityScan(
     params?: SecurityScanParams,
@@ -1658,10 +1661,11 @@ export interface NimbusClientLike {
    * The `agentsX` brief methods: `timeoutMs` (default `DEFAULT_AGENT_TIMEOUT_MS`) is ONE budget
    * for the `agents.<name>` acknowledgement and the brief notification together — a slow ack
    * leaves less for the brief — and running out of it, at either stage, rejects with
-   * `AgentTimeoutError`. `0` disables both; it never means an immediate timeout. When
-   * `timeoutMs` is NOT passed, the ack is bounded by the connection's `requestTimeoutMs` (its
-   * expiry is then the transport's timeout error) and the brief wait by what remains of the
-   * default budget.
+   * `AgentTimeoutError`. `0` disables both, as does any value that is not a finite number
+   * greater than `0` (`NaN`, `Infinity`); none of them means an immediate timeout. A value above
+   * 2147483647 is capped there. When `timeoutMs` is NOT passed, the ack is bounded by the
+   * connection's `requestTimeoutMs` (its expiry is then the transport's timeout error) and the
+   * brief wait by what remains of the default budget.
    */
   agentsExpert(p: ExpertParams, o?: { timeoutMs?: number }): Promise<ExpertBrief>;
   agentsImpact(p: ImpactParams, o?: { timeoutMs?: number }): Promise<ImpactBrief>;
@@ -1698,9 +1702,6 @@ export interface NimbusClientLike {
 }
 
 /**
- * Typed convenience wrapper over the Gateway JSON-RPC IPC surface.
- */
-/**
  * The transport's own timeout (`IPCClient.call`'s message prefix), not a gateway's JSON-RPC
  * error that merely says it timed out. The same test `ProvingIPCClient` makes.
  */
@@ -1708,6 +1709,9 @@ function isTransportTimeout(e: unknown): boolean {
   return !isJsonRpcError(e) && e instanceof Error && e.message.startsWith("IPC request timed out");
 }
 
+/**
+ * Typed convenience wrapper over the Gateway JSON-RPC IPC surface.
+ */
 export class NimbusClient implements NimbusClientLike {
   private readonly ipc: IPCClient;
   /** Rejecters of the agent brief waits in flight, failed by {@link close}. */
@@ -1880,8 +1884,10 @@ export class NimbusClient implements NimbusClientLike {
     opts?: { timeoutMs?: number },
   ): Promise<BriefFor<A>> {
     // One budget for the ack and the brief together: the ack gets all of it, the brief wait
-    // gets what the ack left. `0` disables both — never an immediate AgentTimeoutError.
-    const timeoutMs = opts?.timeoutMs ?? DEFAULT_AGENT_TIMEOUT_MS;
+    // gets what the ack left. `0` or a non-finite value disables both — never an immediate
+    // AgentTimeoutError — and a value past the timer ceiling is capped, as the transport does.
+    const requestedMs = opts?.timeoutMs ?? DEFAULT_AGENT_TIMEOUT_MS;
+    const budgetMs = effectiveTimeoutMs(requestedMs);
     const startedAt = performance.now();
     const buffered: AgentBriefEvent<A>[] = [];
     let sessionId: string | null = null;
@@ -1910,11 +1916,11 @@ export class NimbusClient implements NimbusClientLike {
         raw = await this.ipc.call<unknown>(
           method,
           params,
-          opts?.timeoutMs === undefined ? undefined : { timeoutMs },
+          opts?.timeoutMs === undefined ? undefined : { timeoutMs: requestedMs },
         );
       } catch (e) {
         if (opts?.timeoutMs !== undefined && isTransportTimeout(e)) {
-          throw new AgentTimeoutError(agent, "", timeoutMs);
+          throw new AgentTimeoutError(agent, "", budgetMs ?? requestedMs);
         }
         throw e;
       }
@@ -1931,14 +1937,14 @@ export class NimbusClient implements NimbusClientLike {
         failWait = reject;
         this.ipc.onClose(reject);
         this.pendingBriefWaits.add(reject);
-        if (timeoutMs <= 0) return;
-        const remaining = timeoutMs - (performance.now() - startedAt);
+        if (budgetMs === undefined) return;
+        const remaining = budgetMs - (performance.now() - startedAt);
         if (remaining <= 0) {
-          reject(new AgentTimeoutError(agent, sid, timeoutMs));
+          reject(new AgentTimeoutError(agent, sid, budgetMs));
           return;
         }
         timer = setTimeout(() => {
-          reject(new AgentTimeoutError(agent, sid, timeoutMs));
+          reject(new AgentTimeoutError(agent, sid, budgetMs));
         }, remaining);
       });
 
@@ -2453,7 +2459,7 @@ export class NimbusClient implements NimbusClientLike {
   async registrySearch(
     params: RegistrySearchParams,
     opts: RegistryCallOptions = {},
-  ): Promise<RegistrySearchOutcome> {
+  ): Promise<RegistrySearchResult> {
     const raw = await this.ipc.call(
       "registry.search",
       registrySearchWireParams(params),

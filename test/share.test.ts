@@ -231,6 +231,23 @@ describe("validateShareInbox", () => {
     expect(validateShareInbox("share.inbox", { inbox: [] })).toEqual({ inbox: [], invalid: [] });
   });
 
+  test("a failing row's non-finite id is reported as null", () => {
+    const out = validateShareInbox("share.inbox", {
+      inbox: [row({ id: Number.POSITIVE_INFINITY, hops: "1" }), row({ id: Number.NaN, hops: "1" })],
+    });
+    expect(out.invalid.map((i) => i.id)).toEqual([null, null]);
+  });
+
+  test("an error that is not a validation failure is rethrown, not filed under invalid", () => {
+    const boom = new TypeError("boom");
+    const hostile = {
+      get id(): never {
+        throw boom;
+      },
+    };
+    expect(() => validateShareInbox("share.inbox", { inbox: [hostile] })).toThrow(boom);
+  });
+
   test("the envelope stays strict", () => {
     for (const bad of [null, [], {}, { inbox: {} }, { inbox: null }]) {
       throws(() => validateShareInbox("share.inbox", bad));

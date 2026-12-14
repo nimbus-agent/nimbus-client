@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { IPCClient, idKey, jsonRpcErrorMessage, tryParseJsonRecord } from "../src/ipc-transport.ts";
+import {
+  effectiveTimeoutMs,
+  IPCClient,
+  idKey,
+  jsonRpcErrorMessage,
+  tryParseJsonRecord,
+} from "../src/ipc-transport.ts";
 import {
   closeTestServers,
   type RespondToLine,
@@ -913,5 +919,42 @@ describe("IPCClient.call per-call timeout", () => {
     const c = hungClient(20);
     await expect(c.call("hang", {})).rejects.toThrow("IPC request timed out after 20ms: hang");
     await expect(c.call("hang", {}, {})).rejects.toThrow("IPC request timed out after 20ms: hang");
+  });
+  // `setTimeout` fires a delay above 2^31 − 1 (or a non-number delay) after about 1 ms: each of
+  // these must leave the call waiting, never time it out at once.
+  for (const t of [Number.POSITIVE_INFINITY, Number.NaN, 3e9, Number.MAX_SAFE_INTEGER, 0]) {
+    test(`a per-call timeoutMs of ${t} does not time the call out at once`, async () => {
+      const c = hungClient(5_000);
+      const pending = c.call("hang", {}, { timeoutMs: t });
+      pending.catch(() => undefined);
+      expect(await stateAfter(pending, 60)).toBe("still-pending");
+      await c.disconnect();
+      await expect(pending).rejects.toThrow();
+    });
+
+    test(`a connection requestTimeoutMs of ${t} does not time a call out at once`, async () => {
+      const c = hungClient(t);
+      const pending = c.call("hang", {});
+      pending.catch(() => undefined);
+      expect(await stateAfter(pending, 60)).toBe("still-pending");
+      await c.disconnect();
+      await expect(pending).rejects.toThrow();
+    });
+  }
+});
+
+describe("effectiveTimeoutMs", () => {
+  test("0, negative and non-finite values disable the timeout", () => {
+    for (const t of [0, -1, -0, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(effectiveTimeoutMs(t)).toBeUndefined();
+    }
+  });
+
+  test("a finite positive value is kept, capped at the timer ceiling", () => {
+    expect(effectiveTimeoutMs(1)).toBe(1);
+    expect(effectiveTimeoutMs(30_000)).toBe(30_000);
+    expect(effectiveTimeoutMs(2_147_483_647)).toBe(2_147_483_647);
+    expect(effectiveTimeoutMs(3e9)).toBe(2_147_483_647);
+    expect(effectiveTimeoutMs(Number.MAX_SAFE_INTEGER)).toBe(2_147_483_647);
   });
 });

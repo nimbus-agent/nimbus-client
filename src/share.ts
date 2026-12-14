@@ -4,9 +4,10 @@
  * a sink; and the inbox of shares received from federation peers.
  *
  * Typed here: `share.create`, `share.list`, `share.inbox`, `share.get`, `share.pubkey`,
- * `share.verify`, `share.replay` and `share.prune`. Not typed, by owner ruling:
- * `share.approvalRespond` (answering a publish consent; the gateway has no connection-kind gate on
- * it) and the `share.approvalRequest` notification, which has no use here without the answer.
+ * `share.verify`, `share.replay` and `share.prune`. Not typed: `share.approvalRespond` (answering
+ * a publish consent), because the gateway has no connection-kind gate on that write, so any
+ * connection could answer the owner's consent; and the `share.approvalRequest` notification, which
+ * has no use here without the answer.
  *
  * No `share.*` method needs a declared kind. `share.create` and `share.prune` are refused over the
  * LAN; the others are not.
@@ -35,6 +36,7 @@
  * `share/recipe-runner.ts` (`ReplayReport`, `MAX_REPLAY_STEPS`) and `share/share-keypair.ts`.
  */
 
+import type { CallOptions } from "./ipc-transport.js";
 import {
   arr,
   bool,
@@ -49,10 +51,7 @@ import {
 } from "./validate.js";
 
 /** Per-call options for the share methods that wait on a consent, a file or a fetch. */
-export type ShareCallOptions = {
-  /** Overrides the connection's request timeout for this call; `0` disables it. */
-  timeoutMs?: number;
-};
+export type ShareCallOptions = CallOptions;
 
 /** Where `share.create` delivers the signed share. Default: `{ type: "file" }` with no path. */
 export type ShareSink =
@@ -177,7 +176,7 @@ export type ShareInboxParams = {
 
 /** A received row this client could not validate, kept rather than dropped. */
 export type ShareInboxInvalidRow = {
-  /** The row's `id` when it is a number, else `null`. */
+  /** The row's `id` when it is a finite number, else `null`. */
   id: number | null;
   /** Why it failed validation. */
   error: string;
@@ -441,7 +440,8 @@ function inboxRow(method: string, x: unknown): ShareInboxRow {
 
 /**
  * Strict on the envelope (an object with an `inbox` array); per row, lenient: a row that fails
- * validation is reported in `invalid` with its error and raw value, never dropped silently.
+ * validation (an `IpcResponseError`) is reported in `invalid` with its error and raw value, never
+ * dropped silently. Any other error is rethrown.
  */
 export function validateShareInbox(method: string, v: unknown): ShareInboxResult {
   const o = record(method, v);
@@ -451,13 +451,12 @@ export function validateShareInbox(method: string, v: unknown): ShareInboxResult
     try {
       inbox.push(inboxRow(method, x));
     } catch (e) {
-      const id =
-        typeof x === "object" &&
-        x !== null &&
-        typeof (x as Record<string, unknown>)["id"] === "number"
-          ? ((x as Record<string, unknown>)["id"] as number)
-          : null;
-      invalid.push({ id, error: e instanceof Error ? e.message : String(e), raw: x });
+      // Only a validation failure is the row's fault; anything else is a bug, not peer data.
+      if (!(e instanceof IpcResponseError)) throw e;
+      const rawId =
+        typeof x === "object" && x !== null ? (x as Record<string, unknown>)["id"] : undefined;
+      const id = typeof rawId === "number" && Number.isFinite(rawId) ? rawId : null;
+      invalid.push({ id, error: e.message, raw: x });
     }
   }
   return { ...o, inbox, invalid };
