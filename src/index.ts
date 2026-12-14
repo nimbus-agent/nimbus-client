@@ -56,6 +56,16 @@ export {
   type SocketDiscoveryResult,
 } from "./discovery.js";
 export type { EgressAppended } from "./egress-feed.js";
+export type {
+  FlagDetail,
+  FlagStaleRule,
+  FlagsListParams,
+  FlagsListResult,
+  FlagsReport,
+  FlagsShowResult,
+  FlagVerdictKind,
+  FlagView,
+} from "./flags.js";
 export {
   computeProof,
   GatewayProofError,
