@@ -907,14 +907,25 @@ export type DoraMetricsResult = {
 /**
  * A gap code attached to a `deploy.preflight` check when it could not be
  * fully evaluated — `null` when unqualified. Mirrors the Gateway's
- * `PreflightGap` (`preflight/preflight.ts`).
+ * `PreflightGap` (`packages/gateway/src/preflight/preflight.ts`, gateway 12.7.4):
+ *
+ * - `unknown_service` — the service id is configured nowhere, so no check could run
+ *   (distinct from `no_repos`: the service exists and has no repos bound).
+ * - `ci_not_evaluable` — a CI provider bound to the service cannot be judged by this
+ *   check (Jenkins, CircleCI, Bitbucket). Disclosure only; the verdict is unchanged.
+ *
+ * A code this client does not know is kept as its string, never a reason to reject the
+ * whole result: a newer gateway's gap still reaches the caller.
  */
 export type PreflightGap =
   | null
+  | "unknown_service"
   | "no_pagerduty_mapping"
   | "no_repos"
   | "unknown_mergeable_state"
-  | "pagerduty_urgency_without_priority";
+  | "pagerduty_urgency_without_priority"
+  | "ci_not_evaluable"
+  | (string & {});
 
 /** An active-incident finding in a `deploy.preflight` result. */
 export type IncidentFinding = {
@@ -963,13 +974,60 @@ export type DeployPreflightParams = {
   maxFindings?: number;
 };
 
+/** A deploy-risk level. `unknown`: no factor could be evaluated. Mirrors `RiskResultLevel`. */
+export type DeployRiskLevel = "low" | "elevated" | "high" | "unknown" | (string & {});
+
+/** Which deploy-risk factor a {@link DeployRiskFactor} reports. Mirrors `RiskFactorId`. */
+export type DeployRiskFactorId =
+  | "system_state"
+  | "change_velocity"
+  | "oncall_coverage"
+  | "time_of_week"
+  | (string & {});
+
+/** The owner's `[preflight.risk] fail_at`. Mirrors `RiskFailAt`. */
+export type DeployRiskFailAt = "elevated" | "high" | (string & {});
+
+/**
+ * One factor of the deploy-risk block, with its evidence. Mirrors the Gateway's `RiskFactor`
+ * (`packages/gateway/src/preflight/deploy-risk.ts`, gateway 12.7.4).
+ */
+export type DeployRiskFactor = {
+  id: DeployRiskFactorId;
+  level: DeployRiskLevel;
+  evidence: string;
+  /** False when the index could not answer; `level` is then `unknown` and never counts. */
+  known: boolean;
+};
+
+/**
+ * The advisory deploy-risk block of a `deploy.preflight` result. Mirrors the Gateway's
+ * `DeployRisk` (`packages/gateway/src/preflight/deploy-risk.ts`, gateway 12.7.4):
+ * deterministic, computed from the local index only, no model and no network.
+ */
+export type DeployRisk = {
+  /** The maximum over the KNOWN factors; `unknown` when none is known. */
+  level: DeployRiskLevel;
+  why: string;
+  factors: DeployRiskFactor[];
+  /** Always `true` from the gateway: the block is a warning to read, not a decision. */
+  advisory: boolean;
+  /** `[preflight.risk] fail_at`, or `null` when the risk can never change the verdict. */
+  fail_at: DeployRiskFailAt | null;
+  /** True only when `fail_at` was reached AND the checks alone had said `ok` (verdict is then `warn`). */
+  verdict_escalated: boolean;
+};
+
 /**
  * Result of {@link NimbusClient.deployPreflight}. Field names mirror the
  * wire shape verbatim (snake_case), same rationale as {@link DoraMetricsResult}.
- * Mirrors the Gateway's `DeployPreflightResult` (`preflight/preflight.ts`).
+ * Mirrors the Gateway's `DeployPreflightResult` (`packages/gateway/src/preflight/preflight.ts`).
  *
- * An unconfigured service still resolves successfully: `verdict: "ok"` with
- * every check at `count: 0` and a gap code, rather than the call rejecting.
+ * A check that could not run resolves with `count: 0` and a gap code rather than
+ * the call rejecting. (A service id configured nowhere is refused by the gateway
+ * with `-32602` before any result exists; see {@link NimbusClient.deployPreflight}.)
+ *
+ * Keys this client does not document are passed through untouched, at every level.
  */
 export type DeployPreflightResult = {
   service: string;
@@ -981,6 +1039,11 @@ export type DeployPreflightResult = {
     failing_ci_runs: PreflightCheck<CiFinding>;
     merge_conflicts: PreflightCheck<PrFinding>;
   };
+  /**
+   * The advisory deploy-risk block (gateway Phase 17). Absent from a gateway that predates it,
+   * or when the gateway computed none. It changes `verdict` only via `verdict_escalated`.
+   */
+  risk?: DeployRisk;
 };
 
 /**
@@ -1780,8 +1843,11 @@ export class NimbusClient implements NimbusClientLike {
 
   /**
    * Pre-deploy readiness checks (active P1 incidents, failing CI runs, merge
-   * conflicts) for a configured service. An unconfigured `service` still
-   * resolves — `verdict: "ok"` with every check at `count: 0` and a gap code.
+   * conflicts) for a configured service. A check the gateway cannot run for a
+   * configured service resolves with `count: 0` and a gap code. A `service` id
+   * configured nowhere (no `[metrics.dora.<id>]` or `[ci.service.<id>]`) is
+   * refused: gateway 12.7.4 rejects with a `JsonRpcError` `-32602` naming the
+   * configured ids (`ipc/preflight-rpc.ts`), not a result.
    */
   async deployPreflight(params: DeployPreflightParams): Promise<DeployPreflightResult> {
     const raw = await this.ipc.call("deploy.preflight", {

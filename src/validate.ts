@@ -28,6 +28,8 @@ import type {
   ConnectorSyncTelemetry,
   DeclaredClientKind,
   DeployPreflightResult,
+  DeployRisk,
+  DeployRiskFactor,
   DiagSnapshot,
   DiagVersion,
   DoraGap,
@@ -1001,17 +1003,24 @@ export function validateDoraMetrics(method: string, v: unknown): DoraMetricsResu
   };
 }
 
-const PREFLIGHT_GAP_VALUES = new Set<string>([
+/**
+ * The gap codes gateway 12.7.4 sends (`packages/gateway/src/preflight/preflight.ts`). Not a
+ * gate: a code outside it is kept as its string (spec D3), so a newer gateway's gap reaches
+ * the caller instead of failing the whole result, as the old four-value set did for
+ * `unknown_service`. It documents what is known, and the tests pin it.
+ */
+export const PREFLIGHT_GAP_VALUES: ReadonlySet<string> = new Set<string>([
+  "unknown_service",
   "no_pagerduty_mapping",
   "no_repos",
   "unknown_mergeable_state",
   "pagerduty_urgency_without_priority",
+  "ci_not_evaluable",
 ]);
 
 function validatePreflightGap(method: string, v: unknown, field: string): PreflightGap {
-  if (v === null) return null;
-  if (typeof v === "string" && PREFLIGHT_GAP_VALUES.has(v)) return v as PreflightGap;
-  throw new IpcResponseError(method, `"${field}" must be a recognised preflight gap code or null`);
+  if (v === null || typeof v === "string") return v;
+  throw new IpcResponseError(method, `"${field}" must be a gap code string or null`);
 }
 
 function optUrl(method: string, o: Record<string, unknown>, field: string): string | null {
@@ -1032,6 +1041,7 @@ function validateIncidentFinding(method: string, v: unknown): IncidentFinding {
     );
   }
   return {
+    ...o,
     id: str(method, o, "id"),
     title: str(method, o, "title"),
     status,
@@ -1056,6 +1066,7 @@ function validateCiFinding(method: string, v: unknown): CiFinding {
     throw new IpcResponseError(method, `ci finding "head_sha" must be a string or null`);
   }
   return {
+    ...o,
     id: str(method, o, "id"),
     title: str(method, o, "title"),
     conclusion,
@@ -1069,6 +1080,7 @@ function validateCiFinding(method: string, v: unknown): CiFinding {
 function validatePrFinding(method: string, v: unknown): PrFinding {
   const o = record(method, v);
   return {
+    ...o,
     id: str(method, o, "id"),
     title: str(method, o, "title"),
     number: num(method, o, "number"),
@@ -1086,16 +1098,48 @@ function validatePreflightCheck<F>(
 ): PreflightCheck<F> {
   const o = record(method, v);
   return {
+    ...o,
     count: num(method, o, "count"),
     findings: arr(method, o["findings"]).map((f) => validateFinding(method, f)),
     gap: validatePreflightGap(method, o["gap"], `${field}.gap`),
   };
 }
 
+function validateDeployRiskFactor(method: string, v: unknown): DeployRiskFactor {
+  const o = record(method, v);
+  return {
+    ...o,
+    id: str(method, o, "id"),
+    level: str(method, o, "level"),
+    evidence: str(method, o, "evidence"),
+    known: bool(method, o, "known"),
+  };
+}
+
+/** The optional `risk` block: absent → no key; present → every documented field checked. */
+function validateDeployRisk(method: string, v: unknown): DeployRisk {
+  const o = record(method, v);
+  const failAt = o["fail_at"];
+  if (failAt !== null && typeof failAt !== "string") {
+    throw new IpcResponseError(method, `risk "fail_at" must be a string or null`);
+  }
+  return {
+    ...o,
+    level: str(method, o, "level"),
+    why: str(method, o, "why"),
+    factors: arr(method, o["factors"]).map((f) => validateDeployRiskFactor(method, f)),
+    advisory: bool(method, o, "advisory"),
+    fail_at: failAt,
+    verdict_escalated: bool(method, o, "verdict_escalated"),
+  };
+}
+
 /**
- * Result of `deploy.preflight`. An unconfigured service still resolves
- * successfully (`verdict: "ok"`, every check at `count: 0` with a gap code)
- * rather than the call rejecting.
+ * Result of `deploy.preflight`. A check that could not run arrives with
+ * `count: 0` and a gap code, and is a valid result, not a rejection.
+ *
+ * Pass-through (spec D3): every documented field is checked, and keys this client does not
+ * document survive at every level — so a gateway's additive field reaches the caller.
  */
 export function validateDeployPreflight(method: string, v: unknown): DeployPreflightResult {
   const o = record(method, v);
@@ -1104,12 +1148,15 @@ export function validateDeployPreflight(method: string, v: unknown): DeployPrefl
     throw new IpcResponseError(method, `"verdict" must be "ok" or "warn"`);
   }
   const checks = record(method, o["checks"]);
+  const risk = o["risk"];
   return {
+    ...o,
     service: str(method, o, "service"),
     target_ref: str(method, o, "target_ref"),
     computed_at: str(method, o, "computed_at"),
     verdict,
     checks: {
+      ...checks,
       active_p1_incidents: validatePreflightCheck(
         method,
         checks["active_p1_incidents"],
@@ -1129,6 +1176,7 @@ export function validateDeployPreflight(method: string, v: unknown): DeployPrefl
         validatePrFinding,
       ),
     },
+    ...(risk === undefined ? {} : { risk: validateDeployRisk(method, risk) }),
   };
 }
 
