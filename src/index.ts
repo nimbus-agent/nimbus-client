@@ -56,6 +56,16 @@ export {
   type SocketDiscoveryResult,
 } from "./discovery.js";
 export type { EgressAppended } from "./egress-feed.js";
+export type {
+  FlagDetail,
+  FlagStaleRule,
+  FlagsListParams,
+  FlagsListResult,
+  FlagsReport,
+  FlagsShowResult,
+  FlagVerdictKind,
+  FlagView,
+} from "./flags.js";
 export {
   computeProof,
   GatewayProofError,
@@ -207,6 +217,15 @@ export {
 } from "./nimbus-client.js";
 export { getNimbusPaths, type NimbusPaths } from "./paths.js";
 export { ProvingIPCClient, type ProvingIPCClientOptions } from "./proving-ipc-client.js";
+export type {
+  ServiceCodeownersState,
+  ServiceSource,
+  ServiceSourced,
+  ServicesListParams,
+  ServicesListResult,
+  ServicesShowResult,
+  ServiceView,
+} from "./services.js";
 export {
   assertSocketDirSafe,
   checkPrivateSocketDir,

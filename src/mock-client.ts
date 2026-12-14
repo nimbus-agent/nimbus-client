@@ -27,6 +27,7 @@ import type {
 } from "./agents.js";
 import type { ConsentHistoryPage, ConsentHistoryParams } from "./consent-history.js";
 import type { EgressAppended } from "./egress-feed.js";
+import type { FlagsListParams, FlagsListResult, FlagsShowResult } from "./flags.js";
 import type {
   ItemsFetchResult,
   ItemsResolveRefParams,
@@ -107,6 +108,7 @@ import type {
   WorkflowSaveParams,
 } from "./nimbus-client.js";
 import { NO_EGRESS_COVERAGE } from "./nimbus-client.js";
+import type { ServicesListParams, ServicesListResult, ServicesShowResult } from "./services.js";
 import type {
   AskStreamHandle,
   AskStreamOptions,
@@ -151,6 +153,14 @@ export type MockClientFixtures = {
   itemsFetch?: ItemsFetchResult;
   /** Default: `{ found: false }`. */
   itemsReviews?: ItemsReviewsResult;
+  /** Default: no services. */
+  servicesList?: ServicesListResult;
+  /** Default: `{ service: null }`. */
+  servicesShow?: ServicesShowResult;
+  /** Default: no flags, an all-zero report and `staleAfterDays: 90`. */
+  flagsList?: FlagsListResult;
+  /** Default: `{ flag: null }`. */
+  flagsShow?: FlagsShowResult;
   /** The kind {@link MockClient.declaredKind} reports. Default: `undefined` (undeclared). */
   declaredKind?: DeclaredClientKind;
   metricsDora?: DoraMetricsResult;
@@ -416,6 +426,38 @@ export class MockClient implements NimbusClientLike {
 
   itemsReviews(_id: string): Promise<ItemsReviewsResult> {
     return Promise.resolve(this.fixtures.itemsReviews ?? { found: false });
+  }
+
+  servicesList(_params?: ServicesListParams): Promise<ServicesListResult> {
+    return Promise.resolve(
+      this.fixtures.servicesList ?? { services: [], matched: 0, notFetched: 0 },
+    );
+  }
+
+  servicesShow(_id: string): Promise<ServicesShowResult> {
+    return Promise.resolve(this.fixtures.servicesShow ?? { service: null });
+  }
+
+  flagsList(_params?: FlagsListParams): Promise<FlagsListResult> {
+    return Promise.resolve(
+      this.fixtures.flagsList ?? {
+        flags: [],
+        matched: 0,
+        report: {
+          stale: 0,
+          fresh: 0,
+          unverifiable: 0,
+          cannotJudge: {},
+          archived: 0,
+          notApplicable: 0,
+        },
+        staleAfterDays: 90,
+      },
+    );
+  }
+
+  flagsShow(_key: string): Promise<FlagsShowResult> {
+    return Promise.resolve(this.fixtures.flagsShow ?? { flag: null });
   }
 
   subscribeEgressAppended(_handler: (ev: EgressAppended) => void): { dispose(): void } {

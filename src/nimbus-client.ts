@@ -40,6 +40,14 @@ import {
   validateConsentHistory,
 } from "./consent-history.js";
 import { type EgressAppended, GATEWAY_EVENT_METHOD, readEgressAppended } from "./egress-feed.js";
+import {
+  type FlagsListParams,
+  type FlagsListResult,
+  type FlagsShowResult,
+  flagsListWireParams,
+  validateFlagsList,
+  validateFlagsShow,
+} from "./flags.js";
 import { type IPCClient, isJsonRpcError } from "./ipc-transport.js";
 import {
   type ItemsFetchResult,
@@ -53,6 +61,14 @@ import {
   validateItemsReviews,
 } from "./items.js";
 import { ProvingIPCClient } from "./proving-ipc-client.js";
+import {
+  type ServicesListParams,
+  type ServicesListResult,
+  type ServicesShowResult,
+  servicesListWireParams,
+  validateServicesList,
+  validateServicesShow,
+} from "./services.js";
 import type {
   AskStreamHandle,
   AskStreamOptions,
@@ -1447,6 +1463,10 @@ export interface NimbusClientLike {
   itemsResolveRef(params: ItemsResolveRefParams): Promise<ItemsResolveRefResult>;
   itemsFetch(url: string): Promise<ItemsFetchResult>;
   itemsReviews(id: string): Promise<ItemsReviewsResult>;
+  servicesList(params?: ServicesListParams): Promise<ServicesListResult>;
+  servicesShow(id: string): Promise<ServicesShowResult>;
+  flagsList(params?: FlagsListParams): Promise<FlagsListResult>;
+  flagsShow(key: string): Promise<FlagsShowResult>;
   subscribeEgressAppended(handler: (ev: EgressAppended) => void): { dispose(): void };
   egressHead(): Promise<EgressHead>;
   egressList(params?: EgressListParams): Promise<EgressListResult>;
@@ -2019,6 +2039,39 @@ export class NimbusClient implements NimbusClientLike {
   async itemsReviews(id: string): Promise<ItemsReviewsResult> {
     const raw = await this.ipc.call("items.reviews", { id });
     return validateItemsReviews("items.reviews", raw);
+  }
+
+  /**
+   * The services the gateway knows, merged from `nimbus.toml`, a Backstage catalog and fetched
+   * repo files (`services.list`). Read-only, from the local index.
+   */
+  async servicesList(params: ServicesListParams = {}): Promise<ServicesListResult> {
+    const raw = await this.ipc.call("services.list", servicesListWireParams(params));
+    return validateServicesList("services.list", raw);
+  }
+
+  /** One service by id (`services.show`); `{ service: null }` when none has it. Read-only. */
+  async servicesShow(id: string): Promise<ServicesShowResult> {
+    const raw = await this.ipc.call("services.show", { id });
+    return validateServicesShow("services.show", raw);
+  }
+
+  /**
+   * The indexed feature flags with their stale verdicts (`flags.list`). Read-only. An unknown
+   * `service` is refused with `ERR_FLAGS_UNKNOWN_SERVICE`.
+   */
+  async flagsList(params: FlagsListParams = {}): Promise<FlagsListResult> {
+    const raw = await this.ipc.call("flags.list", flagsListWireParams(params));
+    return validateFlagsList("flags.list", raw);
+  }
+
+  /**
+   * One flag by key (`flags.show`); `{ flag: null }` when nothing matches. A key several flags
+   * share is refused with `ERR_FLAGS_AMBIGUOUS`: pass `<service>:<key>`. Read-only.
+   */
+  async flagsShow(key: string): Promise<FlagsShowResult> {
+    const raw = await this.ipc.call("flags.show", { key });
+    return validateFlagsShow("flags.show", raw);
   }
 
   /**
