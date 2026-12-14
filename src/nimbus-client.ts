@@ -113,6 +113,19 @@ import { type PeopleGetResult, validatePeopleGet } from "./people.js";
 import { ProvingIPCClient } from "./proving-ipc-client.js";
 import { type PrreviewRunParams, type PrreviewRunResult, validatePrreviewRun } from "./prreview.js";
 import {
+  type RegistryCallOptions,
+  type RegistryInfoParams,
+  type RegistryInfoResult,
+  type RegistryListResult,
+  type RegistrySearchOutcome,
+  type RegistrySearchParams,
+  registryInfoWireParams,
+  registrySearchWireParams,
+  validateRegistryInfo,
+  validateRegistryList,
+  validateRegistrySearch,
+} from "./registry.js";
+import {
   createSecurityScan,
   type SecurityScanHandle,
   type SecurityScanOptions,
@@ -1548,6 +1561,12 @@ export interface NimbusClientLike {
   peopleGet(id: string): Promise<PeopleGetResult>;
   approvalsList(): Promise<ApprovalsListResult>;
   approvalsGet(id: string): Promise<ApprovalsGetResult>;
+  registryList(): Promise<RegistryListResult>;
+  registrySearch(
+    params: RegistrySearchParams,
+    opts?: RegistryCallOptions,
+  ): Promise<RegistrySearchOutcome>;
+  registryInfo(params: RegistryInfoParams, opts?: RegistryCallOptions): Promise<RegistryInfoResult>;
   securityScan(
     params?: SecurityScanParams,
     opts?: SecurityScanOptions,
@@ -2338,6 +2357,58 @@ export class NimbusClient implements NimbusClientLike {
   async approvalsGet(id: string): Promise<ApprovalsGetResult> {
     const raw = await this.ipc.call("approvals.get", { id });
     return validateApprovalsGet("approvals.get", raw);
+  }
+
+  /**
+   * The registries the owner added (`registry.list`), from the gateway's own database. Fetches
+   * nothing, reaches no model and writes nothing. `extensionCount` is always `null` here. The
+   * built-in public registry is not listed. The namespace is refused over the LAN.
+   */
+  async registryList(): Promise<RegistryListResult> {
+    const raw = await this.ipc.call("registry.list", {});
+    return validateRegistryList("registry.list", raw);
+  }
+
+  /**
+   * Search the registries' extensions by a substring of id, name or publisher (`registry.search`).
+   * **It makes outbound fetches:** each registry's signed index is downloaded and verified (the
+   * built-in public registry too, with `includeBuiltin`), recorded in the egress ledger and
+   * refused under the air gap, and the fetched index's sequence is recorded on the gateway. A
+   * registry that fails is reported in `errors` while the others still answer. No model is reached
+   * and nothing is installed. `opts.timeoutMs` overrides the connection's request timeout for this
+   * call (`0` disables it).
+   */
+  async registrySearch(
+    params: RegistrySearchParams,
+    opts: RegistryCallOptions = {},
+  ): Promise<RegistrySearchOutcome> {
+    const raw = await this.ipc.call(
+      "registry.search",
+      registrySearchWireParams(params),
+      opts.timeoutMs === undefined ? undefined : { timeoutMs: opts.timeoutMs },
+    );
+    return validateRegistrySearch("registry.search", raw);
+  }
+
+  /**
+   * One extension's registry entry (`registry.info`): publisher, evidence, provenance and every
+   * listed version. **It makes outbound fetches:** the signed index, the newest manifest and (unless
+   * `liveness: false`) a liveness file, recorded in the egress ledger and refused under the air
+   * gap. With `reportOnly: true` only the index is read and the reply is a
+   * {@link RegistryInfoReportOnly}; otherwise a {@link RegistryInfoFull}. An unknown id or a
+   * failing registry is refused with its `ERR_REGISTRY_*` text. `opts.timeoutMs` overrides the
+   * connection's request timeout for this call (`0` disables it).
+   */
+  async registryInfo(
+    params: RegistryInfoParams,
+    opts: RegistryCallOptions = {},
+  ): Promise<RegistryInfoResult> {
+    const raw = await this.ipc.call(
+      "registry.info",
+      registryInfoWireParams(params),
+      opts.timeoutMs === undefined ? undefined : { timeoutMs: opts.timeoutMs },
+    );
+    return validateRegistryInfo("registry.info", raw, params.reportOnly === true);
   }
 
   /**

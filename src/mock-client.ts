@@ -137,6 +137,14 @@ import type {
 import type { PeopleGetResult } from "./people.js";
 import type { PrreviewRunParams, PrreviewRunResult } from "./prreview.js";
 import type {
+  RegistryCallOptions,
+  RegistryInfoParams,
+  RegistryInfoResult,
+  RegistryListResult,
+  RegistrySearchOutcome,
+  RegistrySearchParams,
+} from "./registry.js";
+import type {
   SecurityScanHandle,
   SecurityScanOptions,
   SecurityScanOutcome,
@@ -218,6 +226,12 @@ export type MockClientFixtures = {
   approvalsList?: ApprovalsListResult;
   /** Default: an expired action proposal carrying the requested id, no input lines. */
   approvalsGet?: ApprovalsGetResult;
+  /** Default: no registries. */
+  registryList?: RegistryListResult;
+  /** Default: no results and no errors. */
+  registrySearch?: RegistrySearchOutcome;
+  /** Default: with `reportOnly`, the requested id with no report URL; otherwise a bare entry for that id with no versions. */
+  registryInfo?: RegistryInfoResult;
   /** Default: an empty plan. */
   tourPlan?: TourPlanResult;
   /** Default: `{ run: null }`. */
@@ -661,6 +675,40 @@ export class MockClient implements NimbusClientLike {
         note: "",
       },
     );
+  }
+
+  registryList(): Promise<RegistryListResult> {
+    return Promise.resolve(this.fixtures.registryList ?? { registries: [] });
+  }
+
+  registrySearch(
+    _params: RegistrySearchParams,
+    _opts?: RegistryCallOptions,
+  ): Promise<RegistrySearchOutcome> {
+    return Promise.resolve(this.fixtures.registrySearch ?? { results: [], errors: [] });
+  }
+
+  registryInfo(
+    params: RegistryInfoParams,
+    _opts?: RegistryCallOptions,
+  ): Promise<RegistryInfoResult> {
+    if (this.fixtures.registryInfo !== undefined)
+      return Promise.resolve(this.fixtures.registryInfo);
+    if (params.reportOnly === true) {
+      return Promise.resolve({ registry: "mock", id: params.id, reportUrl: null });
+    }
+    return Promise.resolve({
+      registry: "mock",
+      id: params.id,
+      publisherId: "",
+      publisherFingerprint: "",
+      reportUrl: null,
+      provenance: null,
+      evidence: {},
+      evidenceFor: { version: "", channel: "stable" },
+      verifiedPublisher: null,
+      versions: [],
+    });
   }
 
   tourPlan(_params?: TourPlanParams, _opts?: TourPlanOptions): Promise<TourPlanResult> {

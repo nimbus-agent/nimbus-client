@@ -306,6 +306,22 @@ export type {
   PrreviewRunParams,
   PrreviewRunResult,
 } from "./prreview.js";
+export type {
+  RegistryCallOptions,
+  RegistryInfoFull,
+  RegistryInfoParams,
+  RegistryInfoReportOnly,
+  RegistryInfoResult,
+  RegistryInfoVersion,
+  RegistryListEntry,
+  RegistryListResult,
+  RegistryQuality,
+  RegistryReadError,
+  RegistrySearchOutcome,
+  RegistrySearchParams,
+  RegistrySearchResult,
+  RegistryVerifiedPublisher,
+} from "./registry.js";
 export {
   type SecurityFinding,
   type SecurityFindingBlame,

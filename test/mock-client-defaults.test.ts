@@ -323,6 +323,20 @@ describe("MockClient defaults — approvals.*", () => {
   });
 });
 
+describe("MockClient defaults — registry.*", () => {
+  test("no registries, no results, and a bare info entry for either arm", async () => {
+    expect(await c.registryList()).toEqual({ registries: [] });
+    expect(await c.registrySearch({ query: "x" })).toEqual({ results: [], errors: [] });
+    expect(await c.registryInfo({ id: "x", reportOnly: true })).toEqual({
+      registry: "mock",
+      id: "x",
+      reportUrl: null,
+    });
+    const full = await c.registryInfo({ id: "x" });
+    expect("versions" in full && full.versions).toEqual([]);
+  });
+});
+
 describe("MockClient defaults — people.*", () => {
   test("an unknown person is null", async () => {
     expect(await c.peopleGet("p1")).toBeNull();
