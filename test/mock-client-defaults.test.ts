@@ -241,3 +241,10 @@ describe("MockClient — a configured fixture wins over the default", () => {
     expect(await m.connectorAddMcp({ serviceId: "mcp_x", commandLine: "c" })).toEqual(denied);
   });
 });
+
+describe("MockClient defaults — services.*", () => {
+  test("no services, and show resolves the null arm", async () => {
+    expect(await c.servicesList()).toEqual({ services: [], matched: 0, notFetched: 0 });
+    expect(await c.servicesShow("pay")).toEqual({ service: null });
+  });
+});

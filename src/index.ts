@@ -207,6 +207,15 @@ export {
 } from "./nimbus-client.js";
 export { getNimbusPaths, type NimbusPaths } from "./paths.js";
 export { ProvingIPCClient, type ProvingIPCClientOptions } from "./proving-ipc-client.js";
+export type {
+  ServiceCodeownersState,
+  ServiceSource,
+  ServiceSourced,
+  ServicesListParams,
+  ServicesListResult,
+  ServicesShowResult,
+  ServiceView,
+} from "./services.js";
 export {
   assertSocketDirSafe,
   checkPrivateSocketDir,

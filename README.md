@@ -84,20 +84,21 @@ Gateway process is available.
 `NimbusClientLike` (see [`src/index.ts`](./src/index.ts) for every exported type)
 covers these gateway namespaces:
 
-| Namespace | Methods |
-| --- | --- |
-| Ask / agents | `agentInvoke`, the nine briefs (`agentsExpert`, `agentsImpact`, `agentsCatchup`, `agentsGhost`, `agentsConflicts`, `agentsHuddle`, `agentsJanitor`, `agentsPreflight`, `agentsWhy`) + `agentsWhyPeek` |
-| Index & search | `queryItems`, `searchRanked`, `searchRankedWithRetrieval`, `querySql` |
-| Items | `itemsResolveUrl`, `itemsResolveRef`, `itemsFetch`, `itemsReviews` |
-| Sessions | `getSessionTranscript`, `sessionAppend`, `sessionRecall`, `sessionList`, `sessionClear`, `sessionSetTitle`, `sessionSetPinned` |
-| Connection | `declaredKind` |
-| Audit | `auditList`, `auditVerify`, `auditGetSummary`, `auditToolCalls`, `auditConsentHistory` |
-| Egress | `egressHead`, `egressList`, `egressVerify`, `egressProveWindow`, `subscribeEgressAppended` |
-| Connectors | `connectorListStatus`, `connectorStatus`, `connectorHealthHistory`, `connectorPause`, `connectorResume`, `connectorSetInterval`, `connectorSetConfig`, `connectorSync`, `connectorAuth`, `connectorAddMcp`, `connectorRemove`, `connectorReindex` |
-| Workflows | `workflowList`, `workflowSave`, `workflowDelete`, `workflowListRuns`, `workflowRun`, `workflowCancel` |
-| Metrics & deploy | `metricsDora`, `deployPreflight` |
-| Consent | `consentRespond` |
-| Diagnostics | `gatewayPing`, `diagGetVersion`, `diagSnapshot`, `indexMetrics`, `adminStatus` |
+| Namespace | Methods | Notes |
+| --- | --- | --- |
+| Ask / agents | `agentInvoke`, the nine briefs (`agentsExpert`, `agentsImpact`, `agentsCatchup`, `agentsGhost`, `agentsConflicts`, `agentsHuddle`, `agentsJanitor`, `agentsPreflight`, `agentsWhy`) + `agentsWhyPeek` | |
+| Index & search | `queryItems`, `searchRanked`, `searchRankedWithRetrieval`, `querySql` | |
+| Items | `itemsResolveUrl`, `itemsResolveRef`, `itemsFetch`, `itemsReviews` | |
+| Sessions | `getSessionTranscript`, `sessionAppend`, `sessionRecall`, `sessionList`, `sessionClear`, `sessionSetTitle`, `sessionSetPinned` | |
+| Connection | `declaredKind` | |
+| Audit | `auditList`, `auditVerify`, `auditGetSummary`, `auditToolCalls`, `auditConsentHistory` | |
+| Egress | `egressHead`, `egressList`, `egressVerify`, `egressProveWindow`, `subscribeEgressAppended` | |
+| Connectors | `connectorListStatus`, `connectorStatus`, `connectorHealthHistory`, `connectorPause`, `connectorResume`, `connectorSetInterval`, `connectorSetConfig`, `connectorSync`, `connectorAuth`, `connectorAddMcp`, `connectorRemove`, `connectorReindex` | |
+| Workflows | `workflowList`, `workflowSave`, `workflowDelete`, `workflowListRuns`, `workflowRun`, `workflowCancel` | |
+| Metrics & deploy | `metricsDora`, `deployPreflight` | |
+| Consent | `consentRespond` | |
+| Diagnostics | `gatewayPing`, `diagGetVersion`, `diagSnapshot`, `indexMetrics`, `adminStatus` | |
+| Services | `servicesList`, `servicesShow` | Read-only, from the local index. `servicesShow` resolves `{ service: null }` for an unknown id. |
 
 Streaming and subscriptions: `askStream` (`AskStreamHandle`), `workflowRunStream`
 (`WorkflowRunStreamHandle`), `subscribeHitl` (`HitlRequest`),
