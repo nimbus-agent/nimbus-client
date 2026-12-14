@@ -109,6 +109,12 @@ import type {
   WorkflowSaveParams,
 } from "./nimbus-client.js";
 import { NO_EGRESS_COVERAGE } from "./nimbus-client.js";
+import type {
+  OncallHandoffParams,
+  OncallHandoffResult,
+  OncallNowParams,
+  OncallNowResult,
+} from "./oncall.js";
 import type { PrreviewRunParams, PrreviewRunResult } from "./prreview.js";
 import type {
   SecurityScanHandle,
@@ -173,6 +179,10 @@ export type MockClientFixtures = {
   prreviewRun?: PrreviewRunResult;
   /** Default: `{ findings: [] }` (no check has run). */
   iacDriftLatest?: IacDriftLatestResult;
+  /** Default: `no_data` with no shifts. */
+  oncallNow?: OncallNowResult;
+  /** Default: an `ok` handoff over a 12-hour window with every section empty, no `records`. */
+  oncallHandoff?: OncallHandoffResult;
   /**
    * What {@link MockClient.securityScan}'s `done` resolves. Default: zero items and zero findings
    * under `jobId: "mock-scan"`, with `cancelled` absent.
@@ -505,6 +515,44 @@ export class MockClient implements NimbusClientLike {
 
   iacDriftLatest(): Promise<IacDriftLatestResult> {
     return Promise.resolve(this.fixtures.iacDriftLatest ?? { findings: [] });
+  }
+
+  oncallNow(_params?: OncallNowParams): Promise<OncallNowResult> {
+    return Promise.resolve(
+      this.fixtures.oncallNow ?? {
+        status: "no_data",
+        asOfMs: 0,
+        query: null,
+        resolvedVia: null,
+        youAreOnCall: false,
+        sources: [],
+        shifts: [],
+        next: [],
+        known: [],
+        gaps: [],
+      },
+    );
+  }
+
+  oncallHandoff(_params?: OncallHandoffParams): Promise<OncallHandoffResult> {
+    const empty = { items: [], total: 0 };
+    return Promise.resolve(
+      this.fixtures.oncallHandoff ?? {
+        status: "ok",
+        asOfMs: 0,
+        window: { fromMs: 0, toMs: 0, basis: "default", reason: "" },
+        service: null,
+        known: [],
+        shift: { status: "no_data", mine: [], onCallNow: [], next: [], sources: [] },
+        events: empty,
+        deployments: empty,
+        stillOpen: empty,
+        watch: { flagged: empty, deploysWithIncidents: empty, due: empty },
+        freshness: [],
+        historyStartsMs: null,
+        gaps: [],
+      },
+    );
   }
 
   prreviewRun(params: PrreviewRunParams): Promise<PrreviewRunResult> {

@@ -61,6 +61,16 @@ import {
   validateItemsResolveUrl,
   validateItemsReviews,
 } from "./items.js";
+import {
+  type OncallHandoffParams,
+  type OncallHandoffResult,
+  type OncallNowParams,
+  type OncallNowResult,
+  oncallHandoffWireParams,
+  oncallNowWireParams,
+  validateOncallHandoff,
+  validateOncallNow,
+} from "./oncall.js";
 import { ProvingIPCClient } from "./proving-ipc-client.js";
 import { type PrreviewRunParams, type PrreviewRunResult, validatePrreviewRun } from "./prreview.js";
 import {
@@ -1477,6 +1487,8 @@ export interface NimbusClientLike {
   flagsShow(key: string): Promise<FlagsShowResult>;
   prreviewRun(params: PrreviewRunParams): Promise<PrreviewRunResult>;
   iacDriftLatest(): Promise<IacDriftLatestResult>;
+  oncallNow(params?: OncallNowParams): Promise<OncallNowResult>;
+  oncallHandoff(params?: OncallHandoffParams): Promise<OncallHandoffResult>;
   securityScan(
     params?: SecurityScanParams,
     opts?: SecurityScanOptions,
@@ -2110,6 +2122,29 @@ export class NimbusClient implements NimbusClientLike {
    */
   async iacDriftLatest(): Promise<IacDriftLatestResult> {
     return validateIacDriftLatest("iac.driftLatest", await this.ipc.call("iac.driftLatest"));
+  }
+
+  /**
+   * Who is on call right now, from the local index (`oncall.now`). Read-only: no model, no
+   * connector call. Needs no declared kind. An empty `shifts` is never "nobody is on call": read
+   * `status` (`none_on_call`, `no_match` with `known` names to retry, `no_data`).
+   */
+  async oncallNow(params: OncallNowParams = {}): Promise<OncallNowResult> {
+    const raw = await this.ipc.call("oncall.now", oncallNowWireParams(params));
+    return validateOncallNow("oncall.now", raw);
+  }
+
+  /**
+   * The on-call handoff brief (`oncall.handoff`): what happened in a shift window and what the
+   * next person inherits, from the local index. Read-only: no model, no connector call. The
+   * window may be at most 31 days and `since` must be earlier than `until`. `records` (the
+   * incident-record sections) is present only for a connection that declared `cli`, `ui` or
+   * `editor` ({@link NimbusClientOptions.kind}), and only when `status` is `ok`; otherwise it is
+   * absent.
+   */
+  async oncallHandoff(params: OncallHandoffParams = {}): Promise<OncallHandoffResult> {
+    const raw = await this.ipc.call("oncall.handoff", oncallHandoffWireParams(params));
+    return validateOncallHandoff("oncall.handoff", raw);
   }
 
   /**

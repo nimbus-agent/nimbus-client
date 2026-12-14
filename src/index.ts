@@ -221,6 +221,32 @@ export {
   type WorkflowSaveParams,
   type WorkflowStepResult,
 } from "./nimbus-client.js";
+export type {
+  HandoffCounted,
+  HandoffDeployCorrelation,
+  HandoffDeployment,
+  HandoffDueItem,
+  HandoffEvent,
+  HandoffFreshness,
+  HandoffGap,
+  HandoffOpenItem,
+  HandoffRecordRef,
+  HandoffRecords,
+  HandoffShift,
+  HandoffShiftSection,
+  HandoffSmoulderingRef,
+  HandoffWatchItem,
+  HandoffWindow,
+  OncallHandoffBase,
+  OncallHandoffParams,
+  OncallHandoffResult,
+  OncallNowParams,
+  OncallNowResult,
+  OncallNowStatus,
+  OncallResolvedVia,
+  OncallShiftView,
+  OncallSourceAge,
+} from "./oncall.js";
 export { getNimbusPaths, type NimbusPaths } from "./paths.js";
 export { ProvingIPCClient, type ProvingIPCClientOptions } from "./proving-ipc-client.js";
 export type {

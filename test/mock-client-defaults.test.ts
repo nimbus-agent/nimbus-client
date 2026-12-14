@@ -288,3 +288,15 @@ describe("MockClient defaults — security.*", () => {
     expect(await h.cancel()).toBe(false);
   });
 });
+
+describe("MockClient defaults — oncall.*", () => {
+  test("now is no_data with no shifts; the handoff is an empty ok brief without records", async () => {
+    const n = await c.oncallNow();
+    expect(n.status).toBe("no_data");
+    expect(n.shifts).toEqual([]);
+    const h = await c.oncallHandoff();
+    expect(h.status).toBe("ok");
+    expect(h.events.total).toBe(0);
+    expect("records" in h).toBe(false);
+  });
+});
