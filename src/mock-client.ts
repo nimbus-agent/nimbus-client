@@ -152,6 +152,13 @@ import type {
 } from "./security-scan.js";
 import type { ServicesListParams, ServicesListResult, ServicesShowResult } from "./services.js";
 import type {
+  StandingFiresParams,
+  StandingFiresResult,
+  StandingListResult,
+  StandingShowResult,
+  StandingSuggestionsResult,
+} from "./standing.js";
+import type {
   AskStreamHandle,
   AskStreamOptions,
   HitlRequest,
@@ -226,6 +233,14 @@ export type MockClientFixtures = {
   approvalsList?: ApprovalsListResult;
   /** Default: an expired action proposal carrying the requested id, no input lines. */
   approvalsGet?: ApprovalsGetResult;
+  /** Default: no rules. */
+  standingList?: StandingListResult;
+  /** Default: a live rule carrying the requested id, with an empty scope and no window. */
+  standingShow?: StandingShowResult;
+  /** Default: no fires. */
+  standingFires?: StandingFiresResult;
+  /** Default: no suggestions. */
+  standingSuggestions?: StandingSuggestionsResult;
   /** Default: no registries. */
   registryList?: RegistryListResult;
   /** Default: no results and no errors. */
@@ -675,6 +690,45 @@ export class MockClient implements NimbusClientLike {
         note: "",
       },
     );
+  }
+
+  standingList(): Promise<StandingListResult> {
+    return Promise.resolve(this.fixtures.standingList ?? { rules: [] });
+  }
+
+  standingShow(id: string): Promise<StandingShowResult> {
+    return Promise.resolve(
+      this.fixtures.standingShow ?? {
+        rule: {
+          id,
+          state: "live",
+          workflowId: "",
+          workflowName: null,
+          workflowSha256: "",
+          stepIndex: 0,
+          actionType: "",
+          toolId: "",
+          scope: {},
+          window: null,
+          createdAt: 0,
+          expiresAt: 0,
+          maxActions: 0,
+          actionsUsed: 0,
+          lastFiredAt: null,
+          pausedAt: null,
+          revokedAt: null,
+          approvalAuditId: 0,
+        },
+      },
+    );
+  }
+
+  standingFires(_params?: StandingFiresParams): Promise<StandingFiresResult> {
+    return Promise.resolve(this.fixtures.standingFires ?? { fires: [] });
+  }
+
+  standingSuggestions(): Promise<StandingSuggestionsResult> {
+    return Promise.resolve(this.fixtures.standingSuggestions ?? { suggestions: [] });
   }
 
   registryList(): Promise<RegistryListResult> {

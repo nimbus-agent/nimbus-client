@@ -337,6 +337,19 @@ describe("MockClient defaults — registry.*", () => {
   });
 });
 
+describe("MockClient defaults — standing.*", () => {
+  test("no rules, fires or suggestions, and a live empty rule carrying the id", async () => {
+    expect(await c.standingList()).toEqual({ rules: [] });
+    expect(await c.standingFires()).toEqual({ fires: [] });
+    expect(await c.standingSuggestions()).toEqual({ suggestions: [] });
+    const r = (await c.standingShow("sr_x")).rule;
+    expect(r.id).toBe("sr_x");
+    expect(r.state).toBe("live");
+    expect(r.scope).toEqual({});
+    expect(r.window).toBeNull();
+  });
+});
+
 describe("MockClient defaults — people.*", () => {
   test("an unknown person is null", async () => {
     expect(await c.peopleGet("p1")).toBeNull();

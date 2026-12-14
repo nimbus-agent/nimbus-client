@@ -139,6 +139,18 @@ import {
   validateServicesList,
   validateServicesShow,
 } from "./services.js";
+import {
+  type StandingFiresParams,
+  type StandingFiresResult,
+  type StandingListResult,
+  type StandingShowResult,
+  type StandingSuggestionsResult,
+  standingFiresWireParams,
+  validateStandingFires,
+  validateStandingList,
+  validateStandingShow,
+  validateStandingSuggestions,
+} from "./standing.js";
 import type {
   AskStreamHandle,
   AskStreamOptions,
@@ -1561,6 +1573,10 @@ export interface NimbusClientLike {
   peopleGet(id: string): Promise<PeopleGetResult>;
   approvalsList(): Promise<ApprovalsListResult>;
   approvalsGet(id: string): Promise<ApprovalsGetResult>;
+  standingList(): Promise<StandingListResult>;
+  standingShow(id: string): Promise<StandingShowResult>;
+  standingFires(params?: StandingFiresParams): Promise<StandingFiresResult>;
+  standingSuggestions(): Promise<StandingSuggestionsResult>;
   registryList(): Promise<RegistryListResult>;
   registrySearch(
     params: RegistrySearchParams,
@@ -2409,6 +2425,46 @@ export class NimbusClient implements NimbusClientLike {
       opts.timeoutMs === undefined ? undefined : { timeoutMs: opts.timeoutMs },
     );
     return validateRegistryInfo("registry.info", raw, params.reportOnly === true);
+  }
+
+  /**
+   * The owner's standing approval rules (`standing.list`), each with its current state. Read-only,
+   * from the local database: no model, no connector call, nothing written, and no declared kind is
+   * needed. Creating, resuming, pausing and revoking a rule are not exposed. The namespace is
+   * refused over the LAN.
+   */
+  async standingList(): Promise<StandingListResult> {
+    const raw = await this.ipc.call("standing.list", {});
+    return validateStandingList("standing.list", raw);
+  }
+
+  /**
+   * One standing rule by id (`standing.show`). Read-only. An id that is not `sr_` plus 16 hex
+   * digits is refused with `ERR_STANDING_BAD_ID`, and an unknown one with `ERR_STANDING_NOT_FOUND`.
+   */
+  async standingShow(id: string): Promise<StandingShowResult> {
+    const raw = await this.ipc.call("standing.show", { id });
+    return validateStandingShow("standing.show", raw);
+  }
+
+  /**
+   * The times standing rules let an action run (`standing.fires`), oldest first: every rule's, or
+   * one rule's with `id`. Each fire carries its audit row, or `null` when none names it. Read-only.
+   * A malformed or unknown `id` is refused as in {@link standingShow}.
+   */
+  async standingFires(params: StandingFiresParams = {}): Promise<StandingFiresResult> {
+    const raw = await this.ipc.call("standing.fires", standingFiresWireParams(params));
+    return validateStandingFires("standing.fires", raw);
+  }
+
+  /**
+   * The open suggestions to create a rule (`standing.suggestions`), learned from approvals the
+   * owner keeps giving; one whose workflow changed since is left out. Read-only. A suggestion
+   * never creates or widens a rule.
+   */
+  async standingSuggestions(): Promise<StandingSuggestionsResult> {
+    const raw = await this.ipc.call("standing.suggestions", {});
+    return validateStandingSuggestions("standing.suggestions", raw);
   }
 
   /**

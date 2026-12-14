@@ -355,6 +355,21 @@ export {
   traversedSocketFolder,
 } from "./socket-dir.js";
 export type {
+  StandingFire,
+  StandingFireAudit,
+  StandingFiresParams,
+  StandingFiresResult,
+  StandingListResult,
+  StandingRuleState,
+  StandingRuleView,
+  StandingScope,
+  StandingScopeEntry,
+  StandingShowResult,
+  StandingSuggestion,
+  StandingSuggestionsResult,
+  StandingWindow,
+} from "./standing.js";
+export type {
   AskStreamHandle,
   AskStreamOptions,
   HitlRequest,
