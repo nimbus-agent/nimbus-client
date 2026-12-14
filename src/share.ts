@@ -16,7 +16,11 @@
  *   (a `.yaml`/`.yml` path, or a recipe, as YAML), an `http` sink POSTs it to the config-pinned
  *   `[share.http_sink]` URL, a `peer` sink sends it to a federation peer. It waits on the owner's
  *   consent, and **resolves** `{ status: "rejected" }` on denial (nothing is signed or persisted)
- *   rather than throwing. `delivered` is present only for a `peer` sink.
+ *   rather than throwing. `delivered` is present only for a `peer` sink. The sink runs only
+ *   after consent, signing and persisting: an `http` sink with no URL configured
+ *   (`ERR_SHARE_HTTP_SINK_UNCONFIGURED`), a failed POST or a failed file write throws, but the
+ *   share is already signed and stored. So an error from `share.create` does not mean nothing was
+ *   created: check `share.list` before retrying.
  * - `share.verify` reads a local path or fetches a URL (the gateway's SSRF-safe fetch).
  * - `share.replay` re-runs the share's read-only tool calls against the owner's credentialed
  *   connectors (at most 256 steps), after reading a path or fetching a URL as `share.verify` does.
@@ -52,9 +56,16 @@ export type ShareCallOptions = {
 
 /** Where `share.create` delivers the signed share. Default: `{ type: "file" }` with no path. */
 export type ShareSink =
-  /** Writes the share to `path` on the gateway's machine; without a path it is only persisted. */
+  /**
+   * Writes the share to `path` on the gateway's machine; without a path it is only persisted. A
+   * failed write throws after the share is already signed and persisted.
+   */
   | { type: "file"; path?: string }
-  /** POSTs to the config-pinned `[share.http_sink]` URL; refused when none is configured. */
+  /**
+   * POSTs to the config-pinned `[share.http_sink]` URL. With none configured the call throws
+   * `ERR_SHARE_HTTP_SINK_UNCONFIGURED`, but only after consent, signing and persisting: the share
+   * is stored either way.
+   */
   | { type: "http" }
   /** Sends the share to a federation peer. */
   | { type: "peer"; peerId: string };
@@ -65,7 +76,7 @@ export type ShareCreateParams = {
   /** Default `transcript`. */
   kind?: "transcript" | "recipe";
   sink?: ShareSink;
-  /** Expiry, in milliseconds from now; none when absent. */
+  /** Expiry, in milliseconds from now. Absent, `0` or negative means the share never expires. */
   expiresMs?: number;
   /** Literal strings to redact, on top of the gateway's own redaction. */
   redact?: string[];
@@ -164,8 +175,22 @@ export type ShareInboxParams = {
   all?: boolean;
 };
 
-/** Result of {@link NimbusClient.shareInbox}: newest first. Unknown keys pass through. */
-export type ShareInboxResult = { inbox: ShareInboxRow[] };
+/** A received row this client could not validate, kept rather than dropped. */
+export type ShareInboxInvalidRow = {
+  /** The row's `id` when it is a number, else `null`. */
+  id: number | null;
+  /** Why it failed validation. */
+  error: string;
+  /** The row as the gateway sent it. */
+  raw: unknown;
+};
+
+/**
+ * Result of {@link NimbusClient.shareInbox}: newest first. Unknown keys pass through. Received
+ * rows are peer data, and no RPC deletes one, so a row that fails validation goes to `invalid`
+ * (always present, possibly empty) instead of failing the whole call; it is never dropped.
+ */
+export type ShareInboxResult = { inbox: ShareInboxRow[]; invalid: ShareInboxInvalidRow[] };
 
 /** Result of {@link NimbusClient.sharePubkey}. Unknown keys pass through. */
 export type SharePubkeyResult = {
@@ -238,7 +263,12 @@ export type ShareReplaySummary = {
 /** Result of {@link NimbusClient.shareReplay}. Unknown keys pass through. */
 export type ShareReplayResult = {
   verify: ShareVerifyResult;
-  report: { sourceSessionId: string; steps: ShareReplayStep[]; summary: ShareReplaySummary };
+  report: {
+    /** From the third-party share file: `null` when it does not carry a string. */
+    sourceSessionId: string | null;
+    steps: ShareReplayStep[];
+    summary: ShareReplaySummary;
+  };
 };
 
 /** Result of {@link NimbusClient.sharePrune}. Unknown keys pass through. */
@@ -272,6 +302,12 @@ export function shareCallOptions(opts: ShareCallOptions): { timeoutMs: number } 
   return opts.timeoutMs === undefined ? undefined : { timeoutMs: opts.timeoutMs };
 }
 
+/**
+ * `status` is closed on purpose, a deliberate exception to keeping unknown enum members (D3): it
+ * decides whether `contentHash` is required, and an unknown value cannot be narrowed safely. An
+ * `IpcResponseError` from here does NOT mean nothing was created: the gateway may already have
+ * signed, persisted and delivered the share. Check `share.list` rather than blindly retrying.
+ */
 export function validateShareCreate(method: string, v: unknown): ShareCreateResult {
   const o = record(method, v);
   const status = o["status"];
@@ -387,26 +423,44 @@ function shareFile(method: string, v: unknown): ShareFile {
   };
 }
 
+function inboxRow(method: string, x: unknown): ShareInboxRow {
+  const r = record(method, x);
+  return {
+    ...r,
+    id: num(method, r, "id"),
+    recipientPubkey: str(method, r, "recipientPubkey"),
+    contentHash: str(method, r, "contentHash"),
+    direction: str(method, r, "direction"),
+    share: shareFile(method, r["share"]),
+    originLabel: str(method, r, "originLabel"),
+    hops: num(method, r, "hops"),
+    receivedAt: num(method, r, "receivedAt"),
+    status: str(method, r, "status"),
+  };
+}
+
+/**
+ * Strict on the envelope (an object with an `inbox` array); per row, lenient: a row that fails
+ * validation is reported in `invalid` with its error and raw value, never dropped silently.
+ */
 export function validateShareInbox(method: string, v: unknown): ShareInboxResult {
   const o = record(method, v);
-  return {
-    ...o,
-    inbox: arr(method, o["inbox"]).map((x) => {
-      const r = record(method, x);
-      return {
-        ...r,
-        id: num(method, r, "id"),
-        recipientPubkey: str(method, r, "recipientPubkey"),
-        contentHash: str(method, r, "contentHash"),
-        direction: str(method, r, "direction"),
-        share: shareFile(method, r["share"]),
-        originLabel: str(method, r, "originLabel"),
-        hops: num(method, r, "hops"),
-        receivedAt: num(method, r, "receivedAt"),
-        status: str(method, r, "status"),
-      };
-    }),
-  };
+  const inbox: ShareInboxRow[] = [];
+  const invalid: ShareInboxInvalidRow[] = [];
+  for (const x of arr(method, o["inbox"])) {
+    try {
+      inbox.push(inboxRow(method, x));
+    } catch (e) {
+      const id =
+        typeof x === "object" &&
+        x !== null &&
+        typeof (x as Record<string, unknown>)["id"] === "number"
+          ? ((x as Record<string, unknown>)["id"] as number)
+          : null;
+      invalid.push({ id, error: e instanceof Error ? e.message : String(e), raw: x });
+    }
+  }
+  return { ...o, inbox, invalid };
 }
 
 export function validateSharePubkey(method: string, v: unknown): SharePubkeyResult {
@@ -446,7 +500,7 @@ export function validateShareReplay(method: string, v: unknown): ShareReplayResu
     verify: validateShareVerify(method, o["verify"]),
     report: {
       ...rep,
-      sourceSessionId: str(method, rep, "sourceSessionId"),
+      sourceSessionId: typeof rep["sourceSessionId"] === "string" ? rep["sourceSessionId"] : null,
       steps: arr(method, rep["steps"]).map((x) => {
         const r = record(method, x);
         const detail = strictOptStr(method, r, "detail");

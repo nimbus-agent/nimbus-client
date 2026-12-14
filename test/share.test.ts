@@ -214,12 +214,38 @@ describe("validateShareInbox", () => {
     expect(out.inbox[1]?.share.forwarding.chain[0]?.gatewayLabel).toBe("g");
   });
 
-  test("rejects each missing and mistyped row, file, body, sig and hop field", () => {
+  test("a mixed inbox: valid rows in inbox, failing ones in invalid with id, error and raw", () => {
+    const badRow = row({ id: 7, share: file({ format: 1 }) });
+    const out = validateShareInbox("share.inbox", {
+      inbox: [row(), badRow, "junk", row({ id: "x", hops: "1" }), row({ id: 4 })],
+      extra: 1,
+    });
+    expect(out.inbox.map((r) => r.id)).toEqual([3, 4]);
+    expect(out.invalid).toHaveLength(3);
+    expect(out.invalid[0]?.id).toBe(7);
+    expect(out.invalid[0]?.raw).toBe(badRow);
+    expect(out.invalid[0]?.error).toContain("format");
+    expect(out.invalid[1]).toMatchObject({ id: null, raw: "junk" });
+    expect(out.invalid[2]?.id).toBeNull();
+    expect((out as R)["extra"]).toBe(1);
+    expect(validateShareInbox("share.inbox", { inbox: [] })).toEqual({ inbox: [], invalid: [] });
+  });
+
+  test("the envelope stays strict", () => {
+    for (const bad of [null, [], {}, { inbox: {} }, { inbox: null }]) {
+      throws(() => validateShareInbox("share.inbox", bad));
+    }
+  });
+
+  test("each missing and mistyped row, file, body, sig and hop field lands in invalid", () => {
     const bad = (over: R): void => {
-      throws(() => validateShareInbox("share.inbox", { inbox: [row(over)] }));
+      const out = validateShareInbox("share.inbox", { inbox: [row(over)] });
+      expect(out.inbox).toEqual([]);
+      expect(out.invalid).toHaveLength(1);
     };
     for (const k of Object.keys(row())) {
-      throws(() => validateShareInbox("share.inbox", { inbox: [missing(row(), k)] }));
+      const out = validateShareInbox("share.inbox", { inbox: [missing(row(), k)] });
+      expect(out.invalid).toHaveLength(1);
     }
     for (const [k, v] of [
       ["id", "3"],
@@ -252,7 +278,6 @@ describe("validateShareInbox", () => {
     bad({ share: file({ sig: { alg: "ed25519", pubkey: "pk" } }) });
     bad({ share: file({ forwarding: { hops: "1", chain: [] } }) });
     bad({ share: file({ forwarding: { hops: 1, chain: [{ gatewayLabel: "g", pubkey: "p" }] } }) });
-    throws(() => validateShareInbox("share.inbox", { inbox: {} }));
   });
 });
 
@@ -316,7 +341,17 @@ describe("validateShareReplay", () => {
     throws(() => validateShareReplay("share.replay", missing(replay(), "verify")));
     throws(() => validateShareReplay("share.replay", missing(replay(), "report")));
     throws(() => validateShareReplay("share.replay", replay({ verify: verify({ ok: 1 }) })));
-    throws(() => validateShareReplay("share.replay", replay({}, { sourceSessionId: 1 })));
+    for (const odd of [1, null, {}]) {
+      expect(
+        validateShareReplay("share.replay", replay({}, { sourceSessionId: odd })).report
+          .sourceSessionId,
+      ).toBeNull();
+    }
+    expect(
+      validateShareReplay("share.replay", replay({}, { sourceSessionId: undefined })).report
+        .sourceSessionId,
+    ).toBeNull();
+    expect(validateShareReplay("share.replay", replay()).report.sourceSessionId).toBe("s1");
     throws(() => validateShareReplay("share.replay", replay({}, { steps: {} })));
     throws(() => validateShareReplay("share.replay", replay({}, { summary: null })));
     for (const k of Object.keys(step())) {
@@ -443,7 +478,9 @@ describe("NimbusClient share", () => {
     await c.shareList();
     expect((await c.shareList({ includeExpired: true })).shares).toHaveLength(1);
     await c.shareInbox();
-    expect((await c.shareInbox({ all: true })).inbox).toHaveLength(1);
+    const inbox = await c.shareInbox({ all: true });
+    expect(inbox.inbox).toHaveLength(1);
+    expect(inbox.invalid).toEqual([]);
     expect(await c.shareGet("h9")).toEqual({ share: null });
     expect(await c.sharePubkey()).toEqual({ pubkey: "pk" });
     expect(await c.sharePrune()).toEqual({ removed: 0 });

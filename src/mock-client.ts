@@ -804,7 +804,7 @@ export class MockClient implements NimbusClientLike {
   }
 
   shareInbox(_params?: ShareInboxParams): Promise<ShareInboxResult> {
-    return Promise.resolve(this.fixtures.shareInbox ?? { inbox: [] });
+    return Promise.resolve(this.fixtures.shareInbox ?? { inbox: [], invalid: [] });
   }
 
   shareGet(_contentHash: string): Promise<ShareGetResult> {

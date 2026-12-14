@@ -2571,8 +2571,13 @@ export class NimbusClient implements NimbusClientLike {
    * `.yaml` path), an `http` sink POSTs it to the config-pinned `[share.http_sink]` URL, a `peer`
    * sink sends it to a federation peer. A denied or unanswered consent **resolves**
    * `{ status: "rejected" }` (nothing signed or persisted) rather than throwing. `delivered` is
-   * present only for a `peer` sink. No declared kind is needed; refused over the LAN. The call
-   * waits on the consent: pass `{ timeoutMs }` to bound it (`0` disables the timeout).
+   * present only for a `peer` sink. The sink runs after consent, signing and persisting, so an
+   * unconfigured `http` sink (`ERR_SHARE_HTTP_SINK_UNCONFIGURED`), a failed POST or a failed file
+   * write throws with the share already stored. Any error here — including an `IpcResponseError`
+   * for a `status` other than `ok`/`rejected`, deliberately not kept as a string — does NOT mean
+   * nothing was created: check {@link shareList} before retrying. No declared kind is needed;
+   * refused over the LAN. The call waits on the consent: pass `{ timeoutMs }` to bound it (`0`
+   * disables the timeout). `expiresMs` of `0` or less means no expiry.
    */
   async shareCreate(
     params: ShareCreateParams,
@@ -2600,7 +2605,9 @@ export class NimbusClient implements NimbusClientLike {
 
   /**
    * Shares received from federation peers (`share.inbox`), newest first: the newest 200, or every
-   * one with `all`. Inert artifacts; read-only, from the local database.
+   * one with `all`. Inert artifacts; read-only, from the local database. These rows are peer data
+   * and no RPC deletes one, so a row that fails validation does not fail the call: it is reported in
+   * `invalid` (`{ id, error, raw }`, always present), never dropped.
    */
   async shareInbox(params: ShareInboxParams = {}): Promise<ShareInboxResult> {
     const raw = await this.ipc.call(

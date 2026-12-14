@@ -374,6 +374,7 @@ export type {
   ShareFile,
   ShareForwardingHop,
   ShareGetResult,
+  ShareInboxInvalidRow,
   ShareInboxParams,
   ShareInboxResult,
   ShareInboxRow,

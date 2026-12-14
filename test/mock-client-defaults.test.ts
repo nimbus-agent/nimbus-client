@@ -376,7 +376,7 @@ describe("MockClient defaults — share.*", () => {
   test("nothing created, listed, received or removed; not-a-share verify; an empty replay", async () => {
     expect(await c.shareCreate({ sessionId: "s" })).toEqual({ status: "rejected" });
     expect(await c.shareList()).toEqual({ shares: [] });
-    expect(await c.shareInbox()).toEqual({ inbox: [] });
+    expect(await c.shareInbox()).toEqual({ inbox: [], invalid: [] });
     expect(await c.shareGet("h")).toEqual({ share: null });
     expect(await c.sharePubkey()).toEqual({ pubkey: "" });
     expect((await c.shareVerify({ bytesB64: "" })).ok).toBe(false);
