@@ -153,7 +153,10 @@ export type IncidentFindingsParams = {
   limit?: number;
 };
 
-/** One radar or anomaly-baseline finding. */
+/**
+ * One radar or anomaly-baseline finding, from `incident.findings`. Not the deploy preflight's
+ * active-incident finding: that is {@link IncidentFinding}, in a `deploy.preflight` result.
+ */
 export type IncidentRadarFinding = {
   id: string;
   kind: string;

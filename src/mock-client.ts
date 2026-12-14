@@ -25,6 +25,7 @@ import type {
   SupportedAgentName,
   WhyParams,
 } from "./agents.js";
+import type { ApprovalsGetResult, ApprovalsListResult } from "./approvals.js";
 import type {
   BriefingGetResult,
   BriefingLatestResult,
@@ -33,6 +34,7 @@ import type {
   BriefingStatusResult,
 } from "./briefing.js";
 import type { ConsentHistoryPage, ConsentHistoryParams } from "./consent-history.js";
+import type { CostWhyParams, CostWhyResult } from "./cost.js";
 import type { EgressAppended } from "./egress-feed.js";
 import type { FlagsListParams, FlagsListResult, FlagsShowResult } from "./flags.js";
 import type { IacDriftLatestResult } from "./iac.js";
@@ -54,6 +56,7 @@ import type {
   ItemsResolveUrlResult,
   ItemsReviewsResult,
 } from "./items.js";
+import type { MemoryListParams, MemoryListResult } from "./memory.js";
 import type {
   AuditSummary,
   AuditToolCallsParams,
@@ -136,12 +139,43 @@ import type {
 import type { PeopleGetResult } from "./people.js";
 import type { PrreviewRunParams, PrreviewRunResult } from "./prreview.js";
 import type {
+  RegistryCallOptions,
+  RegistryInfoParams,
+  RegistryInfoResult,
+  RegistryListResult,
+  RegistrySearchParams,
+  RegistrySearchResult,
+} from "./registry.js";
+import type {
   SecurityScanHandle,
   SecurityScanOptions,
   SecurityScanOutcome,
   SecurityScanParams,
 } from "./security-scan.js";
 import type { ServicesListParams, ServicesListResult, ServicesShowResult } from "./services.js";
+import type {
+  ShareCallOptions,
+  ShareCreateParams,
+  ShareCreateResult,
+  ShareGetResult,
+  ShareInboxParams,
+  ShareInboxResult,
+  ShareListParams,
+  ShareListResult,
+  SharePruneResult,
+  SharePubkeyResult,
+  ShareReplayParams,
+  ShareReplayResult,
+  ShareVerifyParams,
+  ShareVerifyResult,
+} from "./share.js";
+import type {
+  StandingFiresParams,
+  StandingFiresResult,
+  StandingListResult,
+  StandingShowResult,
+  StandingSuggestionsResult,
+} from "./standing.js";
 import type {
   AskStreamHandle,
   AskStreamOptions,
@@ -152,6 +186,7 @@ import type {
   WorkflowRunStreamParams,
 } from "./stream-events.js";
 import type { TourPlanOptions, TourPlanParams, TourPlanResult } from "./tour.js";
+import type { TribalListParams, TribalListResult } from "./tribal.js";
 
 export type MockClientFixtures = {
   items?: IndexedItem[];
@@ -213,6 +248,46 @@ export type MockClientFixtures = {
   oncallNow?: OncallNowResult;
   /** Default: an `ok` handoff over a 12-hour window with every section empty, no `records`. */
   oncallHandoff?: OncallHandoffResult;
+  /** Default: no proposals. */
+  approvalsList?: ApprovalsListResult;
+  /** Default: an expired action proposal carrying the requested id, no input lines. */
+  approvalsGet?: ApprovalsGetResult;
+  /** Default: no rules. */
+  standingList?: StandingListResult;
+  /** Default: a live rule carrying the requested id, with an empty scope and no window. */
+  standingShow?: StandingShowResult;
+  /** Default: no fires. */
+  standingFires?: StandingFiresResult;
+  /** Default: no suggestions. */
+  standingSuggestions?: StandingSuggestionsResult;
+  /** Default: episodic memory off, nothing retained. */
+  memoryList?: MemoryListResult;
+  /** Default: no clusters. */
+  tribalList?: TribalListResult;
+  /** Default: the empty arm, both windows on 1970-01-01. */
+  costWhy?: CostWhyResult;
+  /** Default: rejected (nothing created). */
+  shareCreate?: ShareCreateResult;
+  /** Default: no shares. */
+  shareList?: ShareListResult;
+  /** Default: an empty inbox. */
+  shareInbox?: ShareInboxResult;
+  /** Default: no share has the hash. */
+  shareGet?: ShareGetResult;
+  /** Default: an empty key. */
+  sharePubkey?: SharePubkeyResult;
+  /** Default: not a share file. */
+  shareVerify?: ShareVerifyResult;
+  /** Default: a verified share with no steps. */
+  shareReplay?: ShareReplayResult;
+  /** Default: nothing removed. */
+  sharePrune?: SharePruneResult;
+  /** Default: no registries. */
+  registryList?: RegistryListResult;
+  /** Default: no results and no errors. */
+  registrySearch?: RegistrySearchResult;
+  /** Default: with `reportOnly`, the requested id with no report URL; otherwise a bare entry for that id with no versions. */
+  registryInfo?: RegistryInfoResult;
   /** Default: an empty plan. */
   tourPlan?: TourPlanResult;
   /** Default: `{ run: null }`. */
@@ -530,8 +605,9 @@ export class MockClient implements NimbusClientLike {
   }
 
   /**
-   * A handle with `jobId: "mock-scan"` whose `done` resolves the `securityScanOutcome` fixture and
-   * whose `cancel()` resolves `false` (the scan had already finished). `onProgress` is never called.
+   * A handle carrying the `securityScanOutcome` fixture's `jobId` (`"mock-scan"` by default) whose
+   * `done` resolves that fixture and whose `cancel()` resolves `false` (the scan had already
+   * finished). `onProgress` is never called.
    */
   securityScan(
     _params?: SecurityScanParams,
@@ -549,7 +625,7 @@ export class MockClient implements NimbusClientLike {
       skipped_connectors: [],
     };
     return Promise.resolve({
-      jobId: "mock-scan",
+      jobId: outcome.jobId,
       done: Promise.resolve(outcome),
       cancel: () => Promise.resolve(false),
     });
@@ -633,6 +709,189 @@ export class MockClient implements NimbusClientLike {
         gaps: [],
       },
     );
+  }
+
+  approvalsList(): Promise<ApprovalsListResult> {
+    return Promise.resolve(this.fixtures.approvalsList ?? { proposals: [] });
+  }
+
+  approvalsGet(id: string): Promise<ApprovalsGetResult> {
+    return Promise.resolve(
+      this.fixtures.approvalsGet ?? {
+        id,
+        state: "expired",
+        actionType: "",
+        wave: null,
+        typedConfirm: false,
+        label: null,
+        labelSource: "declared",
+        summary: "",
+        createdAt: 0,
+        expiresAt: null,
+        inputLines: [],
+        note: "",
+      },
+    );
+  }
+
+  standingList(): Promise<StandingListResult> {
+    return Promise.resolve(this.fixtures.standingList ?? { rules: [] });
+  }
+
+  standingShow(id: string): Promise<StandingShowResult> {
+    return Promise.resolve(
+      this.fixtures.standingShow ?? {
+        rule: {
+          id,
+          state: "live",
+          workflowId: "",
+          workflowName: null,
+          workflowSha256: "",
+          stepIndex: 0,
+          actionType: "",
+          toolId: "",
+          scope: {},
+          window: null,
+          createdAt: 0,
+          expiresAt: 0,
+          maxActions: 0,
+          actionsUsed: 0,
+          lastFiredAt: null,
+          pausedAt: null,
+          revokedAt: null,
+          approvalAuditId: 0,
+        },
+      },
+    );
+  }
+
+  standingFires(_params?: StandingFiresParams): Promise<StandingFiresResult> {
+    return Promise.resolve(this.fixtures.standingFires ?? { fires: [] });
+  }
+
+  standingSuggestions(): Promise<StandingSuggestionsResult> {
+    return Promise.resolve(this.fixtures.standingSuggestions ?? { suggestions: [] });
+  }
+
+  memoryList(_params?: MemoryListParams): Promise<MemoryListResult> {
+    return Promise.resolve(
+      this.fixtures.memoryList ?? {
+        enabled: false,
+        retentionDays: 0,
+        pendingTurns: 0,
+        total: 0,
+        memories: [],
+      },
+    );
+  }
+
+  tribalList(_params?: TribalListParams): Promise<TribalListResult> {
+    return Promise.resolve(this.fixtures.tribalList ?? []);
+  }
+
+  costWhy(_params: CostWhyParams): Promise<CostWhyResult> {
+    const day = { fromDay: "1970-01-01", toDay: "1970-01-01", label: "" };
+    return Promise.resolve(
+      this.fixtures.costWhy ?? { empty: true, range: day, previous: day, context: [] },
+    );
+  }
+
+  shareCreate(_params: ShareCreateParams, _opts?: ShareCallOptions): Promise<ShareCreateResult> {
+    return Promise.resolve(this.fixtures.shareCreate ?? { status: "rejected" });
+  }
+
+  shareList(_params?: ShareListParams): Promise<ShareListResult> {
+    return Promise.resolve(this.fixtures.shareList ?? { shares: [] });
+  }
+
+  shareInbox(_params?: ShareInboxParams): Promise<ShareInboxResult> {
+    return Promise.resolve(this.fixtures.shareInbox ?? { inbox: [], invalid: [] });
+  }
+
+  shareGet(_contentHash: string): Promise<ShareGetResult> {
+    return Promise.resolve(this.fixtures.shareGet ?? { share: null });
+  }
+
+  sharePubkey(): Promise<SharePubkeyResult> {
+    return Promise.resolve(this.fixtures.sharePubkey ?? { pubkey: "" });
+  }
+
+  shareVerify(_params: ShareVerifyParams, _opts?: ShareCallOptions): Promise<ShareVerifyResult> {
+    return Promise.resolve(
+      this.fixtures.shareVerify ?? {
+        ok: false,
+        signatureValid: false,
+        contentHashValid: false,
+        expired: false,
+        errors: ["not a share file"],
+      },
+    );
+  }
+
+  shareReplay(_params: ShareReplayParams, _opts?: ShareCallOptions): Promise<ShareReplayResult> {
+    return Promise.resolve(
+      this.fixtures.shareReplay ?? {
+        verify: {
+          ok: true,
+          signatureValid: true,
+          contentHashValid: true,
+          expired: false,
+          errors: [],
+        },
+        report: {
+          sourceSessionId: "",
+          steps: [],
+          summary: {
+            total: 0,
+            match: 0,
+            diverged: 0,
+            missingConnector: 0,
+            skippedNonRead: 0,
+            skippedInvalidParams: 0,
+            error: 0,
+            capped: 0,
+          },
+        },
+      },
+    );
+  }
+
+  sharePrune(): Promise<SharePruneResult> {
+    return Promise.resolve(this.fixtures.sharePrune ?? { removed: 0 });
+  }
+
+  registryList(): Promise<RegistryListResult> {
+    return Promise.resolve(this.fixtures.registryList ?? { registries: [] });
+  }
+
+  registrySearch(
+    _params: RegistrySearchParams,
+    _opts?: RegistryCallOptions,
+  ): Promise<RegistrySearchResult> {
+    return Promise.resolve(this.fixtures.registrySearch ?? { results: [], errors: [] });
+  }
+
+  registryInfo(
+    params: RegistryInfoParams,
+    _opts?: RegistryCallOptions,
+  ): Promise<RegistryInfoResult> {
+    if (this.fixtures.registryInfo !== undefined)
+      return Promise.resolve(this.fixtures.registryInfo);
+    if (params.reportOnly === true) {
+      return Promise.resolve({ registry: "mock", id: params.id, reportUrl: null });
+    }
+    return Promise.resolve({
+      registry: "mock",
+      id: params.id,
+      publisherId: "",
+      publisherFingerprint: "",
+      reportUrl: null,
+      provenance: null,
+      evidence: {},
+      evidenceFor: { version: "", channel: "stable" },
+      verifiedPublisher: null,
+      versions: [],
+    });
   }
 
   tourPlan(_params?: TourPlanParams, _opts?: TourPlanOptions): Promise<TourPlanResult> {

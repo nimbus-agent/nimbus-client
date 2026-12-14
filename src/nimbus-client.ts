@@ -32,6 +32,12 @@ import {
   type SupportedAgentName,
   type WhyParams,
 } from "./agents.js";
+import {
+  type ApprovalsGetResult,
+  type ApprovalsListResult,
+  validateApprovalsGet,
+  validateApprovalsList,
+} from "./approvals.js";
 import { createAskStream } from "./ask-stream.js";
 import {
   type BriefingGetResult,
@@ -51,6 +57,12 @@ import {
   consentHistoryWireParams,
   validateConsentHistory,
 } from "./consent-history.js";
+import {
+  type CostWhyParams,
+  type CostWhyResult,
+  costWhyWireParams,
+  validateCostWhy,
+} from "./cost.js";
 import { type EgressAppended, GATEWAY_EVENT_METHOD, readEgressAppended } from "./egress-feed.js";
 import {
   type FlagsListParams,
@@ -81,7 +93,7 @@ import {
   validateIncidentProposals,
   validateIncidentTimeline,
 } from "./incident.js";
-import { type IPCClient, isJsonRpcError } from "./ipc-transport.js";
+import { effectiveTimeoutMs, type IPCClient, isJsonRpcError } from "./ipc-transport.js";
 import {
   type ItemsFetchResult,
   type ItemsResolveRefParams,
@@ -93,6 +105,12 @@ import {
   validateItemsResolveUrl,
   validateItemsReviews,
 } from "./items.js";
+import {
+  type MemoryListParams,
+  type MemoryListResult,
+  memoryListWireParams,
+  validateMemoryList,
+} from "./memory.js";
 import {
   type OncallHandoffParams,
   type OncallHandoffResult,
@@ -107,6 +125,19 @@ import { type PeopleGetResult, validatePeopleGet } from "./people.js";
 import { ProvingIPCClient } from "./proving-ipc-client.js";
 import { type PrreviewRunParams, type PrreviewRunResult, validatePrreviewRun } from "./prreview.js";
 import {
+  type RegistryCallOptions,
+  type RegistryInfoParams,
+  type RegistryInfoResult,
+  type RegistryListResult,
+  type RegistrySearchParams,
+  type RegistrySearchResult,
+  registryInfoWireParams,
+  registrySearchWireParams,
+  validateRegistryInfo,
+  validateRegistryList,
+  validateRegistrySearch,
+} from "./registry.js";
+import {
   createSecurityScan,
   type SecurityScanHandle,
   type SecurityScanOptions,
@@ -120,6 +151,45 @@ import {
   validateServicesList,
   validateServicesShow,
 } from "./services.js";
+import {
+  type ShareCallOptions,
+  type ShareCreateParams,
+  type ShareCreateResult,
+  type ShareGetResult,
+  type ShareInboxParams,
+  type ShareInboxResult,
+  type ShareListParams,
+  type ShareListResult,
+  type SharePruneResult,
+  type SharePubkeyResult,
+  type ShareReplayParams,
+  type ShareReplayResult,
+  type ShareVerifyParams,
+  type ShareVerifyResult,
+  shareCallOptions,
+  shareCreateWireParams,
+  shareSourceWireParams,
+  validateShareCreate,
+  validateShareGet,
+  validateShareInbox,
+  validateShareList,
+  validateSharePrune,
+  validateSharePubkey,
+  validateShareReplay,
+  validateShareVerify,
+} from "./share.js";
+import {
+  type StandingFiresParams,
+  type StandingFiresResult,
+  type StandingListResult,
+  type StandingShowResult,
+  type StandingSuggestionsResult,
+  standingFiresWireParams,
+  validateStandingFires,
+  validateStandingList,
+  validateStandingShow,
+  validateStandingSuggestions,
+} from "./standing.js";
 import type {
   AskStreamHandle,
   AskStreamOptions,
@@ -134,6 +204,12 @@ import {
   tourPlanWireParams,
   validateTourPlan,
 } from "./tour.js";
+import {
+  type TribalListParams,
+  type TribalListResult,
+  tribalListWireParams,
+  validateTribalList,
+} from "./tribal.js";
 import {
   validateAgentInvoke,
   validateAgentSession,
@@ -1003,7 +1079,10 @@ export type PreflightGap =
   | "ci_not_evaluable"
   | (string & {});
 
-/** An active-incident finding in a `deploy.preflight` result. */
+/**
+ * An active-incident finding in a `deploy.preflight` result. Not the radar's finding: that is
+ * {@link IncidentRadarFinding}, from `incident.findings`.
+ */
 export type IncidentFinding = {
   id: string;
   title: string;
@@ -1540,6 +1619,29 @@ export interface NimbusClientLike {
   briefingGet(id: string): Promise<BriefingGetResult>;
   briefingStatus(): Promise<BriefingStatusResult>;
   peopleGet(id: string): Promise<PeopleGetResult>;
+  approvalsList(): Promise<ApprovalsListResult>;
+  approvalsGet(id: string): Promise<ApprovalsGetResult>;
+  standingList(): Promise<StandingListResult>;
+  standingShow(id: string): Promise<StandingShowResult>;
+  standingFires(params?: StandingFiresParams): Promise<StandingFiresResult>;
+  standingSuggestions(): Promise<StandingSuggestionsResult>;
+  memoryList(params?: MemoryListParams): Promise<MemoryListResult>;
+  tribalList(params?: TribalListParams): Promise<TribalListResult>;
+  costWhy(params: CostWhyParams): Promise<CostWhyResult>;
+  shareCreate(params: ShareCreateParams, opts?: ShareCallOptions): Promise<ShareCreateResult>;
+  shareList(params?: ShareListParams): Promise<ShareListResult>;
+  shareInbox(params?: ShareInboxParams): Promise<ShareInboxResult>;
+  shareGet(contentHash: string): Promise<ShareGetResult>;
+  sharePubkey(): Promise<SharePubkeyResult>;
+  shareVerify(params: ShareVerifyParams, opts?: ShareCallOptions): Promise<ShareVerifyResult>;
+  shareReplay(params: ShareReplayParams, opts?: ShareCallOptions): Promise<ShareReplayResult>;
+  sharePrune(): Promise<SharePruneResult>;
+  registryList(): Promise<RegistryListResult>;
+  registrySearch(
+    params: RegistrySearchParams,
+    opts?: RegistryCallOptions,
+  ): Promise<RegistrySearchResult>;
+  registryInfo(params: RegistryInfoParams, opts?: RegistryCallOptions): Promise<RegistryInfoResult>;
   securityScan(
     params?: SecurityScanParams,
     opts?: SecurityScanOptions,
@@ -1559,10 +1661,11 @@ export interface NimbusClientLike {
    * The `agentsX` brief methods: `timeoutMs` (default `DEFAULT_AGENT_TIMEOUT_MS`) is ONE budget
    * for the `agents.<name>` acknowledgement and the brief notification together — a slow ack
    * leaves less for the brief — and running out of it, at either stage, rejects with
-   * `AgentTimeoutError`. `0` disables both; it never means an immediate timeout. When
-   * `timeoutMs` is NOT passed, the ack is bounded by the connection's `requestTimeoutMs` (its
-   * expiry is then the transport's timeout error) and the brief wait by what remains of the
-   * default budget.
+   * `AgentTimeoutError`. `0` disables both, as does any value that is not a finite number
+   * greater than `0` (`NaN`, `Infinity`); none of them means an immediate timeout. A value above
+   * 2147483647 is capped there. When `timeoutMs` is NOT passed, the ack is bounded by the
+   * connection's `requestTimeoutMs` (its expiry is then the transport's timeout error) and the
+   * brief wait by what remains of the default budget.
    */
   agentsExpert(p: ExpertParams, o?: { timeoutMs?: number }): Promise<ExpertBrief>;
   agentsImpact(p: ImpactParams, o?: { timeoutMs?: number }): Promise<ImpactBrief>;
@@ -1599,9 +1702,6 @@ export interface NimbusClientLike {
 }
 
 /**
- * Typed convenience wrapper over the Gateway JSON-RPC IPC surface.
- */
-/**
  * The transport's own timeout (`IPCClient.call`'s message prefix), not a gateway's JSON-RPC
  * error that merely says it timed out. The same test `ProvingIPCClient` makes.
  */
@@ -1609,6 +1709,9 @@ function isTransportTimeout(e: unknown): boolean {
   return !isJsonRpcError(e) && e instanceof Error && e.message.startsWith("IPC request timed out");
 }
 
+/**
+ * Typed convenience wrapper over the Gateway JSON-RPC IPC surface.
+ */
 export class NimbusClient implements NimbusClientLike {
   private readonly ipc: IPCClient;
   /** Rejecters of the agent brief waits in flight, failed by {@link close}. */
@@ -1781,8 +1884,10 @@ export class NimbusClient implements NimbusClientLike {
     opts?: { timeoutMs?: number },
   ): Promise<BriefFor<A>> {
     // One budget for the ack and the brief together: the ack gets all of it, the brief wait
-    // gets what the ack left. `0` disables both — never an immediate AgentTimeoutError.
-    const timeoutMs = opts?.timeoutMs ?? DEFAULT_AGENT_TIMEOUT_MS;
+    // gets what the ack left. `0` or a non-finite value disables both — never an immediate
+    // AgentTimeoutError — and a value past the timer ceiling is capped, as the transport does.
+    const requestedMs = opts?.timeoutMs ?? DEFAULT_AGENT_TIMEOUT_MS;
+    const budgetMs = effectiveTimeoutMs(requestedMs);
     const startedAt = performance.now();
     const buffered: AgentBriefEvent<A>[] = [];
     let sessionId: string | null = null;
@@ -1811,11 +1916,11 @@ export class NimbusClient implements NimbusClientLike {
         raw = await this.ipc.call<unknown>(
           method,
           params,
-          opts?.timeoutMs === undefined ? undefined : { timeoutMs },
+          opts?.timeoutMs === undefined ? undefined : { timeoutMs: requestedMs },
         );
       } catch (e) {
         if (opts?.timeoutMs !== undefined && isTransportTimeout(e)) {
-          throw new AgentTimeoutError(agent, "", timeoutMs);
+          throw new AgentTimeoutError(agent, "", budgetMs ?? requestedMs);
         }
         throw e;
       }
@@ -1832,14 +1937,14 @@ export class NimbusClient implements NimbusClientLike {
         failWait = reject;
         this.ipc.onClose(reject);
         this.pendingBriefWaits.add(reject);
-        if (timeoutMs <= 0) return;
-        const remaining = timeoutMs - (performance.now() - startedAt);
+        if (budgetMs === undefined) return;
+        const remaining = budgetMs - (performance.now() - startedAt);
         if (remaining <= 0) {
-          reject(new AgentTimeoutError(agent, sid, timeoutMs));
+          reject(new AgentTimeoutError(agent, sid, budgetMs));
           return;
         }
         timer = setTimeout(() => {
-          reject(new AgentTimeoutError(agent, sid, timeoutMs));
+          reject(new AgentTimeoutError(agent, sid, budgetMs));
         }, remaining);
       });
 
@@ -2307,6 +2412,281 @@ export class NimbusClient implements NimbusClientLike {
   async briefingStatus(): Promise<BriefingStatusResult> {
     const raw = await this.ipc.call("briefing.status", {});
     return validateBriefingStatus("briefing.status", raw);
+  }
+
+  /**
+   * The owner's queue of agent-proposed actions (`approvals.list`), oldest first, at most 200.
+   * Needs a connection opened with `kind` `cli`, `ui` or `editor`: any other is refused with
+   * `ERR_CAPTURE_FORBIDDEN_CLIENT`. **It writes:** before reading, the gateway expires every
+   * proposal whose time has run out and writes an audit row for each. It reaches no model and runs
+   * no proposal; approving or declining is not exposed here.
+   */
+  async approvalsList(): Promise<ApprovalsListResult> {
+    const raw = await this.ipc.call("approvals.list", {});
+    return validateApprovalsList("approvals.list", raw);
+  }
+
+  /**
+   * One proposed action by id (`approvals.get`). Same declared-kind requirement and same expiry
+   * sweep and audit write as {@link approvalsList}. An unknown id, or a capture that is not an
+   * action, is refused (`ERR_CAPTURE_NOT_FOUND` / `ERR_CAPTURE_STATE`). The typed preview and the
+   * target's current state are shown only when the owner approves, so they are not in the reply.
+   */
+  async approvalsGet(id: string): Promise<ApprovalsGetResult> {
+    const raw = await this.ipc.call("approvals.get", { id });
+    return validateApprovalsGet("approvals.get", raw);
+  }
+
+  /**
+   * The registries the owner added (`registry.list`), from the gateway's own database. Fetches
+   * nothing, reaches no model and writes nothing. `extensionCount` is always `null` here. The
+   * built-in public registry is not listed. The namespace is refused over the LAN.
+   */
+  async registryList(): Promise<RegistryListResult> {
+    const raw = await this.ipc.call("registry.list", {});
+    return validateRegistryList("registry.list", raw);
+  }
+
+  /**
+   * Search the registries' extensions by a substring of id, name or publisher (`registry.search`).
+   * **It makes outbound fetches:** each registry's signed index is downloaded and verified (the
+   * built-in public registry too, with `includeBuiltin`), recorded in the egress ledger and
+   * refused under the air gap, and the fetched index's sequence is recorded on the gateway. A
+   * registry that fails is reported in `errors` while the others still answer. No model is reached
+   * and nothing is installed. `opts.timeoutMs` overrides the connection's request timeout for this
+   * call (`0` disables it).
+   */
+  async registrySearch(
+    params: RegistrySearchParams,
+    opts: RegistryCallOptions = {},
+  ): Promise<RegistrySearchResult> {
+    const raw = await this.ipc.call(
+      "registry.search",
+      registrySearchWireParams(params),
+      opts.timeoutMs === undefined ? undefined : { timeoutMs: opts.timeoutMs },
+    );
+    return validateRegistrySearch("registry.search", raw);
+  }
+
+  /**
+   * One extension's registry entry (`registry.info`): publisher, evidence, provenance and every
+   * listed version. **It makes outbound fetches:** the signed index, the newest manifest and (unless
+   * `liveness: false`) a liveness file, recorded in the egress ledger and refused under the air
+   * gap. With `reportOnly: true` only the index is read and the reply is a
+   * {@link RegistryInfoReportOnly}; otherwise a {@link RegistryInfoFull}. An unknown id or a
+   * failing registry is refused with its `ERR_REGISTRY_*` text. `opts.timeoutMs` overrides the
+   * connection's request timeout for this call (`0` disables it).
+   */
+  async registryInfo(
+    params: RegistryInfoParams,
+    opts: RegistryCallOptions = {},
+  ): Promise<RegistryInfoResult> {
+    const raw = await this.ipc.call(
+      "registry.info",
+      registryInfoWireParams(params),
+      opts.timeoutMs === undefined ? undefined : { timeoutMs: opts.timeoutMs },
+    );
+    return validateRegistryInfo("registry.info", raw, params.reportOnly === true);
+  }
+
+  /**
+   * The owner's standing approval rules (`standing.list`), each with its current state. Read-only,
+   * from the local database: no model, no connector call, nothing written, and no declared kind is
+   * needed. Creating, resuming, pausing and revoking a rule are not exposed. The namespace is
+   * refused over the LAN.
+   */
+  async standingList(): Promise<StandingListResult> {
+    const raw = await this.ipc.call("standing.list", {});
+    return validateStandingList("standing.list", raw);
+  }
+
+  /**
+   * One standing rule by id (`standing.show`). Read-only. An id that is not `sr_` plus 16 hex
+   * digits is refused with `ERR_STANDING_BAD_ID`, and an unknown one with `ERR_STANDING_NOT_FOUND`.
+   */
+  async standingShow(id: string): Promise<StandingShowResult> {
+    const raw = await this.ipc.call("standing.show", { id });
+    return validateStandingShow("standing.show", raw);
+  }
+
+  /**
+   * The times standing rules let an action run (`standing.fires`), oldest first: every rule's, or
+   * one rule's with `id`. Each fire carries its audit row, or `null` when none names it. Read-only.
+   * A malformed or unknown `id` is refused as in {@link standingShow}.
+   */
+  async standingFires(params: StandingFiresParams = {}): Promise<StandingFiresResult> {
+    const raw = await this.ipc.call("standing.fires", standingFiresWireParams(params));
+    return validateStandingFires("standing.fires", raw);
+  }
+
+  /**
+   * The open suggestions to create a rule (`standing.suggestions`), learned from approvals the
+   * owner keeps giving; one whose workflow changed since is left out. Read-only. A suggestion
+   * never creates or widens a rule.
+   */
+  async standingSuggestions(): Promise<StandingSuggestionsResult> {
+    const raw = await this.ipc.call("standing.suggestions", {});
+    return validateStandingSuggestions("standing.suggestions", raw);
+  }
+
+  /**
+   * The owner's long-term episodic memories (`memory.list`), with the store's status, one page at a
+   * time: `total` counts every retained memory, so page with `offset` until you have them all.
+   * Needs a connection opened with `kind` `cli`, `ui` or `editor`: any other is refused with
+   * `ERR_MEMORY_FORBIDDEN_CLIENT`. Read-only, from the local database: no model, nothing written;
+   * `memory.forget` is not exposed. Refused with `ERR_MEMORY_UNAVAILABLE` on a demo gateway or one
+   * without episodic memory. `limit` outside 1 to 500 or a negative `offset` is refused, not clamped.
+   * The namespace is refused over the LAN.
+   */
+  async memoryList(params: MemoryListParams = {}): Promise<MemoryListResult> {
+    const raw = await this.ipc.call("memory.list", memoryListWireParams(params));
+    return validateMemoryList("memory.list", raw);
+  }
+
+  /**
+   * The tribal-knowledge question clusters (`tribal.list`), newest `lastSeen` first: every
+   * cluster, or those in one `status`. Read-only, from the local database: no model, no connector,
+   * nothing written, no declared kind needed. Each row is a copy without the gateway's
+   * `representativeVec` (the raw embedding). The namespace is refused over the LAN, and exists only
+   * while `[tribal].enabled`: a gateway with it off answers `Method not found`.
+   */
+  async tribalList(params: TribalListParams = {}): Promise<TribalListResult> {
+    const raw = await this.ipc.call("tribal.list", tribalListWireParams(params));
+    return validateTribalList("tribal.list", raw);
+  }
+
+  /**
+   * Why a product's or service's cost moved (`cost.why`): the period (default `14d`) against the
+   * same number of days before it, per currency, with the deploys, flag changes and owners of up to
+   * three of its services. A union on `empty`: with no cost line in either period it resolves only
+   * the two windows (`empty: true`). Needs a connection opened with `kind` `cli`, `ui` or
+   * `editor`: any other is refused with `ERR_COST_FORBIDDEN_CLIENT`. Reads the local index only: no
+   * network, no model, nothing written. An unknown target is refused (`-32602`), naming the known
+   * products and services. The namespace is refused over the LAN.
+   */
+  async costWhy(params: CostWhyParams): Promise<CostWhyResult> {
+    const raw = await this.ipc.call("cost.why", costWhyWireParams(params));
+    return validateCostWhy("cost.why", raw);
+  }
+
+  /**
+   * Create a signed share of a session (`share.create`): its transcript (default) or its tool-call
+   * recipe, redacted (plus any `redact` literals), then put to the owner for consent. **It writes
+   * and delivers:** once approved the gateway signs and persists the share and hands it to the sink
+   * — a `file` sink writes it to the given path on the gateway's machine (YAML for a recipe or a
+   * `.yaml` path), an `http` sink POSTs it to the config-pinned `[share.http_sink]` URL, a `peer`
+   * sink sends it to a federation peer. A denied or unanswered consent **resolves**
+   * `{ status: "rejected" }` (nothing signed or persisted) rather than throwing. `delivered` is
+   * present only for a `peer` sink. The sink runs after consent, signing and persisting, so an
+   * unconfigured `http` sink (`ERR_SHARE_HTTP_SINK_UNCONFIGURED`), a failed POST or a failed file
+   * write throws with the share already stored. Any error here — including an `IpcResponseError`
+   * for a `status` other than `ok`/`rejected`, deliberately not kept as a string — does NOT mean
+   * nothing was created: check {@link shareList} before retrying. No declared kind is needed;
+   * refused over the LAN. The call waits on the consent: pass `{ timeoutMs }` to bound it (`0`
+   * disables the timeout). `expiresMs` of `0` or less means no expiry.
+   */
+  async shareCreate(
+    params: ShareCreateParams,
+    opts: ShareCallOptions = {},
+  ): Promise<ShareCreateResult> {
+    const raw = await this.ipc.call(
+      "share.create",
+      shareCreateWireParams(params),
+      shareCallOptions(opts),
+    );
+    return validateShareCreate("share.create", raw);
+  }
+
+  /**
+   * The shares this gateway created (`share.list`), newest first, at most 100; expired ones only
+   * with `includeExpired`. Read-only, from the local database.
+   */
+  async shareList(params: ShareListParams = {}): Promise<ShareListResult> {
+    const raw = await this.ipc.call(
+      "share.list",
+      params.includeExpired === undefined ? {} : { includeExpired: params.includeExpired },
+    );
+    return validateShareList("share.list", raw);
+  }
+
+  /**
+   * Shares received from federation peers (`share.inbox`), newest first: the newest 200, or every
+   * one with `all`. Inert artifacts; read-only, from the local database. These rows are peer data
+   * and no RPC deletes one, so a row that fails validation does not fail the call: it is reported in
+   * `invalid` (`{ id, error, raw }`, always present), never dropped.
+   */
+  async shareInbox(params: ShareInboxParams = {}): Promise<ShareInboxResult> {
+    const raw = await this.ipc.call(
+      "share.inbox",
+      params.all === undefined ? {} : { all: params.all },
+    );
+    return validateShareInbox("share.inbox", raw);
+  }
+
+  /**
+   * One created share by content hash (`share.get`); `{ share: null }` when none has it.
+   * Read-only.
+   */
+  async shareGet(contentHash: string): Promise<ShareGetResult> {
+    const raw = await this.ipc.call("share.get", { contentHash });
+    return validateShareGet("share.get", raw);
+  }
+
+  /**
+   * The share signing public key (`share.pubkey`), base64. **It writes on its first call:** the
+   * gateway creates the Ed25519 keypair and stores it in the Vault. The private key never leaves it.
+   */
+  async sharePubkey(): Promise<SharePubkeyResult> {
+    const raw = await this.ipc.call("share.pubkey", {});
+    return validateSharePubkey("share.pubkey", raw);
+  }
+
+  /**
+   * Verify a share file (`share.verify`): its signature, content hash and expiry, with its declared
+   * origin and an advisory forwarding check. **It reaches outward:** `input` is a URL the gateway
+   * fetches (SSRF-safe) or a path on the gateway's machine it reads; `bytesB64` sends the bytes
+   * instead. Bytes that are not a share resolve a not-ok report rather than throwing. Pass
+   * `{ timeoutMs }` to bound a slow fetch (`0` disables the timeout).
+   */
+  async shareVerify(
+    params: ShareVerifyParams,
+    opts: ShareCallOptions = {},
+  ): Promise<ShareVerifyResult> {
+    const raw = await this.ipc.call(
+      "share.verify",
+      shareSourceWireParams(params),
+      shareCallOptions(opts),
+    );
+    return validateShareVerify("share.verify", raw);
+  }
+
+  /**
+   * Replay a share (`share.replay`): verify it, then re-run its read-only tool calls locally and
+   * compare each step with the original. **It reaches outward:** the steps run against the owner's
+   * credentialed connectors (at most 256; tools outside the read-only allowlist are skipped), and
+   * `input` is fetched or read as in {@link shareVerify}. A share that fails verification is refused
+   * (`ERR_UNVERIFIED_SHARE`) unless `allowUnsigned`. Pass `{ timeoutMs }` to bound it (`0`
+   * disables the timeout).
+   */
+  async shareReplay(
+    params: ShareReplayParams,
+    opts: ShareCallOptions = {},
+  ): Promise<ShareReplayResult> {
+    const raw = await this.ipc.call(
+      "share.replay",
+      shareSourceWireParams(params),
+      shareCallOptions(opts),
+    );
+    return validateShareReplay("share.replay", raw);
+  }
+
+  /**
+   * Delete the expired share records (`share.prune`). **It writes.** Resolves how many were
+   * removed. Refused over the LAN.
+   */
+  async sharePrune(): Promise<SharePruneResult> {
+    const raw = await this.ipc.call("share.prune", {});
+    return validateSharePrune("share.prune", raw);
   }
 
   /**

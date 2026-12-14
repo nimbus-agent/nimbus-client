@@ -42,6 +42,13 @@ export {
   type WhyParams,
 } from "./agents.js";
 export type {
+  ApprovalLabelSource,
+  ApprovalProposal,
+  ApprovalState,
+  ApprovalsGetResult,
+  ApprovalsListResult,
+} from "./approvals.js";
+export type {
   BriefingCounts,
   BriefingDeadlines,
   BriefingFiredBy,
@@ -64,6 +71,25 @@ export type {
   ConsentHistoryParams,
   RecordedAnswerSource,
 } from "./consent-history.js";
+export type {
+  CostChangeContext,
+  CostChangeDeploy,
+  CostChangeFlag,
+  CostChangeOwner,
+  CostChangePr,
+  CostExcludedSource,
+  CostFlagService,
+  CostFreshness,
+  CostMover,
+  CostTarget,
+  CostUnpriced,
+  CostWhyCurrency,
+  CostWhyEmpty,
+  CostWhyParams,
+  CostWhyReport,
+  CostWhyResult,
+  CostWindow,
+} from "./cost.js";
 export {
   discoverSocketPath,
   type GatewayStateFile,
@@ -139,6 +165,11 @@ export type {
   ResolveMatchKind,
   ReviewEntry,
 } from "./items.js";
+export type {
+  MemoryListParams,
+  MemoryListResult,
+  StoredMemory,
+} from "./memory.js";
 export { MockClient, type MockClientFixtures } from "./mock-client.js";
 export {
   type AuditStatus,
@@ -299,6 +330,22 @@ export type {
   PrreviewRunParams,
   PrreviewRunResult,
 } from "./prreview.js";
+export type {
+  RegistryCallOptions,
+  RegistryInfoFull,
+  RegistryInfoParams,
+  RegistryInfoReportOnly,
+  RegistryInfoResult,
+  RegistryInfoVersion,
+  RegistryListEntry,
+  RegistryListResult,
+  RegistryQuality,
+  RegistryReadError,
+  RegistrySearchHit,
+  RegistrySearchParams,
+  RegistrySearchResult,
+  RegistryVerifiedPublisher,
+} from "./registry.js";
 export {
   type SecurityFinding,
   type SecurityFindingBlame,
@@ -319,6 +366,35 @@ export type {
   ServicesShowResult,
   ServiceView,
 } from "./services.js";
+export type {
+  ShareBody,
+  ShareCallOptions,
+  ShareCreateParams,
+  ShareCreateResult,
+  ShareFile,
+  ShareForwardingHop,
+  ShareGetResult,
+  ShareInboxInvalidRow,
+  ShareInboxParams,
+  ShareInboxResult,
+  ShareInboxRow,
+  ShareListParams,
+  ShareListResult,
+  SharePruneResult,
+  SharePubkeyResult,
+  ShareRecord,
+  ShareReplayParams,
+  ShareReplayResult,
+  ShareReplayStep,
+  ShareReplayStepStatus,
+  ShareReplaySummary,
+  ShareSink,
+  ShareSource,
+  ShareToolCall,
+  ShareTurn,
+  ShareVerifyParams,
+  ShareVerifyResult,
+} from "./share.js";
 export {
   assertSocketDirSafe,
   checkPrivateSocketDir,
@@ -331,6 +407,21 @@ export {
   socketFolderToCheck,
   traversedSocketFolder,
 } from "./socket-dir.js";
+export type {
+  StandingFire,
+  StandingFireAudit,
+  StandingFiresParams,
+  StandingFiresResult,
+  StandingListResult,
+  StandingRuleState,
+  StandingRuleView,
+  StandingScope,
+  StandingScopeEntry,
+  StandingShowResult,
+  StandingSuggestion,
+  StandingSuggestionsResult,
+  StandingWindow,
+} from "./standing.js";
 export type {
   AskStreamHandle,
   AskStreamOptions,
@@ -348,4 +439,10 @@ export type {
   TourStep,
   TourStepKind,
 } from "./tour.js";
+export type {
+  TribalCluster,
+  TribalClusterStatus,
+  TribalListParams,
+  TribalListResult,
+} from "./tribal.js";
 export { IpcResponseError } from "./validate.js";

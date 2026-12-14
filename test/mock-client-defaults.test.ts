@@ -313,6 +313,81 @@ describe("MockClient defaults — incident.*", () => {
   });
 });
 
+describe("MockClient defaults — approvals.*", () => {
+  test("an empty queue and an expired detail carrying the id", async () => {
+    expect(await c.approvalsList()).toEqual({ proposals: [] });
+    const g = await c.approvalsGet("cap_9");
+    expect(g.id).toBe("cap_9");
+    expect(g.state).toBe("expired");
+    expect(g.inputLines).toEqual([]);
+  });
+});
+
+describe("MockClient defaults — registry.*", () => {
+  test("no registries, no results, and a bare info entry for either arm", async () => {
+    expect(await c.registryList()).toEqual({ registries: [] });
+    expect(await c.registrySearch({ query: "x" })).toEqual({ results: [], errors: [] });
+    expect(await c.registryInfo({ id: "x", reportOnly: true })).toEqual({
+      registry: "mock",
+      id: "x",
+      reportUrl: null,
+    });
+    const full = await c.registryInfo({ id: "x" });
+    expect("versions" in full && full.versions).toEqual([]);
+  });
+});
+
+describe("MockClient defaults — standing.*", () => {
+  test("no rules, fires or suggestions, and a live empty rule carrying the id", async () => {
+    expect(await c.standingList()).toEqual({ rules: [] });
+    expect(await c.standingFires()).toEqual({ fires: [] });
+    expect(await c.standingSuggestions()).toEqual({ suggestions: [] });
+    const r = (await c.standingShow("sr_x")).rule;
+    expect(r.id).toBe("sr_x");
+    expect(r.state).toBe("live");
+    expect(r.scope).toEqual({});
+    expect(r.window).toBeNull();
+  });
+});
+
+describe("MockClient defaults — memory.* and tribal.*", () => {
+  test("episodic memory off with nothing retained, and no clusters", async () => {
+    expect(await c.memoryList()).toEqual({
+      enabled: false,
+      retentionDays: 0,
+      pendingTurns: 0,
+      total: 0,
+      memories: [],
+    });
+    expect(await c.tribalList()).toEqual([]);
+  });
+});
+
+describe("MockClient defaults — cost.*", () => {
+  test("costWhy is the empty arm", async () => {
+    const out = await c.costWhy({ target: "x" });
+    expect(out.empty).toBe(true);
+    expect(out.context).toEqual([]);
+    expect(out.range.fromDay).toBe("1970-01-01");
+  });
+});
+
+describe("MockClient defaults — share.*", () => {
+  test("nothing created, listed, received or removed; not-a-share verify; an empty replay", async () => {
+    expect(await c.shareCreate({ sessionId: "s" })).toEqual({ status: "rejected" });
+    expect(await c.shareList()).toEqual({ shares: [] });
+    expect(await c.shareInbox()).toEqual({ inbox: [], invalid: [] });
+    expect(await c.shareGet("h")).toEqual({ share: null });
+    expect(await c.sharePubkey()).toEqual({ pubkey: "" });
+    expect((await c.shareVerify({ bytesB64: "" })).ok).toBe(false);
+    const r = await c.shareReplay({ input: "x" });
+    expect(r.verify.ok).toBe(true);
+    expect(r.report.steps).toEqual([]);
+    expect(r.report.summary.total).toBe(0);
+    expect(await c.sharePrune()).toEqual({ removed: 0 });
+  });
+});
+
 describe("MockClient defaults — people.*", () => {
   test("an unknown person is null", async () => {
     expect(await c.peopleGet("p1")).toBeNull();

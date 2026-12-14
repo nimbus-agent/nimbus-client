@@ -7,6 +7,7 @@
  * Source: `packages/gateway/src/ipc/tour-rpc.ts` and `agents/_lib/tour-types.ts`.
  */
 
+import type { CallOptions } from "./ipc-transport.js";
 import { arr, num, record, str, strArr } from "./validate.js";
 
 /** A step's agent. An unknown kind is kept as its string. */
@@ -19,10 +20,7 @@ export type TourPlanParams = {
 };
 
 /** Per-call options for {@link NimbusClient.tourPlan}. */
-export type TourPlanOptions = {
-  /** Overrides the connection's request timeout for this call; `0` disables it. */
-  timeoutMs?: number;
-};
+export type TourPlanOptions = CallOptions;
 
 /** One step of the tour. Unknown keys pass through. */
 export type TourStep = {

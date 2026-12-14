@@ -130,6 +130,7 @@ describe("runAgent (via the public agentsX methods)", () => {
     const pending = client.agentsExpert({ topicOrFile: "x" }, { timeoutMs: 25 });
 
     await expect(pending).rejects.toBeInstanceOf(AgentTimeoutError);
+    await expect(pending).rejects.toThrow("agents.expert did not report within 25ms (expert_slow)");
 
     // The dispose-on-timeout path must have run: no leaked handlers.
     expect(ipc.notifHandlers.get("expert.briefReady")).toHaveLength(0);
@@ -203,6 +204,24 @@ describe("runAgent timeoutMs budget", () => {
       (e: unknown) => (e instanceof AgentTimeoutError ? "AgentTimeoutError" : "other-error"),
     );
     return await Promise.race([settled, sleep(ms).then(() => "still-pending")]);
+  }
+
+  // `0`, a non-finite value and one past setTimeout's ceiling must neither time out at once
+  // (setTimeout treats NaN, Infinity and anything above 2^31 − 1 as about 1 ms) nor at all.
+  for (const t of [Number.POSITIVE_INFINITY, Number.NaN, 3e9, Number.MAX_SAFE_INTEGER, 0]) {
+    test(`timeoutMs: ${t} waits for the brief rather than timing out at once`, async () => {
+      const ipc = new FakeIpc([{ sessionId: "expert_t" }]);
+      const pending = makeClient(ipc).agentsExpert({ topicOrFile: "x" }, { timeoutMs: t });
+      expect(await stateAfter(pending, 60)).toBe("still-pending");
+      ipc.emit("expert.briefReady", {
+        sessionId: "expert_t",
+        brief: "# b",
+        findings: expertFindings(),
+      });
+      expect(await pending).toEqual(expertFindings());
+      // The ack gets the caller's value; the transport reads it through the same helper.
+      expect(ipc.calls[0]?.opts).toEqual({ timeoutMs: t });
+    });
   }
 
   test("an explicit timeoutMs bounds the acknowledgement call too", async () => {
@@ -304,7 +323,7 @@ describe("runAgent timeoutMs budget", () => {
       .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(AgentTimeoutError);
     expect((err as AgentTimeoutError).sessionId).toBe("");
-    expect((err as Error).message).toContain("40ms");
+    expect((err as Error).message).toBe("agents.expert did not report within 40ms");
     expect(ipc.notifHandlers.get("expert.briefReady")).toHaveLength(0);
     expect(ipc.notifHandlers.get("expert.briefError")).toHaveLength(0);
   });
