@@ -48,6 +48,7 @@ import {
   validateFlagsList,
   validateFlagsShow,
 } from "./flags.js";
+import { type IacDriftLatestResult, validateIacDriftLatest } from "./iac.js";
 import { type IPCClient, isJsonRpcError } from "./ipc-transport.js";
 import {
   type ItemsFetchResult,
@@ -1469,6 +1470,7 @@ export interface NimbusClientLike {
   flagsList(params?: FlagsListParams): Promise<FlagsListResult>;
   flagsShow(key: string): Promise<FlagsShowResult>;
   prreviewRun(params: PrreviewRunParams): Promise<PrreviewRunResult>;
+  iacDriftLatest(): Promise<IacDriftLatestResult>;
   subscribeEgressAppended(handler: (ev: EgressAppended) => void): { dispose(): void };
   egressHead(): Promise<EgressHead>;
   egressList(params?: EgressListParams): Promise<EgressListResult>;
@@ -2087,6 +2089,17 @@ export class NimbusClient implements NimbusClientLike {
   async prreviewRun(params: PrreviewRunParams): Promise<PrreviewRunResult> {
     const raw = await this.ipc.call("prreview.run", { url: params.url });
     return validatePrreviewRun("prreview.run", raw);
+  }
+
+  /**
+   * The stored latest Terraform drift finding per approved workdir (`iac.driftLatest`). Read-only:
+   * it runs no check. **Needs a declared kind:** served only to a connection that declared `cli`,
+   * `ui` or `editor` ({@link NimbusClientOptions.kind}); any other is refused with
+   * `ERR_IAC_DRIFT_OWNER_ONLY`. A gateway with no drift runner (a demo gateway) refuses with
+   * `ERR_IAC_DRIFT_UNAVAILABLE`.
+   */
+  async iacDriftLatest(): Promise<IacDriftLatestResult> {
+    return validateIacDriftLatest("iac.driftLatest", await this.ipc.call("iac.driftLatest"));
   }
 
   /**

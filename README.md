@@ -101,6 +101,7 @@ covers these gateway namespaces:
 | Services | `servicesList`, `servicesShow` | Read-only, from the local index. `servicesShow` resolves `{ service: null }` for an unknown id. |
 | Flags | `flagsList`, `flagsShow` | Read-only, from the local index. `flagsList` carries an optional `note` when the named service binds no flags; `flagsShow` resolves `{ flag: null }` for an unknown key. An unknown `service` or an ambiguous bare key is refused. |
 | PR pre-review | `prreviewRun` | Read-only, from the local index; no model is reached. Needs a connection opened with `kind` (`cli`, `ui` or `editor`): any other is refused with `ERR_PREREVIEW_FORBIDDEN_CLIENT`. A URL that is not an indexed PR is refused. |
+| IaC drift | `iacDriftLatest` | Read-only: the stored latest finding per approved Terraform workdir; runs no check. Needs a connection opened with `kind` (`cli`, `ui` or `editor`): any other is refused with `ERR_IAC_DRIFT_OWNER_ONLY`. A demo gateway refuses with `ERR_IAC_DRIFT_UNAVAILABLE`. |
 
 Streaming and subscriptions: `askStream` (`AskStreamHandle`), `workflowRunStream`
 (`WorkflowRunStreamHandle`), `subscribeHitl` (`HitlRequest`),

@@ -66,6 +66,12 @@ export type {
   FlagVerdictKind,
   FlagView,
 } from "./flags.js";
+export type {
+  IacDriftFinding,
+  IacDriftLatestResult,
+  IacDriftStarter,
+  IacDriftStatus,
+} from "./iac.js";
 export {
   computeProof,
   GatewayProofError,

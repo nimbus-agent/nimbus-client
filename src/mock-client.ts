@@ -28,6 +28,7 @@ import type {
 import type { ConsentHistoryPage, ConsentHistoryParams } from "./consent-history.js";
 import type { EgressAppended } from "./egress-feed.js";
 import type { FlagsListParams, FlagsListResult, FlagsShowResult } from "./flags.js";
+import type { IacDriftLatestResult } from "./iac.js";
 import type {
   ItemsFetchResult,
   ItemsResolveRefParams,
@@ -164,6 +165,8 @@ export type MockClientFixtures = {
   flagsShow?: FlagsShowResult;
   /** Default: an empty brief for the given URL (no history, no reviews, no size) and empty Markdown. */
   prreviewRun?: PrreviewRunResult;
+  /** Default: `{ findings: [] }` (no check has run). */
+  iacDriftLatest?: IacDriftLatestResult;
   /** The kind {@link MockClient.declaredKind} reports. Default: `undefined` (undeclared). */
   declaredKind?: DeclaredClientKind;
   metricsDora?: DoraMetricsResult;
@@ -461,6 +464,10 @@ export class MockClient implements NimbusClientLike {
 
   flagsShow(_key: string): Promise<FlagsShowResult> {
     return Promise.resolve(this.fixtures.flagsShow ?? { flag: null });
+  }
+
+  iacDriftLatest(): Promise<IacDriftLatestResult> {
+    return Promise.resolve(this.fixtures.iacDriftLatest ?? { findings: [] });
   }
 
   prreviewRun(params: PrreviewRunParams): Promise<PrreviewRunResult> {

@@ -269,3 +269,9 @@ describe("MockClient defaults — prreview.*", () => {
     expect(validatePrreviewRun("t", out)).toEqual(out);
   });
 });
+
+describe("MockClient defaults — iac.*", () => {
+  test("no findings", async () => {
+    expect(await c.iacDriftLatest()).toEqual({ findings: [] });
+  });
+});
