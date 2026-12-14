@@ -110,6 +110,12 @@ import type {
 } from "./nimbus-client.js";
 import { NO_EGRESS_COVERAGE } from "./nimbus-client.js";
 import type { PrreviewRunParams, PrreviewRunResult } from "./prreview.js";
+import type {
+  SecurityScanHandle,
+  SecurityScanOptions,
+  SecurityScanOutcome,
+  SecurityScanParams,
+} from "./security-scan.js";
 import type { ServicesListParams, ServicesListResult, ServicesShowResult } from "./services.js";
 import type {
   AskStreamHandle,
@@ -167,6 +173,11 @@ export type MockClientFixtures = {
   prreviewRun?: PrreviewRunResult;
   /** Default: `{ findings: [] }` (no check has run). */
   iacDriftLatest?: IacDriftLatestResult;
+  /**
+   * What {@link MockClient.securityScan}'s `done` resolves. Default: zero items and zero findings
+   * under `jobId: "mock-scan"`, with `cancelled` absent.
+   */
+  securityScanOutcome?: SecurityScanOutcome;
   /** The kind {@link MockClient.declaredKind} reports. Default: `undefined` (undeclared). */
   declaredKind?: DeclaredClientKind;
   metricsDora?: DoraMetricsResult;
@@ -464,6 +475,32 @@ export class MockClient implements NimbusClientLike {
 
   flagsShow(_key: string): Promise<FlagsShowResult> {
     return Promise.resolve(this.fixtures.flagsShow ?? { flag: null });
+  }
+
+  /**
+   * A handle with `jobId: "mock-scan"` whose `done` resolves the `securityScanOutcome` fixture and
+   * whose `cancel()` resolves `false` (the scan had already finished). `onProgress` is never called.
+   */
+  securityScan(
+    _params?: SecurityScanParams,
+    _opts?: SecurityScanOptions,
+  ): Promise<SecurityScanHandle> {
+    const outcome: SecurityScanOutcome = this.fixtures.securityScanOutcome ?? {
+      jobId: "mock-scan",
+      durationMs: 0,
+      scanned_at_ms: 0,
+      items_scanned: 0,
+      items_skipped_depth: 0,
+      findings_count: 0,
+      muted_count: 0,
+      findings: [],
+      skipped_connectors: [],
+    };
+    return Promise.resolve({
+      jobId: "mock-scan",
+      done: Promise.resolve(outcome),
+      cancel: () => Promise.resolve(false),
+    });
   }
 
   iacDriftLatest(): Promise<IacDriftLatestResult> {

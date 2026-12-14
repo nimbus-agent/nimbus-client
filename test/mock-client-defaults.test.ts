@@ -275,3 +275,16 @@ describe("MockClient defaults — iac.*", () => {
     expect(await c.iacDriftLatest()).toEqual({ findings: [] });
   });
 });
+
+describe("MockClient defaults — security.*", () => {
+  test("a mock-scan handle: zero findings, cancelled absent, cancel resolves false", async () => {
+    const h = await c.securityScan();
+    expect(h.jobId).toBe("mock-scan");
+    const out = await h.done;
+    expect(out.jobId).toBe("mock-scan");
+    expect(out.findings).toEqual([]);
+    expect(out.findings_count).toBe(0);
+    expect("cancelled" in out).toBe(false);
+    expect(await h.cancel()).toBe(false);
+  });
+});

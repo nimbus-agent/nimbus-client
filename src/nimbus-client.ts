@@ -64,6 +64,12 @@ import {
 import { ProvingIPCClient } from "./proving-ipc-client.js";
 import { type PrreviewRunParams, type PrreviewRunResult, validatePrreviewRun } from "./prreview.js";
 import {
+  createSecurityScan,
+  type SecurityScanHandle,
+  type SecurityScanOptions,
+  type SecurityScanParams,
+} from "./security-scan.js";
+import {
   type ServicesListParams,
   type ServicesListResult,
   type ServicesShowResult,
@@ -1471,6 +1477,10 @@ export interface NimbusClientLike {
   flagsShow(key: string): Promise<FlagsShowResult>;
   prreviewRun(params: PrreviewRunParams): Promise<PrreviewRunResult>;
   iacDriftLatest(): Promise<IacDriftLatestResult>;
+  securityScan(
+    params?: SecurityScanParams,
+    opts?: SecurityScanOptions,
+  ): Promise<SecurityScanHandle>;
   subscribeEgressAppended(handler: (ev: EgressAppended) => void): { dispose(): void };
   egressHead(): Promise<EgressHead>;
   egressList(params?: EgressListParams): Promise<EgressListResult>;
@@ -2100,6 +2110,21 @@ export class NimbusClient implements NimbusClientLike {
    */
   async iacDriftLatest(): Promise<IacDriftLatestResult> {
     return validateIacDriftLatest("iac.driftLatest", await this.ipc.call("iac.driftLatest"));
+  }
+
+  /**
+   * Start a secret scan of the local index (`security.scan`) and follow it to its end. Resolves a
+   * {@link SecurityScanHandle} once the gateway names the job: `done` settles on the job's own
+   * `security.scanDone` / `scanError` event (events for other jobs are ignored) or rejects when the
+   * connection closes first, and `cancel()` asks the gateway to stop it. **Writes one audit row**
+   * (`security.scan_completed`) when the scan finishes. No model is reached and nothing leaves the
+   * machine. The scan runs on the gateway in one go and often ends before the reply is read.
+   */
+  securityScan(
+    params: SecurityScanParams = {},
+    opts: SecurityScanOptions = {},
+  ): Promise<SecurityScanHandle> {
+    return createSecurityScan(this.ipc, params, opts);
   }
 
   /**

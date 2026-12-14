@@ -236,6 +236,17 @@ export type {
   PrreviewRunParams,
   PrreviewRunResult,
 } from "./prreview.js";
+export {
+  type SecurityFinding,
+  type SecurityFindingBlame,
+  SecurityScanError,
+  type SecurityScanHandle,
+  type SecurityScanOptions,
+  type SecurityScanOutcome,
+  type SecurityScanParams,
+  type SecurityScanProgress,
+  type SecuritySkippedConnector,
+} from "./security-scan.js";
 export type {
   ServiceCodeownersState,
   ServiceSource,
