@@ -197,7 +197,7 @@ export class MockClient implements NimbusClientLike {
 
   agentInvoke(
     _input: string,
-    _options?: { stream?: boolean; sessionId?: string; agent?: string },
+    _options?: { stream?: boolean; sessionId?: string; agent?: string; timeoutMs?: number },
   ): Promise<{ reply?: string } & Record<string, unknown>> {
     return Promise.resolve({ reply: this.fixtures.reply ?? "[MockClient] agent.invoke" });
   }

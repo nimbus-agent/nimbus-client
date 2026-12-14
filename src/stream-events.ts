@@ -28,6 +28,12 @@ export type AskStreamOptions = {
   sessionId?: string;
   agent?: string;
   signal?: AbortSignal;
+  /**
+   * Timeout for the `engine.askStream` start acknowledgement only, overriding the
+   * connection's `requestTimeoutMs` (`0` disables it). Tokens arrive as notifications
+   * and are never timed: a long answer is not cut off by this.
+   */
+  timeoutMs?: number;
 };
 
 /**

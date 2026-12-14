@@ -851,3 +851,67 @@ describe("IPCClient.call timeout + write failure", () => {
     expect(await settled).toBe("rejected");
   });
 });
+
+describe("IPCClient.call per-call timeout", () => {
+  type Connectable = {
+    connected: boolean;
+    netSocket: { write: (s: string) => void; end: () => void } | null;
+  };
+
+  function hungClient(requestTimeoutMs: number): IPCClient {
+    const c = new IPCClient(INTERNAL_FAKE_PATH, { requestTimeoutMs });
+    const ic = c as unknown as Connectable;
+    ic.connected = true;
+    ic.netSocket = { write: () => undefined, end: () => undefined };
+    return c;
+  }
+
+  /** Settles to a label, or "still-pending" after `ms`. */
+  async function stateAfter(p: Promise<unknown>, ms: number): Promise<string> {
+    const settled = p.then(
+      () => "resolved",
+      (e: unknown) => (e instanceof Error ? e.message : "rejected"),
+    );
+    return await Promise.race([
+      settled,
+      new Promise<string>((r) => {
+        setTimeout(() => r("still-pending"), ms);
+      }),
+    ]);
+  }
+
+  test("a per-call timeoutMs shorter than the connection's fires first", async () => {
+    const c = hungClient(5_000);
+    const err = await c.call("hang", {}, { timeoutMs: 20 }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    // The exact prefix ProvingIPCClient's `isTimeout` matches on.
+    expect((err as Error).message.startsWith("IPC request timed out after")).toBe(true);
+    expect((err as Error).message).toBe("IPC request timed out after 20ms: hang");
+    await c.disconnect();
+  });
+
+  test("a per-call timeoutMs longer than the connection's outlives the connection default", async () => {
+    const c = hungClient(20);
+    const pending = c.call("hang", {}, { timeoutMs: 5_000 });
+    pending.catch(() => undefined);
+    // Well past the connection's 20 ms: still waiting on its own 5 s budget.
+    expect(await stateAfter(pending, 80)).toBe("still-pending");
+    await c.disconnect();
+    await expect(pending).rejects.toThrow();
+  });
+
+  test("a per-call timeoutMs of 0 disables the timeout for that call", async () => {
+    const c = hungClient(20);
+    const pending = c.call("hang", {}, { timeoutMs: 0 });
+    pending.catch(() => undefined);
+    expect(await stateAfter(pending, 80)).toBe("still-pending");
+    await c.disconnect();
+    await expect(pending).rejects.toThrow();
+  });
+
+  test("absent opts (or absent timeoutMs) leave the connection's timeout in force", async () => {
+    const c = hungClient(20);
+    await expect(c.call("hang", {})).rejects.toThrow("IPC request timed out after 20ms: hang");
+    await expect(c.call("hang", {}, {})).rejects.toThrow("IPC request timed out after 20ms: hang");
+  });
+});

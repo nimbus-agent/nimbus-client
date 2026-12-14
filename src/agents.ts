@@ -6,7 +6,12 @@
  * must be handled — watching only briefReady turns every agent failure into a
  * timeout that hides the gateway's actual error message.
  */
-import { type AgentName, BRIEF_GUARDS, type BriefFor } from "@nimbus-dev/sdk";
+import {
+  type AgentName,
+  BRIEF_GUARDS,
+  type BriefFor,
+  type SynthesisProvenance,
+} from "@nimbus-dev/sdk";
 
 export const DEFAULT_AGENT_TIMEOUT_MS = 30_000;
 
@@ -104,7 +109,21 @@ export const SUPPORTED_AGENT_NAMES = Object.keys(SUPPORTED_AGENTS) as readonly S
 export type AgentParamsFor<A extends SupportedAgentName> = AgentParamsMap[A];
 
 export type AgentBriefEvent<A extends SupportedAgentName> =
-  | { ok: true; sessionId: string; brief: string; findings: BriefFor<A> }
+  | {
+      ok: true;
+      sessionId: string;
+      brief: string;
+      findings: BriefFor<A>;
+      /**
+       * The gateway's `BriefReadyPayload.synthesis`: whether `brief`'s markdown is a model
+       * rewrite or the deterministic render, and why a rewrite was not used. Absent when the
+       * gateway sent none (an older gateway) or sent one this client cannot read — each arm is
+       * checked for the fields it promises (`attempted`, `used`, `reason`, `model`, `remote`, and
+       * `violations`, `detail` and `persona` when present); unknown keys and an unknown `reason`
+       * string pass through.
+       */
+      synthesis?: SynthesisProvenance;
+    }
   | { ok: false; sessionId: string; error: string };
 
 /** Thrown when the gateway emits `<agent>.briefError` for our session. */
@@ -119,7 +138,11 @@ export class AgentBriefError extends Error {
   }
 }
 
-/** Thrown when neither notification arrives within the timeout. */
+/**
+ * Thrown when an agent run's budget runs out: neither notification arrived within what the
+ * acknowledgement left, or — inside an explicit `timeoutMs` — the acknowledgement itself timed
+ * out, in which case `sessionId` is `""` (the gateway never named one).
+ */
 export class AgentTimeoutError extends Error {
   readonly agent: AgentName;
   readonly sessionId: string;
@@ -144,7 +167,46 @@ export function parseBriefReady<A extends SupportedAgentName>(
   const { sessionId, brief, findings } = params;
   if (typeof sessionId !== "string" || typeof brief !== "string") return null;
   if (!BRIEF_GUARDS[agent](findings)) return null;
-  return { ok: true, sessionId, brief, findings: findings as BriefFor<A> };
+  const synthesis = parseSynthesis(params["synthesis"]);
+  return {
+    ok: true,
+    sessionId,
+    brief,
+    findings: findings as BriefFor<A>,
+    ...(synthesis === undefined ? {} : { synthesis }),
+  };
+}
+
+/**
+ * A `synthesis` block, checked arm by arm against the fields `SynthesisProvenance` promises
+ * (`attempted`, then `used`; `reason`, `model`, `remote`, and the optional `violations`,
+ * `detail` and `persona` when present). Unknown keys and an unknown `reason` string pass
+ * through. A block that fails any check is dropped, never a reason to drop the brief: the brief
+ * is the answer, the provenance only describes how its markdown was made.
+ */
+function parseSynthesis(v: unknown): SynthesisProvenance | undefined {
+  if (!isRecord(v)) return undefined;
+  const { attempted, used } = v;
+  if (attempted === false) {
+    return typeof v["reason"] === "string" ? (v as SynthesisProvenance) : undefined;
+  }
+  if (attempted !== true) return undefined;
+  if ("persona" in v && v["persona"] !== undefined && !isRecord(v["persona"])) return undefined;
+  if (used === true) {
+    return typeof v["model"] === "string" && typeof v["remote"] === "boolean"
+      ? (v as SynthesisProvenance)
+      : undefined;
+  }
+  if (used !== false || typeof v["reason"] !== "string") return undefined;
+  const violations = v["violations"];
+  if (
+    violations !== undefined &&
+    !(Array.isArray(violations) && violations.every((x) => typeof x === "string"))
+  ) {
+    return undefined;
+  }
+  if (v["detail"] !== undefined && typeof v["detail"] !== "string") return undefined;
+  return v as SynthesisProvenance;
 }
 
 /** Narrow a `<agent>.briefError` payload, or null if it is malformed. */

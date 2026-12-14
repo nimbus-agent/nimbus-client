@@ -907,20 +907,34 @@ export type DoraMetricsResult = {
 /**
  * A gap code attached to a `deploy.preflight` check when it could not be
  * fully evaluated — `null` when unqualified. Mirrors the Gateway's
- * `PreflightGap` (`preflight/preflight.ts`).
+ * `PreflightGap` (`packages/gateway/src/preflight/preflight.ts`, gateway 12.7.4):
+ *
+ * - `unknown_service` — the service id is configured nowhere, so no check could run
+ *   (distinct from `no_repos`: the service exists and has no repos bound). Declared by
+ *   the gateway but not emitted over IPC at 12.7.4: there an unknown service is refused
+ *   with a `-32602` JSON-RPC error before any result exists.
+ * - `ci_not_evaluable` — a CI provider bound to the service cannot be judged by this
+ *   check (Jenkins, CircleCI, Bitbucket). Disclosure only; the verdict is unchanged.
+ *
+ * A code this client does not know is kept as its string, never a reason to reject the
+ * whole result: a newer gateway's gap still reaches the caller.
  */
 export type PreflightGap =
   | null
+  | "unknown_service"
   | "no_pagerduty_mapping"
   | "no_repos"
   | "unknown_mergeable_state"
-  | "pagerduty_urgency_without_priority";
+  | "pagerduty_urgency_without_priority"
+  | "ci_not_evaluable"
+  | (string & {});
 
 /** An active-incident finding in a `deploy.preflight` result. */
 export type IncidentFinding = {
   id: string;
   title: string;
-  status: "triggered" | "acknowledged";
+  /** A state this client does not know is kept as its string. */
+  status: "triggered" | "acknowledged" | (string & {});
   severity: string;
   opened_at_ms: number;
   pagerduty_service_id: string;
@@ -931,7 +945,8 @@ export type IncidentFinding = {
 export type CiFinding = {
   id: string;
   title: string;
-  conclusion: "failure" | "cancelled" | "timed_out";
+  /** A conclusion this client does not know is kept as its string. */
+  conclusion: "failure" | "cancelled" | "timed_out" | (string & {});
   modified_at_ms: number;
   branch: string;
   head_sha: string | null;
@@ -963,13 +978,60 @@ export type DeployPreflightParams = {
   maxFindings?: number;
 };
 
+/** A deploy-risk level. `unknown`: no factor could be evaluated. Mirrors `RiskResultLevel`. */
+export type DeployRiskLevel = "low" | "elevated" | "high" | "unknown" | (string & {});
+
+/** Which deploy-risk factor a {@link DeployRiskFactor} reports. Mirrors `RiskFactorId`. */
+export type DeployRiskFactorId =
+  | "system_state"
+  | "change_velocity"
+  | "oncall_coverage"
+  | "time_of_week"
+  | (string & {});
+
+/** The owner's `[preflight.risk] fail_at`. Mirrors `RiskFailAt`. */
+export type DeployRiskFailAt = "elevated" | "high" | (string & {});
+
+/**
+ * One factor of the deploy-risk block, with its evidence. Mirrors the Gateway's `RiskFactor`
+ * (`packages/gateway/src/preflight/deploy-risk.ts`, gateway 12.7.4).
+ */
+export type DeployRiskFactor = {
+  id: DeployRiskFactorId;
+  level: DeployRiskLevel;
+  evidence: string;
+  /** False when the index could not answer; `level` is then `unknown` and never counts. */
+  known: boolean;
+};
+
+/**
+ * The advisory deploy-risk block of a `deploy.preflight` result. Mirrors the Gateway's
+ * `DeployRisk` (`packages/gateway/src/preflight/deploy-risk.ts`, gateway 12.7.4):
+ * deterministic, computed from the local index only, no model and no network.
+ */
+export type DeployRisk = {
+  /** The maximum over the KNOWN factors; `unknown` when none is known. */
+  level: DeployRiskLevel;
+  why: string;
+  factors: DeployRiskFactor[];
+  /** Always `true` from the gateway: the block is a warning to read, not a decision. */
+  advisory: boolean;
+  /** `[preflight.risk] fail_at`, or `null` when the risk can never change the verdict. */
+  fail_at: DeployRiskFailAt | null;
+  /** True only when `fail_at` was reached AND the checks alone had said `ok` (verdict is then `warn`). */
+  verdict_escalated: boolean;
+};
+
 /**
  * Result of {@link NimbusClient.deployPreflight}. Field names mirror the
  * wire shape verbatim (snake_case), same rationale as {@link DoraMetricsResult}.
- * Mirrors the Gateway's `DeployPreflightResult` (`preflight/preflight.ts`).
+ * Mirrors the Gateway's `DeployPreflightResult` (`packages/gateway/src/preflight/preflight.ts`).
  *
- * An unconfigured service still resolves successfully: `verdict: "ok"` with
- * every check at `count: 0` and a gap code, rather than the call rejecting.
+ * A check that could not run resolves with `count: 0` and a gap code rather than
+ * the call rejecting. (A service id configured nowhere is refused by the gateway
+ * with `-32602` before any result exists; see {@link NimbusClient.deployPreflight}.)
+ *
+ * Keys this client does not document are passed through untouched, at every level.
  */
 export type DeployPreflightResult = {
   service: string;
@@ -981,6 +1043,11 @@ export type DeployPreflightResult = {
     failing_ci_runs: PreflightCheck<CiFinding>;
     merge_conflicts: PreflightCheck<PrFinding>;
   };
+  /**
+   * The advisory deploy-risk block (gateway Phase 17). Absent from a gateway that predates it,
+   * or when the gateway computed none. It changes `verdict` only via `verdict_escalated`.
+   */
+  risk?: DeployRisk;
 };
 
 /**
@@ -1338,9 +1405,13 @@ export type WorkflowRunParams = {
  * the in-memory stub stay interchangeable (and in sync at compile time).
  */
 export interface NimbusClientLike {
+  /**
+   * `timeoutMs` overrides the connection's `requestTimeoutMs` for this call only (`0`
+   * disables it) — for a model reply that may run past the connection's default.
+   */
   agentInvoke(
     input: string,
-    options?: { stream?: boolean; sessionId?: string; agent?: string },
+    options?: { stream?: boolean; sessionId?: string; agent?: string; timeoutMs?: number },
   ): Promise<{ reply?: string } & Record<string, unknown>>;
   askStream(input: string, opts?: AskStreamOptions): AskStreamHandle;
   subscribeHitl(handler: (req: HitlRequest) => void): { dispose(): void };
@@ -1387,6 +1458,15 @@ export interface NimbusClientLike {
   indexMetrics(): Promise<IndexMetrics>;
   diagSnapshot(): Promise<DiagSnapshot>;
   adminStatus(): Promise<GatewayStatus>;
+  /*
+   * The `agentsX` brief methods: `timeoutMs` (default `DEFAULT_AGENT_TIMEOUT_MS`) is ONE budget
+   * for the `agents.<name>` acknowledgement and the brief notification together — a slow ack
+   * leaves less for the brief — and running out of it, at either stage, rejects with
+   * `AgentTimeoutError`. `0` disables both; it never means an immediate timeout. When
+   * `timeoutMs` is NOT passed, the ack is bounded by the connection's `requestTimeoutMs` (its
+   * expiry is then the transport's timeout error) and the brief wait by what remains of the
+   * default budget.
+   */
   agentsExpert(p: ExpertParams, o?: { timeoutMs?: number }): Promise<ExpertBrief>;
   agentsImpact(p: ImpactParams, o?: { timeoutMs?: number }): Promise<ImpactBrief>;
   agentsCatchup(p?: CatchupParams, o?: { timeoutMs?: number }): Promise<CatchupBrief>;
@@ -1424,8 +1504,18 @@ export interface NimbusClientLike {
 /**
  * Typed convenience wrapper over the Gateway JSON-RPC IPC surface.
  */
+/**
+ * The transport's own timeout (`IPCClient.call`'s message prefix), not a gateway's JSON-RPC
+ * error that merely says it timed out. The same test `ProvingIPCClient` makes.
+ */
+function isTransportTimeout(e: unknown): boolean {
+  return !isJsonRpcError(e) && e instanceof Error && e.message.startsWith("IPC request timed out");
+}
+
 export class NimbusClient implements NimbusClientLike {
   private readonly ipc: IPCClient;
+  /** Rejecters of the agent brief waits in flight, failed by {@link close}. */
+  private readonly pendingBriefWaits = new Set<(err: Error) => void>();
   /**
    * The kind the gateway recorded for this connection when {@link NimbusClientOptions.kind} was
    * passed to {@link NimbusClient.open}; `undefined` when no kind was declared or the gateway is too
@@ -1464,14 +1554,18 @@ export class NimbusClient implements NimbusClientLike {
 
   async agentInvoke(
     input: string,
-    options?: { stream?: boolean; sessionId?: string; agent?: string },
+    options?: { stream?: boolean; sessionId?: string; agent?: string; timeoutMs?: number },
   ): Promise<{ reply?: string } & Record<string, unknown>> {
-    const raw = await this.ipc.call("agent.invoke", {
-      input,
-      stream: options?.stream ?? false,
-      ...(options?.sessionId === undefined ? {} : { sessionId: options.sessionId }),
-      ...(options?.agent === undefined ? {} : { agent: options.agent }),
-    });
+    const raw = await this.ipc.call(
+      "agent.invoke",
+      {
+        input,
+        stream: options?.stream ?? false,
+        ...(options?.sessionId === undefined ? {} : { sessionId: options.sessionId }),
+        ...(options?.agent === undefined ? {} : { agent: options.agent }),
+      },
+      options?.timeoutMs === undefined ? undefined : { timeoutMs: options.timeoutMs },
+    );
     return validateAgentInvoke("agent.invoke", raw);
   }
 
@@ -1589,7 +1683,10 @@ export class NimbusClient implements NimbusClientLike {
     params: AgentParamsFor<A>,
     opts?: { timeoutMs?: number },
   ): Promise<BriefFor<A>> {
+    // One budget for the ack and the brief together: the ack gets all of it, the brief wait
+    // gets what the ack left. `0` disables both — never an immediate AgentTimeoutError.
     const timeoutMs = opts?.timeoutMs ?? DEFAULT_AGENT_TIMEOUT_MS;
+    const startedAt = performance.now();
     const buffered: AgentBriefEvent<A>[] = [];
     let sessionId: string | null = null;
     let deliver: ((ev: AgentBriefEvent<A>) => void) | null = null;
@@ -1603,9 +1700,28 @@ export class NimbusClient implements NimbusClientLike {
     });
 
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // The brief wait ends on its notification, its budget, or the connection going away: an
+    // unexpected close (the transport's `onClose`) or this client's own `close()`, which runs
+    // no close handler. Without these a `timeoutMs: 0` wait would outlive the connection.
+    let failWait: ((err: Error) => void) | undefined;
     try {
       const method = `agents.${agent}`;
-      const raw = await this.ipc.call<unknown>(method, params);
+      // Only a caller's explicit budget bounds the ack; absent, the connection's timeout does,
+      // as it always has. Inside an explicit budget, the ack running out is the budget running
+      // out: one budget, one error (`AgentTimeoutError`, with no session id yet).
+      let raw: unknown;
+      try {
+        raw = await this.ipc.call<unknown>(
+          method,
+          params,
+          opts?.timeoutMs === undefined ? undefined : { timeoutMs },
+        );
+      } catch (e) {
+        if (opts?.timeoutMs !== undefined && isTransportTimeout(e)) {
+          throw new AgentTimeoutError(agent, "", timeoutMs);
+        }
+        throw e;
+      }
       const sid = validateAgentSession(method, raw).sessionId;
       sessionId = sid;
 
@@ -1616,15 +1732,28 @@ export class NimbusClient implements NimbusClientLike {
           resolve(early);
           return;
         }
+        failWait = reject;
+        this.ipc.onClose(reject);
+        this.pendingBriefWaits.add(reject);
+        if (timeoutMs <= 0) return;
+        const remaining = timeoutMs - (performance.now() - startedAt);
+        if (remaining <= 0) {
+          reject(new AgentTimeoutError(agent, sid, timeoutMs));
+          return;
+        }
         timer = setTimeout(() => {
           reject(new AgentTimeoutError(agent, sid, timeoutMs));
-        }, timeoutMs);
+        }, remaining);
       });
 
       if (!ev.ok) throw new AgentBriefError(agent, ev.sessionId, ev.error);
       return ev.findings;
     } finally {
       if (timer !== undefined) clearTimeout(timer);
+      if (failWait !== undefined) {
+        this.ipc.offClose(failWait);
+        this.pendingBriefWaits.delete(failWait);
+      }
       sub.dispose();
     }
   }
@@ -1752,8 +1881,11 @@ export class NimbusClient implements NimbusClientLike {
 
   /**
    * Pre-deploy readiness checks (active P1 incidents, failing CI runs, merge
-   * conflicts) for a configured service. An unconfigured `service` still
-   * resolves — `verdict: "ok"` with every check at `count: 0` and a gap code.
+   * conflicts) for a configured service. A check the gateway cannot run for a
+   * configured service resolves with `count: 0` and a gap code. A `service` id
+   * configured nowhere (no `[metrics.dora.<id>]` or `[ci.service.<id>]`) is
+   * refused: gateway 12.7.4 rejects with a `JsonRpcError` `-32602` naming the
+   * configured ids (`ipc/preflight-rpc.ts`), not a result.
    */
   async deployPreflight(params: DeployPreflightParams): Promise<DeployPreflightResult> {
     const raw = await this.ipc.call("deploy.preflight", {
@@ -2204,6 +2336,11 @@ export class NimbusClient implements NimbusClientLike {
   }
 
   async close(): Promise<void> {
+    // `disconnect()` fails pending calls but runs no close handler, so the agent brief waits —
+    // which are not calls — are failed here, with the transport's own message.
+    const waits = [...this.pendingBriefWaits];
+    this.pendingBriefWaits.clear();
     await this.ipc.disconnect();
+    for (const fail of waits) fail(new Error("IPC disconnected"));
   }
 }

@@ -25,6 +25,20 @@ describe("NimbusClient method dispatch", () => {
     });
   });
 
+  test("agentInvoke passes timeoutMs as the call's own timeout, not as a param", async () => {
+    const ipc = new FakeIpc([{ reply: "ok" }, { reply: "ok" }]);
+    await makeClient(ipc).agentInvoke("hello", { timeoutMs: 120_000 });
+    await makeClient(ipc).agentInvoke("hello", { timeoutMs: 0 });
+    expect(ipc.calls).toEqual([
+      {
+        method: "agent.invoke",
+        params: { input: "hello", stream: false },
+        opts: { timeoutMs: 120_000 },
+      },
+      { method: "agent.invoke", params: { input: "hello", stream: false }, opts: { timeoutMs: 0 } },
+    ]);
+  });
+
   test("getSessionTranscript / cancelStream / querySql / auditList route correctly", async () => {
     const ipc = new FakeIpc([
       { sessionId: "s", turns: [], hasMore: false },

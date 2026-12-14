@@ -8,7 +8,12 @@ import {
   proveGateway,
   SECRET_IPC_METHODS,
 } from "./ipc-proof.js";
-import { IPCClient, type IPCClientOptions, isJsonRpcError } from "./ipc-transport.js";
+import {
+  type CallOptions,
+  IPCClient,
+  type IPCClientOptions,
+  isJsonRpcError,
+} from "./ipc-transport.js";
 import { getNimbusPaths } from "./paths.js";
 
 const DEFAULT_PROOF_TIMEOUT_MS = 10_000;
@@ -58,7 +63,7 @@ export class ProvingIPCClient extends IPCClient {
     });
   }
 
-  override async call<T>(method: string, params?: unknown): Promise<T> {
+  override async call<T>(method: string, params?: unknown, opts?: CallOptions): Promise<T> {
     // Disconnected: let the transport say so, without reading a key or proving anything.
     if (SECRET_IPC_METHODS.has(method) && this.transportConnected) {
       await this.ensureProven();
@@ -68,7 +73,9 @@ export class ProvingIPCClient extends IPCClient {
         throw new GatewayProofError("connection-lost");
       }
     }
-    return super.call<T>(method, params);
+    // Forward `opts`: an override that dropped it would still type-check, and silently lose the
+    // caller's per-call timeout on every connection `NimbusClient.open()` makes.
+    return super.call<T>(method, params, opts);
   }
 
   override async disconnect(): Promise<void> {

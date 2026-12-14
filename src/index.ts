@@ -17,6 +17,8 @@ export type {
   JanitorBrief,
   NimbusItem,
   PreflightBrief,
+  SynthesisDiscardReason,
+  SynthesisProvenance,
   WhyBrief,
   WhyFinding,
   WhyLane,
@@ -65,6 +67,7 @@ export {
   SECRET_IPC_METHODS,
 } from "./ipc-proof.js";
 export {
+  type CallOptions,
   IPCClient,
   type IPCClientOptions,
   isJsonRpcError,
@@ -122,6 +125,11 @@ export {
   type DeclaredClientKind,
   type DeployPreflightParams,
   type DeployPreflightResult,
+  type DeployRisk,
+  type DeployRiskFactor,
+  type DeployRiskFactorId,
+  type DeployRiskFailAt,
+  type DeployRiskLevel,
   type DiagSnapshot,
   type DiagVersion,
   type DoraGap,

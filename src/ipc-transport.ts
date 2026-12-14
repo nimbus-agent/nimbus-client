@@ -31,6 +31,18 @@ export type IPCClientOptions = {
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 
+/** Per-call options for {@link IPCClient.call}. */
+export interface CallOptions {
+  /**
+   * Timeout for this call only, in milliseconds, overriding the connection's
+   * `requestTimeoutMs` (shorter or longer). Any value that is not greater than `0` —
+   * `0`, a negative number, `NaN` — disables it for this call, as for `requestTimeoutMs`.
+   * Absent: the connection's timeout applies. The timeout error's message
+   * starts `IPC request timed out after`, as the connection-level one does.
+   */
+  timeoutMs?: number;
+}
+
 export function idKey(id: string | number): string {
   return typeof id === "number" ? `n:${id}` : `s:${id}`;
 }
@@ -387,7 +399,7 @@ export class IPCClient {
     }
   }
 
-  async call<T>(method: string, params?: unknown): Promise<T> {
+  async call<T>(method: string, params?: unknown, opts?: CallOptions): Promise<T> {
     if (!this.connected) {
       throw new Error("IPC client is not connected");
     }
@@ -402,6 +414,7 @@ export class IPCClient {
     }
     const line = `${JSON.stringify(body)}\n`;
     const key = idKey(id);
+    const timeoutMs = opts?.timeoutMs ?? this.requestTimeoutMs;
 
     return await new Promise<T>((resolve, reject) => {
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -418,13 +431,13 @@ export class IPCClient {
           reject(e);
         },
       });
-      if (this.requestTimeoutMs > 0) {
+      if (timeoutMs > 0) {
         timer = setTimeout(() => {
           // Only fire if still pending; the response handler deletes the entry.
           if (this.pending.delete(key)) {
-            reject(new Error(`IPC request timed out after ${this.requestTimeoutMs}ms: ${method}`));
+            reject(new Error(`IPC request timed out after ${timeoutMs}ms: ${method}`));
           }
-        }, this.requestTimeoutMs);
+        }, timeoutMs);
       }
       if (!this.rawWrite(line)) {
         this.pending.delete(key);
