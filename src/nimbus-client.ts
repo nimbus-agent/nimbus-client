@@ -57,6 +57,12 @@ import {
   consentHistoryWireParams,
   validateConsentHistory,
 } from "./consent-history.js";
+import {
+  type CostWhyParams,
+  type CostWhyResult,
+  costWhyWireParams,
+  validateCostWhy,
+} from "./cost.js";
 import { type EgressAppended, GATEWAY_EVENT_METHOD, readEgressAppended } from "./egress-feed.js";
 import {
   type FlagsListParams,
@@ -1591,6 +1597,7 @@ export interface NimbusClientLike {
   standingSuggestions(): Promise<StandingSuggestionsResult>;
   memoryList(params?: MemoryListParams): Promise<MemoryListResult>;
   tribalList(params?: TribalListParams): Promise<TribalListResult>;
+  costWhy(params: CostWhyParams): Promise<CostWhyResult>;
   registryList(): Promise<RegistryListResult>;
   registrySearch(
     params: RegistrySearchParams,
@@ -2505,6 +2512,20 @@ export class NimbusClient implements NimbusClientLike {
   async tribalList(params: TribalListParams = {}): Promise<TribalListResult> {
     const raw = await this.ipc.call("tribal.list", tribalListWireParams(params));
     return validateTribalList("tribal.list", raw);
+  }
+
+  /**
+   * Why a product's or service's cost moved (`cost.why`): the period (default `14d`) against the
+   * same number of days before it, per currency, with the deploys, flag changes and owners of up to
+   * three of its services. A union on `empty`: with no cost line in either period it resolves only
+   * the two windows (`empty: true`). Needs a connection opened with `kind` `cli`, `ui` or
+   * `editor`: any other is refused with `ERR_COST_FORBIDDEN_CLIENT`. Reads the local index only: no
+   * network, no model, nothing written. An unknown target is refused (`-32602`), naming the known
+   * products and services. The namespace is refused over the LAN.
+   */
+  async costWhy(params: CostWhyParams): Promise<CostWhyResult> {
+    const raw = await this.ipc.call("cost.why", costWhyWireParams(params));
+    return validateCostWhy("cost.why", raw);
   }
 
   /**

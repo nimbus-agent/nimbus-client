@@ -71,6 +71,25 @@ export type {
   ConsentHistoryParams,
   RecordedAnswerSource,
 } from "./consent-history.js";
+export type {
+  CostChangeContext,
+  CostChangeDeploy,
+  CostChangeFlag,
+  CostChangeOwner,
+  CostChangePr,
+  CostExcludedSource,
+  CostFlagService,
+  CostFreshness,
+  CostMover,
+  CostTarget,
+  CostUnpriced,
+  CostWhyCurrency,
+  CostWhyEmpty,
+  CostWhyParams,
+  CostWhyReport,
+  CostWhyResult,
+  CostWindow,
+} from "./cost.js";
 export {
   discoverSocketPath,
   type GatewayStateFile,

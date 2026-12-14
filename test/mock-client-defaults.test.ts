@@ -363,6 +363,15 @@ describe("MockClient defaults — memory.* and tribal.*", () => {
   });
 });
 
+describe("MockClient defaults — cost.*", () => {
+  test("costWhy is the empty arm", async () => {
+    const out = await c.costWhy({ target: "x" });
+    expect(out.empty).toBe(true);
+    expect(out.context).toEqual([]);
+    expect(out.range.fromDay).toBe("1970-01-01");
+  });
+});
+
 describe("MockClient defaults — people.*", () => {
   test("an unknown person is null", async () => {
     expect(await c.peopleGet("p1")).toBeNull();

@@ -34,6 +34,7 @@ import type {
   BriefingStatusResult,
 } from "./briefing.js";
 import type { ConsentHistoryPage, ConsentHistoryParams } from "./consent-history.js";
+import type { CostWhyParams, CostWhyResult } from "./cost.js";
 import type { EgressAppended } from "./egress-feed.js";
 import type { FlagsListParams, FlagsListResult, FlagsShowResult } from "./flags.js";
 import type { IacDriftLatestResult } from "./iac.js";
@@ -247,6 +248,8 @@ export type MockClientFixtures = {
   memoryList?: MemoryListResult;
   /** Default: no clusters. */
   tribalList?: TribalListResult;
+  /** Default: the empty arm, both windows on 1970-01-01. */
+  costWhy?: CostWhyResult;
   /** Default: no registries. */
   registryList?: RegistryListResult;
   /** Default: no results and no errors. */
@@ -751,6 +754,13 @@ export class MockClient implements NimbusClientLike {
 
   tribalList(_params?: TribalListParams): Promise<TribalListResult> {
     return Promise.resolve(this.fixtures.tribalList ?? []);
+  }
+
+  costWhy(_params: CostWhyParams): Promise<CostWhyResult> {
+    const day = { fromDay: "1970-01-01", toDay: "1970-01-01", label: "" };
+    return Promise.resolve(
+      this.fixtures.costWhy ?? { empty: true, range: day, previous: day, context: [] },
+    );
   }
 
   registryList(): Promise<RegistryListResult> {
