@@ -132,14 +132,12 @@ see `CLAUDE.md`.
 
 ## 4. Promoting a gateway agent onto this surface
 
-Not "adding a tenth agent". The gateway already serves **17** kinds plus
-`agents.whyPeek` (`AGENTS_RPC_HANDLERS` in `Nimbus/packages/gateway/src/ipc/agents-rpc.ts`)
-and this client wraps **9**. Of the other eight, `glossary`, `decisions` and
-`ownership` have been in the sdk's `AGENT_NAMES` since sdk 2.0.0, so step 1 below is
-already done for them; `premortem`, `negotiate`, `changelog`, `standup` and `oncall`
-are not in it. So the first question is always *is it already in `AGENT_NAMES`?* That
-list is the set of brief shapes the sdk models, not the gateway's roster, so the answer
-can be no for an agent that ships.
+The gateway serves **19** brief kinds plus `agents.whyPeek` (`AGENTS_RPC_HANDLERS` in
+`Nimbus/packages/gateway/src/ipc/agents-rpc.ts`), and since sdk 4.0.0 this client wraps
+all **18** the sdk's `AGENT_NAMES` models; the gateway's `security` brief is the one not
+in it. So the first question for a new agent is always
+*is it already in `AGENT_NAMES`?* That list is the set of brief shapes the sdk models, not
+the gateway's roster, so the answer can be no for an agent that ships.
 
 The sdk owns **four** SSoTs, not three, and the fourth is the one that bites:
 

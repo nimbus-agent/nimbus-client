@@ -40,17 +40,20 @@ this file to make the test pass.
 
 ## `agent-briefs.json`
 
-Golden `<agent>.briefReady` payloads for the nine agents this client implements
+Golden `<agent>.briefReady` payloads for the eighteen agents this client implements
 (`SUPPORTED_AGENT_NAMES` in `src/agents.ts`), consumed by
-`test/agents-conformance.test.ts`.
+`test/agents-conformance.test.ts` and `test/agents-dispatch.test.ts`.
 
-- Regenerated: 2026-07-24 — added the ninth agent `why` (why-lens step 2). The
-  generator now includes a `why` entry in its `PARAMS`; the `why` brief's subject
-  resolves to `null` here because the generator runs against an empty in-memory
-  index with no `[[filesystem.roots]]`, which is the expected degraded shape.
-- Captured (prior 8): 2026-07-22
-- Gateway source: `nimbus-agent/Nimbus` `main` @ `f6d516a5` (#825) — the commit
-  that adds `why` to `scripts/gen-agent-brief-fixtures.ts`.
+- Regenerated: 2026-12-14 — added the nine agents of SDK 4.0.0's roster (`ownership`,
+  `decisions`, `glossary`, `changelog`, `premortem`, `oncall`, `standup`, `negotiate`,
+  `excellence`). The generator now seeds what `oncall` (an active incident), `standup` and
+  `negotiate` (a resolvable person) and `premortem` (an epic) need to emit a brief rather than
+  refuse; the other briefs show the empty-index degraded shape (e.g. the `why` subject is `null`
+  with no `[[filesystem.roots]]`).
+- Gateway source: `nimbus-agent/Nimbus` `main` @ `230b75f52` — the commit whose
+  `scripts/gen-agent-brief-fixtures.ts` covers all 18 agents.
+- Previously regenerated 2026-07-24 (`why`, at `f6d516a5`) and captured 2026-07-22 (the first
+  eight).
 - Method: `dispatchAgentsRpc` → `emitBriefWithSynthesis`, driven against an in-memory
   index, so the shape comes from gateway code rather than from hand-authoring.
 
@@ -60,9 +63,11 @@ Golden `<agent>.briefReady` payloads for the nine agents this client implements
 # from the root of a Nimbus checkout on current main
 bun run scripts/gen-agent-brief-fixtures.ts > agent-briefs.json
 cp agent-briefs.json ../nimbus-client/test/fixtures/agent-briefs.json
+# then, from nimbus-client: whitespace only, so `bun run lint` passes
+bunx biome format --write test/fixtures/agent-briefs.json
 ```
 
-The generator emits exactly the agents in its `PARAMS` table (today the same nine), and
+The generator emits exactly the agents in its `PARAMS` table (today the same eighteen), and
 the conformance test requires the fixture's keys to equal `SUPPORTED_AGENT_NAMES`. So
 exposing another agent here means adding it to that `PARAMS` table in Nimbus as well.
 

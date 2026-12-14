@@ -1,13 +1,22 @@
 import type {
   BriefFor,
   CatchupBrief,
+  ChangelogBrief,
   ConflictBrief,
+  DecisionsBrief,
+  ExcellenceBrief,
   ExpertBrief,
   GhostBrief,
+  GlossaryBrief,
   HuddleBrief,
   ImpactBrief,
   JanitorBrief,
+  NegotiateBrief,
+  OncallBrief,
+  OwnershipBrief,
   PreflightBrief,
+  PremortemBrief,
+  StandupBrief,
   WhyBrief,
   WhyPeek,
 } from "@nimbus-dev/sdk";
@@ -15,13 +24,22 @@ import type {
 import type {
   AgentBriefEvent,
   CatchupParams,
+  ChangelogParams,
   ConflictsParams,
+  DecisionsParams,
+  ExcellenceParams,
   ExpertParams,
   GhostParams,
+  GlossaryParams,
   HuddleParams,
   ImpactParams,
   JanitorParams,
+  NegotiateParams,
+  OncallParams,
+  OwnershipParams,
   PreflightParams,
+  PremortemParams,
+  StandupParams,
   SupportedAgentName,
   WhyParams,
 } from "./agents.js";
@@ -334,6 +352,15 @@ export type MockClientFixtures = {
     janitor: JanitorBrief;
     preflight: PreflightBrief;
     why: WhyBrief;
+    ownership: OwnershipBrief;
+    decisions: DecisionsBrief;
+    glossary: GlossaryBrief;
+    changelog: ChangelogBrief;
+    premortem: PremortemBrief;
+    oncall: OncallBrief;
+    standup: StandupBrief;
+    negotiate: NegotiateBrief;
+    excellence: ExcellenceBrief;
   }>;
   whyPeek?: WhyPeek;
 };
@@ -445,6 +472,33 @@ export class MockClient implements NimbusClientLike {
   }
   async agentsWhy(_p: WhyParams): Promise<WhyBrief> {
     return this.brief("why");
+  }
+  async agentsOwnership(_p?: OwnershipParams): Promise<OwnershipBrief> {
+    return this.brief("ownership");
+  }
+  async agentsDecisions(_p?: DecisionsParams): Promise<DecisionsBrief> {
+    return this.brief("decisions");
+  }
+  async agentsGlossary(_p?: GlossaryParams): Promise<GlossaryBrief> {
+    return this.brief("glossary");
+  }
+  async agentsChangelog(_p?: ChangelogParams): Promise<ChangelogBrief> {
+    return this.brief("changelog");
+  }
+  async agentsPremortem(_p: PremortemParams): Promise<PremortemBrief> {
+    return this.brief("premortem");
+  }
+  async agentsOncall(_p?: OncallParams): Promise<OncallBrief> {
+    return this.brief("oncall");
+  }
+  async agentsStandup(_p?: StandupParams): Promise<StandupBrief> {
+    return this.brief("standup");
+  }
+  async agentsNegotiate(_p?: NegotiateParams): Promise<NegotiateBrief> {
+    return this.brief("negotiate");
+  }
+  async agentsExcellence(_p?: ExcellenceParams): Promise<ExcellenceBrief> {
+    return this.brief("excellence");
   }
   agentsWhyPeek(_p: WhyParams): Promise<WhyPeek> {
     if (this.fixtures.whyPeek === undefined) {

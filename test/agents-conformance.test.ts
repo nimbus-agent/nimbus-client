@@ -31,23 +31,13 @@ describe("agents.* briefReady conformance", () => {
   });
 
   test("agents the SDK knows but this client does not implement are named, not silent", () => {
-    // SDK 2.0.0 added `decisions`, `glossary` and `ownership`, and SDK 4.0.0 `changelog`,
-    // `excellence`, `negotiate`, `oncall`, `premortem` and `standup`; this client has no method for
-    // them yet, so they are outside the conformance loop below. Naming them here keeps the gap a
-    // stated fact rather than passing tests that read like full coverage.
+    // SDK 2.0.0 added `decisions`, `glossary` and `ownership`, and SDK 4.0.0 six more; this
+    // client implements all eighteen, so the list is empty. A future SDK name lands
+    // here first, keeping the gap a stated fact rather than passing tests that read like full
+    // coverage.
     const supported = new Set<string>(SUPPORTED_AGENT_NAMES);
     const unimplemented = [...AGENT_NAMES].filter((a) => !supported.has(a)).sort();
-    expect(unimplemented).toEqual([
-      "changelog",
-      "decisions",
-      "excellence",
-      "glossary",
-      "negotiate",
-      "oncall",
-      "ownership",
-      "premortem",
-      "standup",
-    ]);
+    expect(unimplemented).toEqual([]);
   });
 
   for (const agent of SUPPORTED_AGENT_NAMES) {
