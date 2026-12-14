@@ -152,6 +152,33 @@ import {
   validateServicesShow,
 } from "./services.js";
 import {
+  type ShareCallOptions,
+  type ShareCreateParams,
+  type ShareCreateResult,
+  type ShareGetResult,
+  type ShareInboxParams,
+  type ShareInboxResult,
+  type ShareListParams,
+  type ShareListResult,
+  type SharePruneResult,
+  type SharePubkeyResult,
+  type ShareReplayParams,
+  type ShareReplayResult,
+  type ShareVerifyParams,
+  type ShareVerifyResult,
+  shareCallOptions,
+  shareCreateWireParams,
+  shareSourceWireParams,
+  validateShareCreate,
+  validateShareGet,
+  validateShareInbox,
+  validateShareList,
+  validateSharePrune,
+  validateSharePubkey,
+  validateShareReplay,
+  validateShareVerify,
+} from "./share.js";
+import {
   type StandingFiresParams,
   type StandingFiresResult,
   type StandingListResult,
@@ -1598,6 +1625,14 @@ export interface NimbusClientLike {
   memoryList(params?: MemoryListParams): Promise<MemoryListResult>;
   tribalList(params?: TribalListParams): Promise<TribalListResult>;
   costWhy(params: CostWhyParams): Promise<CostWhyResult>;
+  shareCreate(params: ShareCreateParams, opts?: ShareCallOptions): Promise<ShareCreateResult>;
+  shareList(params?: ShareListParams): Promise<ShareListResult>;
+  shareInbox(params?: ShareInboxParams): Promise<ShareInboxResult>;
+  shareGet(contentHash: string): Promise<ShareGetResult>;
+  sharePubkey(): Promise<SharePubkeyResult>;
+  shareVerify(params: ShareVerifyParams, opts?: ShareCallOptions): Promise<ShareVerifyResult>;
+  shareReplay(params: ShareReplayParams, opts?: ShareCallOptions): Promise<ShareReplayResult>;
+  sharePrune(): Promise<SharePruneResult>;
   registryList(): Promise<RegistryListResult>;
   registrySearch(
     params: RegistrySearchParams,
@@ -2526,6 +2561,119 @@ export class NimbusClient implements NimbusClientLike {
   async costWhy(params: CostWhyParams): Promise<CostWhyResult> {
     const raw = await this.ipc.call("cost.why", costWhyWireParams(params));
     return validateCostWhy("cost.why", raw);
+  }
+
+  /**
+   * Create a signed share of a session (`share.create`): its transcript (default) or its tool-call
+   * recipe, redacted (plus any `redact` literals), then put to the owner for consent. **It writes
+   * and delivers:** once approved the gateway signs and persists the share and hands it to the sink
+   * — a `file` sink writes it to the given path on the gateway's machine (YAML for a recipe or a
+   * `.yaml` path), an `http` sink POSTs it to the config-pinned `[share.http_sink]` URL, a `peer`
+   * sink sends it to a federation peer. A denied or unanswered consent **resolves**
+   * `{ status: "rejected" }` (nothing signed or persisted) rather than throwing. `delivered` is
+   * present only for a `peer` sink. No declared kind is needed; refused over the LAN. The call
+   * waits on the consent: pass `{ timeoutMs }` to bound it (`0` disables the timeout).
+   */
+  async shareCreate(
+    params: ShareCreateParams,
+    opts: ShareCallOptions = {},
+  ): Promise<ShareCreateResult> {
+    const raw = await this.ipc.call(
+      "share.create",
+      shareCreateWireParams(params),
+      shareCallOptions(opts),
+    );
+    return validateShareCreate("share.create", raw);
+  }
+
+  /**
+   * The shares this gateway created (`share.list`), newest first, at most 100; expired ones only
+   * with `includeExpired`. Read-only, from the local database.
+   */
+  async shareList(params: ShareListParams = {}): Promise<ShareListResult> {
+    const raw = await this.ipc.call(
+      "share.list",
+      params.includeExpired === undefined ? {} : { includeExpired: params.includeExpired },
+    );
+    return validateShareList("share.list", raw);
+  }
+
+  /**
+   * Shares received from federation peers (`share.inbox`), newest first: the newest 200, or every
+   * one with `all`. Inert artifacts; read-only, from the local database.
+   */
+  async shareInbox(params: ShareInboxParams = {}): Promise<ShareInboxResult> {
+    const raw = await this.ipc.call(
+      "share.inbox",
+      params.all === undefined ? {} : { all: params.all },
+    );
+    return validateShareInbox("share.inbox", raw);
+  }
+
+  /**
+   * One created share by content hash (`share.get`); `{ share: null }` when none has it.
+   * Read-only.
+   */
+  async shareGet(contentHash: string): Promise<ShareGetResult> {
+    const raw = await this.ipc.call("share.get", { contentHash });
+    return validateShareGet("share.get", raw);
+  }
+
+  /**
+   * The share signing public key (`share.pubkey`), base64. **It writes on its first call:** the
+   * gateway creates the Ed25519 keypair and stores it in the Vault. The private key never leaves it.
+   */
+  async sharePubkey(): Promise<SharePubkeyResult> {
+    const raw = await this.ipc.call("share.pubkey", {});
+    return validateSharePubkey("share.pubkey", raw);
+  }
+
+  /**
+   * Verify a share file (`share.verify`): its signature, content hash and expiry, with its declared
+   * origin and an advisory forwarding check. **It reaches outward:** `input` is a URL the gateway
+   * fetches (SSRF-safe) or a path on the gateway's machine it reads; `bytesB64` sends the bytes
+   * instead. Bytes that are not a share resolve a not-ok report rather than throwing. Pass
+   * `{ timeoutMs }` to bound a slow fetch (`0` disables the timeout).
+   */
+  async shareVerify(
+    params: ShareVerifyParams,
+    opts: ShareCallOptions = {},
+  ): Promise<ShareVerifyResult> {
+    const raw = await this.ipc.call(
+      "share.verify",
+      shareSourceWireParams(params),
+      shareCallOptions(opts),
+    );
+    return validateShareVerify("share.verify", raw);
+  }
+
+  /**
+   * Replay a share (`share.replay`): verify it, then re-run its read-only tool calls locally and
+   * compare each step with the original. **It reaches outward:** the steps run against the owner's
+   * credentialed connectors (at most 256; tools outside the read-only allowlist are skipped), and
+   * `input` is fetched or read as in {@link shareVerify}. A share that fails verification is refused
+   * (`ERR_UNVERIFIED_SHARE`) unless `allowUnsigned`. Pass `{ timeoutMs }` to bound it (`0`
+   * disables the timeout).
+   */
+  async shareReplay(
+    params: ShareReplayParams,
+    opts: ShareCallOptions = {},
+  ): Promise<ShareReplayResult> {
+    const raw = await this.ipc.call(
+      "share.replay",
+      shareSourceWireParams(params),
+      shareCallOptions(opts),
+    );
+    return validateShareReplay("share.replay", raw);
+  }
+
+  /**
+   * Delete the expired share records (`share.prune`). **It writes.** Resolves how many were
+   * removed. Refused over the LAN.
+   */
+  async sharePrune(): Promise<SharePruneResult> {
+    const raw = await this.ipc.call("share.prune", {});
+    return validateSharePrune("share.prune", raw);
   }
 
   /**

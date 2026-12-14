@@ -372,6 +372,22 @@ describe("MockClient defaults — cost.*", () => {
   });
 });
 
+describe("MockClient defaults — share.*", () => {
+  test("nothing created, listed, received or removed; not-a-share verify; an empty replay", async () => {
+    expect(await c.shareCreate({ sessionId: "s" })).toEqual({ status: "rejected" });
+    expect(await c.shareList()).toEqual({ shares: [] });
+    expect(await c.shareInbox()).toEqual({ inbox: [] });
+    expect(await c.shareGet("h")).toEqual({ share: null });
+    expect(await c.sharePubkey()).toEqual({ pubkey: "" });
+    expect((await c.shareVerify({ bytesB64: "" })).ok).toBe(false);
+    const r = await c.shareReplay({ input: "x" });
+    expect(r.verify.ok).toBe(true);
+    expect(r.report.steps).toEqual([]);
+    expect(r.report.summary.total).toBe(0);
+    expect(await c.sharePrune()).toEqual({ removed: 0 });
+  });
+});
+
 describe("MockClient defaults — people.*", () => {
   test("an unknown person is null", async () => {
     expect(await c.peopleGet("p1")).toBeNull();

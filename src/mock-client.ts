@@ -154,6 +154,22 @@ import type {
 } from "./security-scan.js";
 import type { ServicesListParams, ServicesListResult, ServicesShowResult } from "./services.js";
 import type {
+  ShareCallOptions,
+  ShareCreateParams,
+  ShareCreateResult,
+  ShareGetResult,
+  ShareInboxParams,
+  ShareInboxResult,
+  ShareListParams,
+  ShareListResult,
+  SharePruneResult,
+  SharePubkeyResult,
+  ShareReplayParams,
+  ShareReplayResult,
+  ShareVerifyParams,
+  ShareVerifyResult,
+} from "./share.js";
+import type {
   StandingFiresParams,
   StandingFiresResult,
   StandingListResult,
@@ -250,6 +266,22 @@ export type MockClientFixtures = {
   tribalList?: TribalListResult;
   /** Default: the empty arm, both windows on 1970-01-01. */
   costWhy?: CostWhyResult;
+  /** Default: rejected (nothing created). */
+  shareCreate?: ShareCreateResult;
+  /** Default: no shares. */
+  shareList?: ShareListResult;
+  /** Default: an empty inbox. */
+  shareInbox?: ShareInboxResult;
+  /** Default: no share has the hash. */
+  shareGet?: ShareGetResult;
+  /** Default: an empty key. */
+  sharePubkey?: SharePubkeyResult;
+  /** Default: not a share file. */
+  shareVerify?: ShareVerifyResult;
+  /** Default: a verified share with no steps. */
+  shareReplay?: ShareReplayResult;
+  /** Default: nothing removed. */
+  sharePrune?: SharePruneResult;
   /** Default: no registries. */
   registryList?: RegistryListResult;
   /** Default: no results and no errors. */
@@ -761,6 +793,70 @@ export class MockClient implements NimbusClientLike {
     return Promise.resolve(
       this.fixtures.costWhy ?? { empty: true, range: day, previous: day, context: [] },
     );
+  }
+
+  shareCreate(_params: ShareCreateParams, _opts?: ShareCallOptions): Promise<ShareCreateResult> {
+    return Promise.resolve(this.fixtures.shareCreate ?? { status: "rejected" });
+  }
+
+  shareList(_params?: ShareListParams): Promise<ShareListResult> {
+    return Promise.resolve(this.fixtures.shareList ?? { shares: [] });
+  }
+
+  shareInbox(_params?: ShareInboxParams): Promise<ShareInboxResult> {
+    return Promise.resolve(this.fixtures.shareInbox ?? { inbox: [] });
+  }
+
+  shareGet(_contentHash: string): Promise<ShareGetResult> {
+    return Promise.resolve(this.fixtures.shareGet ?? { share: null });
+  }
+
+  sharePubkey(): Promise<SharePubkeyResult> {
+    return Promise.resolve(this.fixtures.sharePubkey ?? { pubkey: "" });
+  }
+
+  shareVerify(_params: ShareVerifyParams, _opts?: ShareCallOptions): Promise<ShareVerifyResult> {
+    return Promise.resolve(
+      this.fixtures.shareVerify ?? {
+        ok: false,
+        signatureValid: false,
+        contentHashValid: false,
+        expired: false,
+        errors: ["not a share file"],
+      },
+    );
+  }
+
+  shareReplay(_params: ShareReplayParams, _opts?: ShareCallOptions): Promise<ShareReplayResult> {
+    return Promise.resolve(
+      this.fixtures.shareReplay ?? {
+        verify: {
+          ok: true,
+          signatureValid: true,
+          contentHashValid: true,
+          expired: false,
+          errors: [],
+        },
+        report: {
+          sourceSessionId: "",
+          steps: [],
+          summary: {
+            total: 0,
+            match: 0,
+            diverged: 0,
+            missingConnector: 0,
+            skippedNonRead: 0,
+            skippedInvalidParams: 0,
+            error: 0,
+            capped: 0,
+          },
+        },
+      },
+    );
+  }
+
+  sharePrune(): Promise<SharePruneResult> {
+    return Promise.resolve(this.fixtures.sharePrune ?? { removed: 0 });
   }
 
   registryList(): Promise<RegistryListResult> {
