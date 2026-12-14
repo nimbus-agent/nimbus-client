@@ -278,6 +278,36 @@ describe("securityScan handle", () => {
     ipc.emitClose(new Error("gone"));
     release();
     expect((await (await p).done).items_scanned).toBe(10);
+    expectNoHandlers(ipc);
+  });
+
+  test("timeoutMs reaches the wire only when given, and 0 is forwarded as is", async () => {
+    for (const [timeoutMs, expected] of [
+      [undefined, undefined],
+      [120_000, { timeoutMs: 120_000 }],
+      [0, { timeoutMs: 0 }],
+    ] as const) {
+      const ipc = new FakeIpc();
+      ipc.setResponse("security.scan", { jobId: "secscan_1" });
+      await createSecurityScan(asIpc(ipc), {}, timeoutMs === undefined ? {} : { timeoutMs });
+      expect(ipc.calls[0]?.opts).toEqual(expected);
+      expect("opts" in (ipc.calls[0] ?? {})).toBe(expected !== undefined);
+    }
+  });
+
+  test("extended is sent only when true", async () => {
+    for (const [extended, sent] of [
+      [true, true],
+      [false, false],
+      [undefined, false],
+    ] as const) {
+      const ipc = new FakeIpc();
+      ipc.setResponse("security.scan", { jobId: "secscan_1" });
+      await createSecurityScan(asIpc(ipc), extended === undefined ? {} : { extended });
+      const params = JSON.parse(JSON.stringify(ipc.calls[0]?.params)) as Record<string, unknown>;
+      expect("extended" in params).toBe(sent);
+      if (sent) expect(params["extended"]).toBe(true);
+    }
   });
 
   test("a failed security.scan call rejects and removes every handler", async () => {
