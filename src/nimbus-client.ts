@@ -91,6 +91,7 @@ import {
   validateOncallHandoff,
   validateOncallNow,
 } from "./oncall.js";
+import { type PeopleGetResult, validatePeopleGet } from "./people.js";
 import { ProvingIPCClient } from "./proving-ipc-client.js";
 import { type PrreviewRunParams, type PrreviewRunResult, validatePrreviewRun } from "./prreview.js";
 import {
@@ -1514,6 +1515,7 @@ export interface NimbusClientLike {
   incidentProposals(params: IncidentProposalsParams): Promise<IncidentProposalsResult>;
   oncallNow(params?: OncallNowParams): Promise<OncallNowResult>;
   oncallHandoff(params?: OncallHandoffParams): Promise<OncallHandoffResult>;
+  peopleGet(id: string): Promise<PeopleGetResult>;
   securityScan(
     params?: SecurityScanParams,
     opts?: SecurityScanOptions,
@@ -2228,6 +2230,16 @@ export class NimbusClient implements NimbusClientLike {
   async oncallHandoff(params: OncallHandoffParams = {}): Promise<OncallHandoffResult> {
     const raw = await this.ipc.call("oncall.handoff", oncallHandoffWireParams(params));
     return validateOncallHandoff("oncall.handoff", raw);
+  }
+
+  /**
+   * One person record by id (`people.get`), from the local index. Read-only: no model, no
+   * connector call. Resolves `null` (the gateway's bare `null`, not a wrapper object) when no
+   * person has the id.
+   */
+  async peopleGet(id: string): Promise<PeopleGetResult> {
+    const raw = await this.ipc.call("people.get", { id });
+    return validatePeopleGet("people.get", raw);
   }
 
   /**

@@ -268,6 +268,7 @@ export type {
   OncallSourceAge,
 } from "./oncall.js";
 export { getNimbusPaths, type NimbusPaths } from "./paths.js";
+export type { PeopleGetResult, PersonView } from "./people.js";
 export { ProvingIPCClient, type ProvingIPCClientOptions } from "./proving-ipc-client.js";
 export type {
   PrereviewBrief,

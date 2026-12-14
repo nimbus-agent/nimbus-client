@@ -126,6 +126,7 @@ import type {
   OncallNowParams,
   OncallNowResult,
 } from "./oncall.js";
+import type { PeopleGetResult } from "./people.js";
 import type { PrreviewRunParams, PrreviewRunResult } from "./prreview.js";
 import type {
   SecurityScanHandle,
@@ -204,6 +205,8 @@ export type MockClientFixtures = {
   oncallNow?: OncallNowResult;
   /** Default: an `ok` handoff over a 12-hour window with every section empty, no `records`. */
   oncallHandoff?: OncallHandoffResult;
+  /** Default: `null` (no such person). */
+  peopleGet?: PeopleGetResult;
   /**
    * What {@link MockClient.securityScan}'s `done` resolves. Default: zero items and zero findings
    * under `jobId: "mock-scan"`, with `cancelled` absent.
@@ -612,6 +615,10 @@ export class MockClient implements NimbusClientLike {
         gaps: [],
       },
     );
+  }
+
+  peopleGet(_id: string): Promise<PeopleGetResult> {
+    return Promise.resolve(this.fixtures.peopleGet ?? null);
   }
 
   prreviewRun(params: PrreviewRunParams): Promise<PrreviewRunResult> {

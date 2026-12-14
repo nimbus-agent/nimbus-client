@@ -312,3 +312,9 @@ describe("MockClient defaults — incident.*", () => {
     expect(p.advisory).toBe(false);
   });
 });
+
+describe("MockClient defaults — people.*", () => {
+  test("an unknown person is null", async () => {
+    expect(await c.peopleGet("p1")).toBeNull();
+  });
+});
