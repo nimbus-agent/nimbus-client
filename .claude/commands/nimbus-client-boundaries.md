@@ -28,7 +28,7 @@ several releases, which is the exact failure this section exists to describe.
 | --- | --- | --- |
 | `Nimbus` — **one site**, `packages/cli/package.json` (the root `package.json` pin was removed as unused in `nimbus-agent/Nimbus#1432`) | `^0.19.0` | a caret on `0.x` is minor-locked and **cannot** cross to 0.20; the IPC secrets S3 follow-up moves it |
 | `nimbus-vscode` | `^0.19.0` | 0.20 will not reach it either until its own pin bump |
-| `@nimbus-dev/sdk` (this package's only runtime dep) | `package.json` range `^2.0.0` (the published 0.18.0 still declares `^1.34.0`); floor `1.6.0`, asserted in `scripts/check-package-identity.test.ts` | never `workspace:*`, never add a second runtime dep |
+| `@nimbus-dev/sdk` (this package's only runtime dep) | `package.json` range `^4.0.0`; floor `4.0.0`, asserted in `scripts/check-package-identity.test.ts` | never `workspace:*`, never add a second runtime dep |
 
 Under `0.x` every `feat` is a **minor** bump, and a caret pin cannot cross a minor —
 so publishing a method here is half the job. The follow-up PRs must bump the Nimbus pin

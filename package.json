@@ -41,7 +41,7 @@
     "prepublishOnly": "bun run build && bun run typecheck && bun test"
   },
   "dependencies": {
-    "@nimbus-dev/sdk": "^2.3.0"
+    "@nimbus-dev/sdk": "^4.0.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
