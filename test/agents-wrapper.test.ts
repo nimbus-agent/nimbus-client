@@ -205,6 +205,30 @@ describe("runAgent timeoutMs budget", () => {
     expect(await stateAfter(pending, 250)).toBe("AgentTimeoutError");
   });
 
+  test("a wall-clock jump during the ack does not spend the brief's budget", async () => {
+    const ipc = new FakeIpc();
+    const release = ipc.deferMethod("agents.expert", { sessionId: "expert_clock" });
+    const pending = makeClient(ipc).agentsExpert({ topicOrFile: "x" }, { timeoutMs: 5_000 });
+    pending.catch(() => undefined);
+    const realNow = Date.now;
+    const jumped = realNow() + 60_000;
+    Date.now = () => jumped;
+    try {
+      release();
+      // On the wall clock 60 s have passed; the budget is measured monotonically, so the brief
+      // wait is still armed.
+      expect(await stateAfter(pending, 50)).toBe("still-pending");
+    } finally {
+      Date.now = realNow;
+    }
+    ipc.emit("expert.briefReady", {
+      sessionId: "expert_clock",
+      brief: "# b",
+      findings: expertFindings(),
+    });
+    expect(await pending).toEqual(expertFindings());
+  });
+
   test("a brief buffered before an over-budget ack is still delivered", async () => {
     const ipc = new FakeIpc();
     const release = ipc.deferMethod("agents.expert", { sessionId: "expert_fast" });

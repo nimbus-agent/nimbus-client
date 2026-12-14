@@ -1684,7 +1684,7 @@ export class NimbusClient implements NimbusClientLike {
     // One budget for the ack and the brief together: the ack gets all of it, the brief wait
     // gets what the ack left. `0` disables both — never an immediate AgentTimeoutError.
     const timeoutMs = opts?.timeoutMs ?? DEFAULT_AGENT_TIMEOUT_MS;
-    const startedAt = Date.now();
+    const startedAt = performance.now();
     const buffered: AgentBriefEvent<A>[] = [];
     let sessionId: string | null = null;
     let deliver: ((ev: AgentBriefEvent<A>) => void) | null = null;
@@ -1727,7 +1727,7 @@ export class NimbusClient implements NimbusClientLike {
           return;
         }
         if (timeoutMs <= 0) return;
-        const remaining = timeoutMs - (Date.now() - startedAt);
+        const remaining = timeoutMs - (performance.now() - startedAt);
         if (remaining <= 0) {
           reject(new AgentTimeoutError(agent, sid, timeoutMs));
           return;

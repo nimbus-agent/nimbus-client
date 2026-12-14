@@ -176,12 +176,34 @@ export function parseBriefReady<A extends SupportedAgentName>(
 }
 
 /**
- * A `synthesis` block, read on its real discriminant (`attempted`, a boolean) and otherwise
- * passed through untouched. Anything else is dropped, never a reason to drop the brief: the
- * brief is the answer, the provenance only describes how its markdown was made.
+ * A `synthesis` block, checked arm by arm against the fields `SynthesisProvenance` promises
+ * (`attempted`, then `used`; `reason`, `model`, `remote`, and the optional `violations`,
+ * `detail` and `persona` when present). Unknown keys and an unknown `reason` string pass
+ * through. A block that fails any check is dropped, never a reason to drop the brief: the brief
+ * is the answer, the provenance only describes how its markdown was made.
  */
 function parseSynthesis(v: unknown): SynthesisProvenance | undefined {
-  if (!isRecord(v) || typeof v["attempted"] !== "boolean") return undefined;
+  if (!isRecord(v)) return undefined;
+  const { attempted, used } = v;
+  if (attempted === false) {
+    return typeof v["reason"] === "string" ? (v as SynthesisProvenance) : undefined;
+  }
+  if (attempted !== true) return undefined;
+  if ("persona" in v && v["persona"] !== undefined && !isRecord(v["persona"])) return undefined;
+  if (used === true) {
+    return typeof v["model"] === "string" && typeof v["remote"] === "boolean"
+      ? (v as SynthesisProvenance)
+      : undefined;
+  }
+  if (used !== false || typeof v["reason"] !== "string") return undefined;
+  const violations = v["violations"];
+  if (
+    violations !== undefined &&
+    !(Array.isArray(violations) && violations.every((x) => typeof x === "string"))
+  ) {
+    return undefined;
+  }
+  if (v["detail"] !== undefined && typeof v["detail"] !== "string") return undefined;
   return v as SynthesisProvenance;
 }
 

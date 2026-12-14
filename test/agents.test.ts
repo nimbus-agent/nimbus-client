@@ -92,7 +92,25 @@ describe("briefReady synthesis provenance", () => {
   });
 
   test("a malformed synthesis is dropped and the brief is still delivered", () => {
-    for (const bad of [null, "deterministic", 1, [], {}, { attempted: "yes" }, { used: true }]) {
+    for (const bad of [
+      null,
+      "deterministic",
+      1,
+      [],
+      {},
+      { attempted: "yes" },
+      { used: true },
+      { attempted: false },
+      { attempted: false, reason: 123 },
+      { attempted: true },
+      { attempted: true, used: true, remote: false },
+      { attempted: true, used: true, model: "m", remote: "no" },
+      { attempted: true, used: true, model: "m", remote: false, persona: "x" },
+      { attempted: true, used: false },
+      { attempted: true, used: false, reason: "unchanged", violations: [1] },
+      { attempted: true, used: false, reason: "unchanged", detail: 2 },
+      { attempted: true, used: "maybe", reason: "unchanged" },
+    ]) {
       const ev = parseBriefReady("expert", ready(bad));
       expect(ev).not.toBeNull();
       expect(ev?.ok).toBe(true);
