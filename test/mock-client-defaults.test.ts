@@ -329,3 +329,12 @@ describe("MockClient defaults — briefing.*", () => {
     expect((await c.briefingGet("b1")).run.id).toBe("b1");
   });
 });
+
+describe("MockClient defaults — tour.*", () => {
+  test("the plan is empty", async () => {
+    const p = await c.tourPlan();
+    expect(p.steps).toEqual([]);
+    expect(p.more).toEqual([]);
+    expect(p.skipped).toEqual([]);
+  });
+});

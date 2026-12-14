@@ -128,6 +128,13 @@ import type {
   WorkflowRunStreamParams,
 } from "./stream-events.js";
 import {
+  type TourPlanOptions,
+  type TourPlanParams,
+  type TourPlanResult,
+  tourPlanWireParams,
+  validateTourPlan,
+} from "./tour.js";
+import {
   validateAgentInvoke,
   validateAgentSession,
   validateAuditList,
@@ -1527,6 +1534,7 @@ export interface NimbusClientLike {
   incidentProposals(params: IncidentProposalsParams): Promise<IncidentProposalsResult>;
   oncallNow(params?: OncallNowParams): Promise<OncallNowResult>;
   oncallHandoff(params?: OncallHandoffParams): Promise<OncallHandoffResult>;
+  tourPlan(params?: TourPlanParams, opts?: TourPlanOptions): Promise<TourPlanResult>;
   briefingLatest(): Promise<BriefingLatestResult>;
   briefingList(params?: BriefingListParams): Promise<BriefingListResult>;
   briefingGet(id: string): Promise<BriefingGetResult>;
@@ -2246,6 +2254,22 @@ export class NimbusClient implements NimbusClientLike {
   async oncallHandoff(params: OncallHandoffParams = {}): Promise<OncallHandoffResult> {
     const raw = await this.ipc.call("oncall.handoff", oncallHandoffWireParams(params));
     return validateOncallHandoff("oncall.handoff", raw);
+  }
+
+  /**
+   * The `nimbus wow` guided tour plan over the local index (`tour.plan`). Writes nothing and
+   * reaches no model, but **may run `git config`** (a local subprocess) to resolve who "me" is for
+   * the `standup` step. `steps` is an integer 1 to 6 (default 3); a value outside is refused, not
+   * clamped. `opts.timeoutMs` overrides the connection's request timeout for this call (`0`
+   * disables it).
+   */
+  async tourPlan(params: TourPlanParams = {}, opts: TourPlanOptions = {}): Promise<TourPlanResult> {
+    const raw = await this.ipc.call(
+      "tour.plan",
+      tourPlanWireParams(params),
+      opts.timeoutMs === undefined ? undefined : { timeoutMs: opts.timeoutMs },
+    );
+    return validateTourPlan("tour.plan", raw);
   }
 
   /**

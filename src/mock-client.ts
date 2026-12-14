@@ -151,6 +151,7 @@ import type {
   WorkflowRunStreamHandle,
   WorkflowRunStreamParams,
 } from "./stream-events.js";
+import type { TourPlanOptions, TourPlanParams, TourPlanResult } from "./tour.js";
 
 export type MockClientFixtures = {
   items?: IndexedItem[];
@@ -212,6 +213,8 @@ export type MockClientFixtures = {
   oncallNow?: OncallNowResult;
   /** Default: an `ok` handoff over a 12-hour window with every section empty, no `records`. */
   oncallHandoff?: OncallHandoffResult;
+  /** Default: an empty plan. */
+  tourPlan?: TourPlanResult;
   /** Default: `{ run: null }`. */
   briefingLatest?: BriefingLatestResult;
   /** Default: no runs. */
@@ -630,6 +633,10 @@ export class MockClient implements NimbusClientLike {
         gaps: [],
       },
     );
+  }
+
+  tourPlan(_params?: TourPlanParams, _opts?: TourPlanOptions): Promise<TourPlanResult> {
+    return Promise.resolve(this.fixtures.tourPlan ?? { steps: [], more: [], skipped: [], t0: 0 });
   }
 
   briefingLatest(): Promise<BriefingLatestResult> {

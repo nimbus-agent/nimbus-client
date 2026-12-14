@@ -340,4 +340,12 @@ export type {
   WorkflowRunStreamHandle,
   WorkflowRunStreamParams,
 } from "./stream-events.js";
+export type {
+  TourPlanOptions,
+  TourPlanParams,
+  TourPlanResult,
+  TourSkip,
+  TourStep,
+  TourStepKind,
+} from "./tour.js";
 export { IpcResponseError } from "./validate.js";
