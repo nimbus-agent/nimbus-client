@@ -2,6 +2,18 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.25.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.24.1...client-v0.25.0) (2026-12-14)
+
+
+### Features
+
+* approvals, registry, standing, memory, tribal, cost and share ([#125](https://github.com/nimbus-agent/nimbus-client/issues/125)) ([d6900f2](https://github.com/nimbus-agent/nimbus-client/commit/d6900f24b7742a9f1300e249154279939a407c99))
+* on-call and incident reads ([#123](https://github.com/nimbus-agent/nimbus-client/issues/123)) ([8cd7124](https://github.com/nimbus-agent/nimbus-client/commit/8cd7124a663f2f9f4d8db8883dfc573861339369))
+* peopleGet, the briefing reads and tourPlan ([#124](https://github.com/nimbus-agent/nimbus-client/issues/124)) ([2afeb10](https://github.com/nimbus-agent/nimbus-client/commit/2afeb10885377b9692bb158b5e324fb5985ad67b))
+* per-call timeouts, deploy preflight's risk and six gaps, brief synthesis provenance ([#120](https://github.com/nimbus-agent/nimbus-client/issues/120)) ([ef383ca](https://github.com/nimbus-agent/nimbus-client/commit/ef383ca0aa92cbdde99792d2a7f4100b23a0daf2))
+* prreviewRun, iacDriftLatest and a securityScan handle ([#122](https://github.com/nimbus-agent/nimbus-client/issues/122)) ([7dc1471](https://github.com/nimbus-agent/nimbus-client/commit/7dc14716a58e52ab85a0c8d03d635a4df16678f5))
+* servicesList, servicesShow, flagsList and flagsShow ([#121](https://github.com/nimbus-agent/nimbus-client/issues/121)) ([d304ee8](https://github.com/nimbus-agent/nimbus-client/commit/d304ee8c87cdcb48a796f436781615d5928806a5))
+
 ## [0.24.1](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.24.0...client-v0.24.1) (2026-12-07)
 
 
