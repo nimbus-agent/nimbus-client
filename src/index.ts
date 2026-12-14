@@ -42,6 +42,22 @@ export {
   type WhyParams,
 } from "./agents.js";
 export type {
+  BriefingCounts,
+  BriefingDeadlines,
+  BriefingFiredBy,
+  BriefingGetResult,
+  BriefingLatestResult,
+  BriefingListParams,
+  BriefingListResult,
+  BriefingRun,
+  BriefingRunStatus,
+  BriefingRunSummary,
+  BriefingSourceService,
+  BriefingSourceStatus,
+  BriefingStatusResult,
+  BriefingToastOutcome,
+} from "./briefing.js";
+export type {
   ConsentDecision,
   ConsentDecisionStatus,
   ConsentHistoryPage,
@@ -268,6 +284,7 @@ export type {
   OncallSourceAge,
 } from "./oncall.js";
 export { getNimbusPaths, type NimbusPaths } from "./paths.js";
+export type { PeopleGetResult, PersonView } from "./people.js";
 export { ProvingIPCClient, type ProvingIPCClientOptions } from "./proving-ipc-client.js";
 export type {
   PrereviewBrief,
@@ -323,4 +340,12 @@ export type {
   WorkflowRunStreamHandle,
   WorkflowRunStreamParams,
 } from "./stream-events.js";
+export type {
+  TourPlanOptions,
+  TourPlanParams,
+  TourPlanResult,
+  TourSkip,
+  TourStep,
+  TourStepKind,
+} from "./tour.js";
 export { IpcResponseError } from "./validate.js";

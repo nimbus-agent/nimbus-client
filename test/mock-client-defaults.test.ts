@@ -312,3 +312,29 @@ describe("MockClient defaults — incident.*", () => {
     expect(p.advisory).toBe(false);
   });
 });
+
+describe("MockClient defaults — people.*", () => {
+  test("an unknown person is null", async () => {
+    expect(await c.peopleGet("p1")).toBeNull();
+  });
+});
+
+describe("MockClient defaults — briefing.*", () => {
+  test("no run yet, an empty list, a disabled status, and get echoes the id", async () => {
+    expect((await c.briefingLatest()).run).toBeNull();
+    expect((await c.briefingList()).runs).toEqual([]);
+    const s = await c.briefingStatus();
+    expect(s.enabled).toBe(false);
+    expect(s.lastRun).toBeNull();
+    expect((await c.briefingGet("b1")).run.id).toBe("b1");
+  });
+});
+
+describe("MockClient defaults — tour.*", () => {
+  test("the plan is empty", async () => {
+    const p = await c.tourPlan();
+    expect(p.steps).toEqual([]);
+    expect(p.more).toEqual([]);
+    expect(p.skipped).toEqual([]);
+  });
+});

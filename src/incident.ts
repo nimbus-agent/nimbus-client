@@ -32,8 +32,8 @@ import {
   strictOptStr,
 } from "./validate.js";
 
-/** Which trigger service a record came from. */
-export type IncidentSource = "pagerduty" | "jsm" | "sentry" | "data_quality";
+/** The five trigger services a record can come from (the gateway's `TriggerService`). */
+export type IncidentSource = "pagerduty" | "jira" | "sentry" | "montecarlo" | "bigeye";
 
 /** Parameters for {@link NimbusClient.incidentList}. */
 export type IncidentListParams = {
@@ -41,8 +41,11 @@ export type IncidentListParams = {
   open?: boolean;
   /** A service id. Non-empty, at most 128 characters. */
   service?: string;
-  /** The trigger service; any other value is refused. */
-  source?: IncidentSource | (string & {});
+  /**
+   * The trigger service: `pagerduty`, `jira`, `sentry`, `montecarlo` or `bigeye`. The gateway
+   * refuses any other value with `-32602`, so the type is closed and the compiler catches one.
+   */
+  source?: IncidentSource;
   /** 1 to 200; the gateway defaults to 50. */
   limit?: number;
   /** `true` also answers the open cascade `groups`. */

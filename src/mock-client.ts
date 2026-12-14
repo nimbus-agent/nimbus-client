@@ -25,6 +25,13 @@ import type {
   SupportedAgentName,
   WhyParams,
 } from "./agents.js";
+import type {
+  BriefingGetResult,
+  BriefingLatestResult,
+  BriefingListParams,
+  BriefingListResult,
+  BriefingStatusResult,
+} from "./briefing.js";
 import type { ConsentHistoryPage, ConsentHistoryParams } from "./consent-history.js";
 import type { EgressAppended } from "./egress-feed.js";
 import type { FlagsListParams, FlagsListResult, FlagsShowResult } from "./flags.js";
@@ -126,6 +133,7 @@ import type {
   OncallNowParams,
   OncallNowResult,
 } from "./oncall.js";
+import type { PeopleGetResult } from "./people.js";
 import type { PrreviewRunParams, PrreviewRunResult } from "./prreview.js";
 import type {
   SecurityScanHandle,
@@ -143,6 +151,7 @@ import type {
   WorkflowRunStreamHandle,
   WorkflowRunStreamParams,
 } from "./stream-events.js";
+import type { TourPlanOptions, TourPlanParams, TourPlanResult } from "./tour.js";
 
 export type MockClientFixtures = {
   items?: IndexedItem[];
@@ -204,6 +213,18 @@ export type MockClientFixtures = {
   oncallNow?: OncallNowResult;
   /** Default: an `ok` handoff over a 12-hour window with every section empty, no `records`. */
   oncallHandoff?: OncallHandoffResult;
+  /** Default: an empty plan. */
+  tourPlan?: TourPlanResult;
+  /** Default: `{ run: null }`. */
+  briefingLatest?: BriefingLatestResult;
+  /** Default: no runs. */
+  briefingList?: BriefingListResult;
+  /** Default: an empty manual `ok` run carrying the requested id. */
+  briefingGet?: BriefingGetResult;
+  /** Default: briefing disabled, nothing scheduled, no runs or sources. */
+  briefingStatus?: BriefingStatusResult;
+  /** Default: `null` (no such person). */
+  peopleGet?: PeopleGetResult;
   /**
    * What {@link MockClient.securityScan}'s `done` resolves. Default: zero items and zero findings
    * under `jobId: "mock-scan"`, with `cancelled` absent.
@@ -612,6 +633,66 @@ export class MockClient implements NimbusClientLike {
         gaps: [],
       },
     );
+  }
+
+  tourPlan(_params?: TourPlanParams, _opts?: TourPlanOptions): Promise<TourPlanResult> {
+    return Promise.resolve(this.fixtures.tourPlan ?? { steps: [], more: [], skipped: [], t0: 0 });
+  }
+
+  briefingLatest(): Promise<BriefingLatestResult> {
+    return Promise.resolve(this.fixtures.briefingLatest ?? { run: null });
+  }
+
+  briefingList(_params?: BriefingListParams): Promise<BriefingListResult> {
+    return Promise.resolve(this.fixtures.briefingList ?? { runs: [] });
+  }
+
+  briefingGet(id: string): Promise<BriefingGetResult> {
+    return Promise.resolve(
+      this.fixtures.briefingGet ?? {
+        run: {
+          id,
+          firedAt: 0,
+          firedBy: "manual",
+          status: "ok",
+          headline: "",
+          counts: null,
+          toastOutcome: null,
+          slotAt: null,
+          errorMsg: null,
+          markdown: null,
+        },
+      },
+    );
+  }
+
+  briefingStatus(): Promise<BriefingStatusResult> {
+    return Promise.resolve(
+      this.fixtures.briefingStatus ?? {
+        enabled: false,
+        schedule: "",
+        tz: "UTC",
+        sections: [],
+        retentionDays: 0,
+        nextFireMs: null,
+        lastRun: null,
+        deadlines: {
+          enabled: false,
+          leadHours: 0,
+          quietHours: 0,
+          lastScanMs: null,
+          lastCandidateCount: null,
+          lastNoticeCount: null,
+        },
+        sources: [],
+        toastDelivers: false,
+        demo: false,
+      },
+    );
+  }
+
+  peopleGet(_id: string): Promise<PeopleGetResult> {
+    return Promise.resolve(this.fixtures.peopleGet ?? null);
   }
 
   prreviewRun(params: PrreviewRunParams): Promise<PrreviewRunResult> {

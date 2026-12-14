@@ -34,6 +34,18 @@ import {
 } from "./agents.js";
 import { createAskStream } from "./ask-stream.js";
 import {
+  type BriefingGetResult,
+  type BriefingLatestResult,
+  type BriefingListParams,
+  type BriefingListResult,
+  type BriefingStatusResult,
+  briefingListWireParams,
+  validateBriefingGet,
+  validateBriefingLatest,
+  validateBriefingList,
+  validateBriefingStatus,
+} from "./briefing.js";
+import {
   type ConsentHistoryPage,
   type ConsentHistoryParams,
   consentHistoryWireParams,
@@ -91,6 +103,7 @@ import {
   validateOncallHandoff,
   validateOncallNow,
 } from "./oncall.js";
+import { type PeopleGetResult, validatePeopleGet } from "./people.js";
 import { ProvingIPCClient } from "./proving-ipc-client.js";
 import { type PrreviewRunParams, type PrreviewRunResult, validatePrreviewRun } from "./prreview.js";
 import {
@@ -114,6 +127,13 @@ import type {
   WorkflowRunStreamHandle,
   WorkflowRunStreamParams,
 } from "./stream-events.js";
+import {
+  type TourPlanOptions,
+  type TourPlanParams,
+  type TourPlanResult,
+  tourPlanWireParams,
+  validateTourPlan,
+} from "./tour.js";
 import {
   validateAgentInvoke,
   validateAgentSession,
@@ -1514,6 +1534,12 @@ export interface NimbusClientLike {
   incidentProposals(params: IncidentProposalsParams): Promise<IncidentProposalsResult>;
   oncallNow(params?: OncallNowParams): Promise<OncallNowResult>;
   oncallHandoff(params?: OncallHandoffParams): Promise<OncallHandoffResult>;
+  tourPlan(params?: TourPlanParams, opts?: TourPlanOptions): Promise<TourPlanResult>;
+  briefingLatest(): Promise<BriefingLatestResult>;
+  briefingList(params?: BriefingListParams): Promise<BriefingListResult>;
+  briefingGet(id: string): Promise<BriefingGetResult>;
+  briefingStatus(): Promise<BriefingStatusResult>;
+  peopleGet(id: string): Promise<PeopleGetResult>;
   securityScan(
     params?: SecurityScanParams,
     opts?: SecurityScanOptions,
@@ -2228,6 +2254,69 @@ export class NimbusClient implements NimbusClientLike {
   async oncallHandoff(params: OncallHandoffParams = {}): Promise<OncallHandoffResult> {
     const raw = await this.ipc.call("oncall.handoff", oncallHandoffWireParams(params));
     return validateOncallHandoff("oncall.handoff", raw);
+  }
+
+  /**
+   * The `nimbus wow` guided tour plan over the local index (`tour.plan`). Writes nothing and
+   * reaches no model, but **may run `git config`** (a local subprocess) to resolve who "me" is for
+   * the `standup` step. `steps` is an integer 1 to 6 (default 3); a value outside is refused, not
+   * clamped. `opts.timeoutMs` overrides the connection's request timeout for this call (`0`
+   * disables it).
+   */
+  async tourPlan(params: TourPlanParams = {}, opts: TourPlanOptions = {}): Promise<TourPlanResult> {
+    const raw = await this.ipc.call(
+      "tour.plan",
+      tourPlanWireParams(params),
+      opts.timeoutMs === undefined ? undefined : { timeoutMs: opts.timeoutMs },
+    );
+    return validateTourPlan("tour.plan", raw);
+  }
+
+  /**
+   * The newest successful briefing run with its Markdown (`briefing.latest`); `run` is `null`
+   * when none has succeeded. Read-only, from the briefing store: no model, no connector call, and
+   * it composes nothing (`briefing.runNow` is CLI-only and is not exposed).
+   */
+  async briefingLatest(): Promise<BriefingLatestResult> {
+    const raw = await this.ipc.call("briefing.latest", {});
+    return validateBriefingLatest("briefing.latest", raw);
+  }
+
+  /**
+   * Stored briefing runs, newest first and without their Markdown (`briefing.list`). `limit` is an
+   * integer 1 to 100 (default 20); anything else is refused. Read-only.
+   */
+  async briefingList(params: BriefingListParams = {}): Promise<BriefingListResult> {
+    const raw = await this.ipc.call("briefing.list", briefingListWireParams(params));
+    return validateBriefingList("briefing.list", raw);
+  }
+
+  /**
+   * One stored briefing run with its Markdown (`briefing.get`). Read-only. An unknown id is
+   * refused with `ERR_BRIEFING_NOT_FOUND` (-32602), not answered `null`.
+   */
+  async briefingGet(id: string): Promise<BriefingGetResult> {
+    const raw = await this.ipc.call("briefing.get", { id });
+    return validateBriefingGet("briefing.get", raw);
+  }
+
+  /**
+   * The briefing's configuration echo, next fire time, last run, deadline-scan state and the
+   * services behind each section (`briefing.status`). Read-only.
+   */
+  async briefingStatus(): Promise<BriefingStatusResult> {
+    const raw = await this.ipc.call("briefing.status", {});
+    return validateBriefingStatus("briefing.status", raw);
+  }
+
+  /**
+   * One person record by id (`people.get`), from the local index. Read-only: no model, no
+   * connector call. Resolves `null` (the gateway's bare `null`, not a wrapper object) when no
+   * person has the id.
+   */
+  async peopleGet(id: string): Promise<PeopleGetResult> {
+    const raw = await this.ipc.call("people.get", { id });
+    return validatePeopleGet("people.get", raw);
   }
 
   /**
