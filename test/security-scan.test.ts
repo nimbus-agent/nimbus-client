@@ -218,7 +218,8 @@ describe("securityScan handle", () => {
     const h = await createSecurityScan(asIpc(ipc));
     ipc.emit("security.scanProgress", { jobId: "secscan_1", scanned: 1, total: 1 });
     ipc.emit("security.scanDone", done());
-    await h.done;
+    expect((await h.done).jobId).toBe("secscan_1");
+    expectNoHandlers(ipc);
   });
 
   test("scanError rejects with SecurityScanError carrying code, and removes every handler", async () => {

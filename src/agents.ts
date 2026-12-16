@@ -249,9 +249,8 @@ export class AgentTimeoutError extends Error {
   readonly sessionId: string;
   constructor(agent: AgentName, sessionId: string, timeoutMs: number) {
     // `""`: the acknowledgement itself ran out of the budget, so there is no session to name.
-    super(
-      `agents.${agent} did not report within ${timeoutMs}ms${sessionId === "" ? "" : ` (${sessionId})`}`,
-    );
+    const sessionSuffix = sessionId === "" ? "" : ` (${sessionId})`;
+    super(`agents.${agent} did not report within ${timeoutMs}ms${sessionSuffix}`);
     this.name = "AgentTimeoutError";
     this.agent = agent;
     this.sessionId = sessionId;
@@ -288,6 +287,16 @@ export function parseBriefReady<A extends SupportedAgentName>(
  * through. A block that fails any check is dropped, never a reason to drop the brief: the brief
  * is the answer, the provenance only describes how its markdown was made.
  */
+function isOptionalStringArray(v: unknown): boolean {
+  return v === undefined || (Array.isArray(v) && v.every((x) => typeof x === "string"));
+}
+
+function isValidDiscardedSynthesis(v: Record<string, unknown>): boolean {
+  if (v["used"] !== false || typeof v["reason"] !== "string") return false;
+  if (!isOptionalStringArray(v["violations"])) return false;
+  return v["detail"] === undefined || typeof v["detail"] === "string";
+}
+
 function parseSynthesis(v: unknown): SynthesisProvenance | undefined {
   if (!isRecord(v)) return undefined;
   const { attempted, used } = v;
@@ -301,16 +310,7 @@ function parseSynthesis(v: unknown): SynthesisProvenance | undefined {
       ? (v as SynthesisProvenance)
       : undefined;
   }
-  if (used !== false || typeof v["reason"] !== "string") return undefined;
-  const violations = v["violations"];
-  if (
-    violations !== undefined &&
-    !(Array.isArray(violations) && violations.every((x) => typeof x === "string"))
-  ) {
-    return undefined;
-  }
-  if (v["detail"] !== undefined && typeof v["detail"] !== "string") return undefined;
-  return v as SynthesisProvenance;
+  return isValidDiscardedSynthesis(v) ? (v as SynthesisProvenance) : undefined;
 }
 
 /** Narrow a `<agent>.briefError` payload, or null if it is malformed. */
