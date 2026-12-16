@@ -204,7 +204,9 @@ export type SharePubkeyResult = {
 export type ShareSource = { input: string; bytesB64?: never } | { bytesB64: string; input?: never };
 
 /** Parameters for {@link NimbusClient.shareVerify}. */
-export type ShareVerifyParams = ShareSource;
+export type ShareVerifyParams =
+  | { input: string; bytesB64?: never }
+  | { bytesB64: string; input?: never };
 
 /** Result of {@link NimbusClient.shareVerify}. Unknown keys pass through. */
 export type ShareVerifyResult = {

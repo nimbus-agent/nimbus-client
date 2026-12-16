@@ -281,7 +281,7 @@ export async function createSecurityScan(
       settle();
       return;
     }
-    void Promise.allSettled([...inflight]).then(settle);
+    void Promise.allSettled(inflight).then(settle);
   };
 
   const finishError = (payload: unknown, id: string): void => {
