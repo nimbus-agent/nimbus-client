@@ -57,6 +57,10 @@ import type { EgressAppended } from "./egress-feed.js";
 import type { FlagsListParams, FlagsListResult, FlagsShowResult } from "./flags.js";
 import type { IacDriftLatestResult } from "./iac.js";
 import type {
+  IncidentAdvisoryResult,
+  IncidentDebtOptions,
+  IncidentDebtParams,
+  IncidentDebtResult,
   IncidentFindingsParams,
   IncidentFindingsResult,
   IncidentGetResult,
@@ -146,6 +150,7 @@ import type {
   WorkflowRunParams,
   WorkflowRunResult,
   WorkflowSaveParams,
+  WorkflowScheduleListResult,
 } from "./nimbus-client.js";
 import { NO_EGRESS_COVERAGE } from "./nimbus-client.js";
 import type {
@@ -262,6 +267,10 @@ export type MockClientFixtures = {
   incidentFindings?: IncidentFindingsResult;
   /** Default: record `mock`, version 1, advisory off, nothing proposed. */
   incidentProposals?: IncidentProposalsResult;
+  /** Default: advisory off. */
+  incidentAdvisory?: IncidentAdvisoryResult;
+  /** Default: `no_incidents` over the gateway's default window, nothing found. */
+  incidentDebt?: IncidentDebtResult;
   /** Default: `no_data` with no shifts. */
   oncallNow?: OncallNowResult;
   /** Default: an `ok` handoff over a 12-hour window with every section empty, no `records`. */
@@ -336,6 +345,8 @@ export type MockClientFixtures = {
   connectorRemove?: ConnectorRemoveResult;
   connectorReindex?: ConnectorReindexResult;
   workflowList?: WorkflowListResult;
+  /** Default: no schedules. */
+  workflowScheduleList?: WorkflowScheduleListResult;
   workflowListRuns?: WorkflowListRunsResult;
   workflowRun?: WorkflowRunResult;
   /** Chunks replayed by {@link MockClient.workflowRunStream} before its `done` event. */
@@ -728,6 +739,28 @@ export class MockClient implements NimbusClientLike {
 
   incidentFindings(_params?: IncidentFindingsParams): Promise<IncidentFindingsResult> {
     return Promise.resolve(this.fixtures.incidentFindings ?? { findings: [] });
+  }
+
+  incidentAdvisory(): Promise<IncidentAdvisoryResult> {
+    return Promise.resolve(this.fixtures.incidentAdvisory ?? { advisory: false });
+  }
+
+  incidentDebt(
+    _params?: IncidentDebtParams,
+    _opts?: IncidentDebtOptions,
+  ): Promise<IncidentDebtResult> {
+    return Promise.resolve(
+      this.fixtures.incidentDebt ?? {
+        status: "no_incidents",
+        windowDays: 365,
+        untouchedDays: 180,
+        minIncidents: 2,
+        symbols: [],
+        omitted: 0,
+        gaps: [],
+        counts: { incidentsScanned: 0, rootsScanned: 0, filesJudged: 0 },
+      },
+    );
   }
 
   incidentProposals(_params: IncidentProposalsParams): Promise<IncidentProposalsResult> {
@@ -1300,6 +1333,10 @@ export class MockClient implements NimbusClientLike {
 
   workflowList(): Promise<WorkflowListResult> {
     return Promise.resolve(this.fixtures.workflowList ?? { workflows: [] });
+  }
+
+  workflowScheduleList(): Promise<WorkflowScheduleListResult> {
+    return Promise.resolve(this.fixtures.workflowScheduleList ?? { schedules: [] });
   }
 
   workflowSave(_params: WorkflowSaveParams): Promise<{ id: string }> {

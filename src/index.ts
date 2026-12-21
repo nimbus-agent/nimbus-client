@@ -199,7 +199,15 @@ export type {
   IacDriftStatus,
 } from "./iac.js";
 export type {
+  IncidentAdvisoryResult,
   IncidentConfidenceTerm,
+  IncidentDebtGap,
+  IncidentDebtIncident,
+  IncidentDebtOptions,
+  IncidentDebtParams,
+  IncidentDebtResult,
+  IncidentDebtStatus,
+  IncidentDebtSymbol,
   IncidentFindingsParams,
   IncidentFindingsResult,
   IncidentGetResult,
@@ -370,6 +378,8 @@ export {
   type WorkflowRunParams,
   type WorkflowRunResult,
   type WorkflowSaveParams,
+  type WorkflowScheduleEntry,
+  type WorkflowScheduleListResult,
   type WorkflowStepResult,
 } from "./nimbus-client.js";
 export type {
