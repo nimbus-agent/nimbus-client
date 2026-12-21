@@ -1,13 +1,14 @@
 /**
  * The `incident.*` namespace (Nimbus Phase 10 incident records): the incident records the
  * gateway's engine assembled from the local index, their timelines, the radar's findings, and the
- * remediation proposals derived for a record. Only the five reads an editor may call are typed;
- * `assemble`, `investigate`, `remediate`, `dryRun`, `undo`, the advisory switch, the runbooks and
- * `debt` are owner-write or CLI-shaped and are not.
+ * remediation proposals derived for a record, plus the advisory switch's state and the incident
+ * debt scan. Only the seven reads an editor may call are typed; `assemble`, `investigate`,
+ * `remediate`, `dryRun`, `undo`, `advisorySet` and the runbooks are owner-write or CLI-shaped and
+ * are not.
  *
  * Source: `packages/gateway/src/ipc/incident-rpc.ts` (the methods), `incident/incident-store.ts`,
- * `incident/timeline.ts`, `incident/remediation.ts` and `incident/proposals.ts` (the shapes).
- * **All five need a declared kind:** served only to a connection opened with `kind` `cli`, `ui` or
+ * `incident/timeline.ts`, `incident/remediation.ts`, `incident/proposals.ts` and
+ * `debt/debt-types.ts` (the shapes). **All seven need a declared kind:** served only to a connection opened with `kind` `cli`, `ui` or
  * `editor`; any other is refused with `ERR_INCIDENT_FORBIDDEN_CLIENT` before any query, because a
  * record holds titles of items from several services. The whole namespace is refused over the
  * LAN.
@@ -173,6 +174,68 @@ export type IncidentRadarFinding = {
 /** Result of {@link NimbusClient.incidentFindings}. */
 export type IncidentFindingsResult = { findings: IncidentRadarFinding[] };
 
+/** Result of {@link NimbusClient.incidentAdvisory}. */
+export type IncidentAdvisoryResult = {
+  /** `true` while advisory mode is on: `incident.remediate` refuses every proposal. */
+  advisory: boolean;
+};
+
+/** Parameters for {@link NimbusClient.incidentDebt}. Each is an integer; absent keeps the default. */
+export type IncidentDebtParams = {
+  /** Days of incident records to scan, 1 to 3650; the gateway defaults to 365. */
+  since?: number;
+  /** Days a file must have gone untouched, 1 to 3650; the gateway defaults to 180. */
+  untouched?: number;
+  /** The fewest incidents a symbol must be tied to, 1 to 50; the gateway defaults to 2. */
+  minIncidents?: number;
+  /** At most this many symbols, 1 to 200; the gateway defaults to 50. */
+  limit?: number;
+};
+
+/** Options for {@link NimbusClient.incidentDebt}. */
+export type IncidentDebtOptions = {
+  /** Overrides the connection's request timeout for this call (`0` disables it). */
+  timeoutMs?: number;
+};
+
+/** One incident a debt symbol is tied to. */
+export type IncidentDebtIncident = { id: string; title: string; openedAtMs: number };
+
+/** A code symbol tied to several incidents and untouched for a long time. */
+export type IncidentDebtSymbol = {
+  name: string;
+  /** The file, relative to `root`. */
+  file: string;
+  /** A `[[filesystem.roots]]` path on the gateway's machine. */
+  root: string;
+  incidentCount: number;
+  /** `null` when the file was last touched before the oldest commit the capped history read reached. */
+  lastTouchMs: number | null;
+  incidents: IncidentDebtIncident[];
+};
+
+/** A named reason the scan is incomplete or empty. */
+export type IncidentDebtGap = { category: string; detail: string; remediation?: string };
+
+/**
+ * `ok`, `none` (nothing qualified), `no_incidents` (no record in the window) or `no_roots` (no
+ * git-aware root configured). An unknown member is kept as a string.
+ */
+export type IncidentDebtStatus = "ok" | "none" | "no_incidents" | "no_roots" | (string & {});
+
+/** Result of {@link NimbusClient.incidentDebt}. Unknown keys pass through. */
+export type IncidentDebtResult = {
+  status: IncidentDebtStatus;
+  windowDays: number;
+  untouchedDays: number;
+  minIncidents: number;
+  symbols: IncidentDebtSymbol[];
+  /** Symbols that qualified but were cut by `limit`. */
+  omitted: number;
+  gaps: IncidentDebtGap[];
+  counts: { incidentsScanned: number; rootsScanned: number; filesJudged: number };
+};
+
 /** Parameters for {@link NimbusClient.incidentProposals}. */
 export type IncidentProposalsParams = {
   /** A record id, or an item id the gateway resolves to a stored record. At most 256 characters. */
@@ -268,6 +331,16 @@ export function incidentFindingsWireParams(
 ): Record<string, unknown> {
   return {
     ...(params.all === undefined ? {} : { all: params.all }),
+    ...(params.limit === undefined ? {} : { limit: params.limit }),
+  };
+}
+
+/** The wire object for `incident.debt`: only the keys given. */
+export function incidentDebtWireParams(params: IncidentDebtParams): Record<string, unknown> {
+  return {
+    ...(params.since === undefined ? {} : { since: params.since }),
+    ...(params.untouched === undefined ? {} : { untouched: params.untouched }),
+    ...(params.minIncidents === undefined ? {} : { minIncidents: params.minIncidents }),
     ...(params.limit === undefined ? {} : { limit: params.limit }),
   };
 }
@@ -487,5 +560,61 @@ export function validateIncidentProposals(method: string, v: unknown): IncidentP
         ...(app === undefined ? {} : { app }),
       };
     }),
+  };
+}
+
+export function validateIncidentAdvisory(method: string, v: unknown): IncidentAdvisoryResult {
+  const o = record(method, v);
+  return { ...o, advisory: bool(method, o, "advisory") };
+}
+
+function debtSymbol(method: string, v: unknown): IncidentDebtSymbol {
+  const o = record(method, v);
+  return {
+    ...o,
+    name: str(method, o, "name"),
+    file: str(method, o, "file"),
+    root: str(method, o, "root"),
+    incidentCount: num(method, o, "incidentCount"),
+    lastTouchMs: nullableNum(method, o, "lastTouchMs"),
+    incidents: arr(method, o["incidents"]).map((i) => {
+      const r = record(method, i);
+      return {
+        ...r,
+        id: str(method, r, "id"),
+        title: str(method, r, "title"),
+        openedAtMs: num(method, r, "openedAtMs"),
+      };
+    }),
+  };
+}
+
+export function validateIncidentDebt(method: string, v: unknown): IncidentDebtResult {
+  const o = record(method, v);
+  const c = record(method, o["counts"]);
+  return {
+    ...o,
+    status: str(method, o, "status"),
+    windowDays: num(method, o, "windowDays"),
+    untouchedDays: num(method, o, "untouchedDays"),
+    minIncidents: num(method, o, "minIncidents"),
+    symbols: arr(method, o["symbols"]).map((x) => debtSymbol(method, x)),
+    omitted: num(method, o, "omitted"),
+    gaps: arr(method, o["gaps"]).map((g) => {
+      const r = record(method, g);
+      const remediation = strictOptStr(method, r, "remediation");
+      return {
+        ...r,
+        category: str(method, r, "category"),
+        detail: str(method, r, "detail"),
+        ...(remediation === undefined ? {} : { remediation }),
+      };
+    }),
+    counts: {
+      ...c,
+      incidentsScanned: num(method, c, "incidentsScanned"),
+      rootsScanned: num(method, c, "rootsScanned"),
+      filesJudged: num(method, c, "filesJudged"),
+    },
   };
 }

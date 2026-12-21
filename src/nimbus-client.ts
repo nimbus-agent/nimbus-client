@@ -92,6 +92,10 @@ import {
 } from "./flags.js";
 import { type IacDriftLatestResult, validateIacDriftLatest } from "./iac.js";
 import {
+  type IncidentAdvisoryResult,
+  type IncidentDebtOptions,
+  type IncidentDebtParams,
+  type IncidentDebtResult,
   type IncidentFindingsParams,
   type IncidentFindingsResult,
   type IncidentGetResult,
@@ -101,10 +105,13 @@ import {
   type IncidentProposalsResult,
   type IncidentTimelineParams,
   type IncidentTimelineResult,
+  incidentDebtWireParams,
   incidentFindingsWireParams,
   incidentListWireParams,
   incidentProposalsWireParams,
   incidentTimelineWireParams,
+  validateIncidentAdvisory,
+  validateIncidentDebt,
   validateIncidentFindings,
   validateIncidentGet,
   validateIncidentList,
@@ -272,6 +279,7 @@ import {
   validateWorkflowListRuns,
   validateWorkflowRun,
   validateWorkflowSave,
+  validateWorkflowScheduleList,
 } from "./validate.js";
 import { createWorkflowRunStream, workflowRunWireParams } from "./workflow-stream.js";
 
@@ -1439,10 +1447,40 @@ export type WorkflowRow = {
   steps_json: string;
   created_at: number;
   updated_at: number;
+  /**
+   * The cron expression when the workflow runs on a schedule, else `null`. Absent from a gateway
+   * whose schema predates schedules.
+   */
+  schedule?: string | null;
+  /** The schedule's IANA zone, or `null`; absent alongside `schedule`. */
+  schedule_tz?: string | null;
 };
 
 /** Result of {@link NimbusClient.workflowList}. */
 export type WorkflowListResult = { workflows: WorkflowRow[] };
+
+/**
+ * One scheduled workflow, from {@link NimbusClient.workflowScheduleList}. Mirrors the Gateway's
+ * `ScheduleListEntry` (`automation/workflow-schedule-view.ts`). Times are epoch milliseconds.
+ */
+export type WorkflowScheduleEntry = {
+  name: string;
+  /** The cron expression, as saved. */
+  schedule: string;
+  /** The IANA zone the expression is read in. */
+  timezone: string;
+  nextFireAt: number | null;
+  lastFireAt: number | null;
+  /** The newest run's status (skipped runs left out), or `null` before the first run. */
+  lastRunStatus: string | null;
+  /** A run stopped waiting for the owner's approval: `nimbus workflow resume <id>` continues it. */
+  blockedRunId: string | null;
+  /** That run's waiting step, by label (or `step-N`). */
+  blockedStepLabel: string | null;
+};
+
+/** Result of {@link NimbusClient.workflowScheduleList}. Unknown keys pass through. */
+export type WorkflowScheduleListResult = { schedules: WorkflowScheduleEntry[] };
 
 /** Parameters for {@link NimbusClient.workflowSave}. Upserts by `name`. */
 export type WorkflowSaveParams = {
@@ -1628,6 +1666,11 @@ export interface NimbusClientLike {
   incidentGet(id: string): Promise<IncidentGetResult>;
   incidentTimeline(params: IncidentTimelineParams): Promise<IncidentTimelineResult>;
   incidentFindings(params?: IncidentFindingsParams): Promise<IncidentFindingsResult>;
+  incidentAdvisory(): Promise<IncidentAdvisoryResult>;
+  incidentDebt(
+    params?: IncidentDebtParams,
+    opts?: IncidentDebtOptions,
+  ): Promise<IncidentDebtResult>;
   incidentProposals(params: IncidentProposalsParams): Promise<IncidentProposalsResult>;
   oncallNow(params?: OncallNowParams): Promise<OncallNowResult>;
   oncallHandoff(params?: OncallHandoffParams): Promise<OncallHandoffResult>;
@@ -1745,6 +1788,7 @@ export interface NimbusClientLike {
   connectorRemove(params: ConnectorRemoveParams): Promise<ConnectorRemoveResult>;
   connectorReindex(params: ConnectorReindexParams): Promise<ConnectorReindexResult>;
   workflowList(): Promise<WorkflowListResult>;
+  workflowScheduleList(): Promise<WorkflowScheduleListResult>;
   workflowSave(params: WorkflowSaveParams): Promise<{ id: string }>;
   workflowDelete(params: WorkflowDeleteParams): Promise<{ ok: boolean }>;
   workflowListRuns(params: WorkflowListRunsParams): Promise<WorkflowListRunsResult>;
@@ -2405,6 +2449,41 @@ export class NimbusClient implements NimbusClientLike {
   }
 
   /**
+   * Whether advisory mode is on (`incident.advisory`): while it is, `incident.remediate` refuses
+   * every proposal. Read-only; switching it (`incident.advisorySet`) is the owner's, at the CLI or
+   * the desktop, and is not typed here. **Needs a declared kind** (`cli`, `ui` or `editor`): any
+   * other is refused with `ERR_INCIDENT_FORBIDDEN_CLIENT`. A gateway with no remediation service
+   * refuses with `-32000` `ERR_REMEDIATION_UNAVAILABLE`.
+   */
+  async incidentAdvisory(): Promise<IncidentAdvisoryResult> {
+    const raw = await this.ipc.call("incident.advisory", {});
+    return validateIncidentAdvisory("incident.advisory", raw);
+  }
+
+  /**
+   * Incident debt (`incident.debt`): code symbols tied to at least `minIncidents` incident records
+   * in the last `since` days whose files have gone `untouched` days without a commit. Writes
+   * nothing and reaches no model, but it **runs `git log` on the gateway's machine** over the
+   * owner's own git-aware `[[filesystem.roots]]` (never a path from the caller; the params only
+   * filter). Each param is an integer and the gateway refuses one out of range with `-32602`.
+   * **Needs a declared kind** (`cli`, `ui` or `editor`): any other is refused with
+   * `ERR_INCIDENT_FORBIDDEN_CLIENT`. A gateway without the scan refuses with `-32000`
+   * `ERR_DEBT_UNAVAILABLE`. Each root costs up to three `git` calls of 30 s each, so a scan over
+   * several roots can outlast the connection's default timeout: pass `opts.timeoutMs`.
+   */
+  async incidentDebt(
+    params: IncidentDebtParams = {},
+    opts: IncidentDebtOptions = {},
+  ): Promise<IncidentDebtResult> {
+    const raw = await this.ipc.call(
+      "incident.debt",
+      incidentDebtWireParams(params),
+      opts.timeoutMs === undefined ? undefined : { timeoutMs: opts.timeoutMs },
+    );
+    return validateIncidentDebt("incident.debt", raw);
+  }
+
+  /**
    * The remediation proposals for a stored record (`incident.proposals`). **This WRITES:** it
    * derives the proposals and stores them in the gateway, and from a `cli` connection it also
    * revives every denied, expired, superseded or failed proposal of the record back to
@@ -3040,6 +3119,17 @@ export class NimbusClient implements NimbusClientLike {
   /** List every saved workflow (read-only). */
   async workflowList(): Promise<WorkflowListResult> {
     return validateWorkflowList("workflow.list", await this.ipc.call("workflow.list"));
+  }
+
+  /**
+   * Every scheduled workflow (`workflow.scheduleList`, read-only): its expression and zone, next
+   * and last fire, the newest run's status and, for a run stopped waiting for the owner, its id
+   * and step (`nimbus workflow resume <id>` continues it). Setting or clearing a schedule is not
+   * typed here.
+   */
+  async workflowScheduleList(): Promise<WorkflowScheduleListResult> {
+    const raw = await this.ipc.call("workflow.scheduleList", {});
+    return validateWorkflowScheduleList("workflow.scheduleList", raw);
   }
 
   /** Create or update (upsert by `name`) a saved workflow. */

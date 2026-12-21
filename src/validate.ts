@@ -78,6 +78,7 @@ import type {
   WorkflowRow,
   WorkflowRunHistoryRow,
   WorkflowRunResult,
+  WorkflowScheduleListResult,
   WorkflowStepResult,
 } from "./nimbus-client.js";
 import { EGRESS_COVERAGE_CLASSES, EGRESS_GRANULARITIES } from "./nimbus-client.js";
@@ -1344,13 +1345,50 @@ function validateWorkflowRow(method: string, v: unknown): WorkflowRow {
     steps_json: str(method, o, "steps_json"),
     created_at: num(method, o, "created_at"),
     updated_at: num(method, o, "updated_at"),
+    ...optNullableStr(method, o, "schedule"),
+    ...optNullableStr(method, o, "schedule_tz"),
   };
+}
+
+/** `{ [key]: string | null }` when the key is present, `{}` when absent; any other value throws. */
+function optNullableStr(
+  method: string,
+  o: Record<string, unknown>,
+  key: string,
+): Record<string, string | null> {
+  if (!(key in o) || o[key] === undefined) return {};
+  return { [key]: nullableStr(method, o, key) };
 }
 
 /** Result of `workflow.list`. */
 export function validateWorkflowList(method: string, v: unknown): WorkflowListResult {
   const o = record(method, v);
   return { workflows: arr(method, o["workflows"]).map((w) => validateWorkflowRow(method, w)) };
+}
+
+/** Result of `workflow.scheduleList`. */
+export function validateWorkflowScheduleList(
+  method: string,
+  v: unknown,
+): WorkflowScheduleListResult {
+  const o = record(method, v);
+  return {
+    ...o,
+    schedules: arr(method, o["schedules"]).map((s) => {
+      const r = record(method, s);
+      return {
+        ...r,
+        name: str(method, r, "name"),
+        schedule: str(method, r, "schedule"),
+        timezone: str(method, r, "timezone"),
+        nextFireAt: nullableNum(method, r, "nextFireAt"),
+        lastFireAt: nullableNum(method, r, "lastFireAt"),
+        lastRunStatus: nullableStr(method, r, "lastRunStatus"),
+        blockedRunId: nullableStr(method, r, "blockedRunId"),
+        blockedStepLabel: nullableStr(method, r, "blockedStepLabel"),
+      };
+    }),
+  };
 }
 
 /** Result of `workflow.save`. */
