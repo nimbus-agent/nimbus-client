@@ -2,6 +2,13 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.27.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.26.0...client-v0.27.0) (2026-12-21)
+
+
+### Features
+
+* workflowScheduleList, incidentAdvisory and incidentDebt ([#131](https://github.com/nimbus-agent/nimbus-client/issues/131)) ([70360f3](https://github.com/nimbus-agent/nimbus-client/commit/70360f30a58daddcbc832361cfe24b6080a53266))
+
 ## [0.26.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.25.0...client-v0.26.0) (2026-12-14)
 
 
