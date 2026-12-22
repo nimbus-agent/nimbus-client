@@ -2,6 +2,13 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.28.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.27.0...client-v0.28.0) (2026-12-22)
+
+
+### Features
+
+* share approval for the caller, and incident proposals without storing ([#133](https://github.com/nimbus-agent/nimbus-client/issues/133)) ([f318e4d](https://github.com/nimbus-agent/nimbus-client/commit/f318e4d1bc86d084887426f588e71a69e29d98dc))
+
 ## [0.27.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.26.0...client-v0.27.0) (2026-12-21)
 
 
