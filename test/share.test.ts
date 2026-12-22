@@ -5,6 +5,7 @@ import {
   shareCallOptions,
   shareCreateWireParams,
   shareSourceWireParams,
+  validateShareApprovalRespond,
   validateShareCreate,
   validateShareGet,
   validateShareInbox,
@@ -528,5 +529,128 @@ describe("NimbusClient share", () => {
       contentHash: "h",
     });
     expect(await m.sharePrune()).toEqual({ removed: 4 });
+  });
+});
+
+describe("share approval (Nimbus#2483)", () => {
+  const req = (over: R = {}): R => ({
+    requestId: "q1",
+    sessionId: "s1",
+    kind: "transcript",
+    preview: { turns: [] },
+    redactionSet: ["email"],
+    sink: "file",
+    destination: "/tmp/out.json",
+    ...over,
+  });
+
+  test("validateShareApprovalRespond reads matched and keeps unknown keys", () => {
+    expect(validateShareApprovalRespond("m", { matched: true }).matched).toBe(true);
+    const out = validateShareApprovalRespond("m", { matched: false, extra: 1 });
+    expect(out.matched).toBe(false);
+    expect((out as R)["extra"]).toBe(1);
+    for (const bad of [null, {}, { matched: "true" }]) {
+      expect(() => validateShareApprovalRespond("m", bad)).toThrow(IpcResponseError);
+    }
+  });
+
+  test("shareApprovalRespond sends exactly requestId and approved", async () => {
+    const ipc = new FakeIpc([{ matched: true }, {}]);
+    const c = makeClient(ipc);
+    expect(await c.shareApprovalRespond({ requestId: "q1", approved: false })).toEqual({
+      matched: true,
+    });
+    expect(ipc.calls[0]).toEqual({
+      method: "share.approvalRespond",
+      params: { requestId: "q1", approved: false },
+    });
+    await expect(
+      c.shareApprovalRespond({ requestId: "q1", approved: true }),
+    ).rejects.toBeInstanceOf(IpcResponseError);
+  });
+
+  test("subscribeShareApprovalRequest delivers a well-formed request, unknown keys kept", () => {
+    const ipc = new FakeIpc();
+    const seen: unknown[] = [];
+    makeClient(ipc).subscribeShareApprovalRequest((r) => seen.push(r));
+    ipc.emit("share.approvalRequest", req({ extra: 1 }));
+    ipc.emit(
+      "share.approvalRequest",
+      req({ destination: null, kind: "forward", contentHash: "h" }),
+    );
+    expect(seen.length).toBe(2);
+    const [a, b] = seen as R[];
+    expect(a?.["extra"]).toBe(1);
+    expect(a?.["destination"]).toBe("/tmp/out.json");
+    expect("contentHash" in (a ?? {})).toBe(false);
+    expect(b?.["destination"]).toBeNull();
+    expect(b?.["contentHash"]).toBe("h");
+  });
+
+  test("a malformed or pre-#2483 request is dropped", () => {
+    const ipc = new FakeIpc();
+    const seen: unknown[] = [];
+    makeClient(ipc).subscribeShareApprovalRequest((r) => seen.push(r));
+    const noDest = req();
+    delete noDest["destination"];
+    const bad: unknown[] = [
+      null,
+      "x",
+      [req()],
+      noDest,
+      req({ redactionSet: [1] }),
+      req({ contentHash: null }),
+    ];
+    for (const k of ["requestId", "sessionId", "kind", "sink", "redactionSet"]) {
+      const r = req();
+      delete r[k];
+      bad.push(r);
+    }
+    bad.push(req({ destination: 5 }), req({ requestId: 1 }));
+    for (const b of bad) ipc.emit("share.approvalRequest", b);
+    expect(seen).toEqual([]);
+  });
+
+  test("dispose stops one subscriber and leaves another", () => {
+    const ipc = new FakeIpc();
+    const c = makeClient(ipc);
+    const one: unknown[] = [];
+    const two: unknown[] = [];
+    const s1 = c.subscribeShareApprovalRequest((r) => one.push(r));
+    c.subscribeShareApprovalRequest((r) => two.push(r));
+    s1.dispose();
+    ipc.emit("share.approvalRequest", req());
+    expect(one).toEqual([]);
+    expect(two.length).toBe(1);
+  });
+
+  test("MockClient emits to its subscribers and answers from its fixture", async () => {
+    const m = new MockClient({ shareApprovalRespond: { matched: false } });
+    const seen: unknown[] = [];
+    const sub = m.subscribeShareApprovalRequest((r) => {
+      seen.push(r);
+      sub.dispose(); // disposing mid-emit must not skip the next handler
+    });
+    m.subscribeShareApprovalRequest((r) => seen.push(r));
+    const r = {
+      requestId: "q",
+      sessionId: "s",
+      kind: "transcript",
+      preview: null,
+      redactionSet: [],
+      sink: "file",
+      destination: null,
+    };
+    m.emitShareApprovalRequest(r);
+    m.emitShareApprovalRequest(r);
+    expect(seen.length).toBe(3);
+    expect(await m.shareApprovalRespond({ requestId: "q", approved: true })).toEqual({
+      matched: false,
+    });
+    expect(await new MockClient().shareApprovalRespond({ requestId: "q", approved: true })).toEqual(
+      {
+        matched: true,
+      },
+    );
   });
 });
