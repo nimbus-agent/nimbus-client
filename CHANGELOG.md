@@ -2,6 +2,14 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.29.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.28.0...client-v0.29.0) (2026-12-22)
+
+
+### Features
+
+* subscribeApprovalsChanged ([#138](https://github.com/nimbus-agent/nimbus-client/issues/138)) ([38ae51b](https://github.com/nimbus-agent/nimbus-client/commit/38ae51bac32ce7f050300ba0c8a130239ed1ef2c))
+* tourPlan takes a root folder ([#136](https://github.com/nimbus-agent/nimbus-client/issues/136)) ([f363c58](https://github.com/nimbus-agent/nimbus-client/commit/f363c58002868450a89bb3cb3e0d6633971f9340))
+
 ## [0.28.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.27.0...client-v0.28.0) (2026-12-22)
 
 
