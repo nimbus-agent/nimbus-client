@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { MockClient } from "../src/mock-client.ts";
-import { validateTourPlan } from "../src/tour.ts";
+import { TOUR_ROOT_NOT_CONFIGURED, validateTourPlan } from "../src/tour.ts";
 import { IpcResponseError } from "../src/validate.ts";
 import { FakeIpc, makeClient } from "./_fake-ipc.ts";
 
@@ -78,6 +78,29 @@ describe("validateTourPlan", () => {
     expect(() => validateTourPlan("tour.plan", plan({ skipped: [{ reason: "r" }] }))).toThrow(
       IpcResponseError,
     );
+  });
+});
+
+describe("a tour scoped to a folder", () => {
+  test("a scoped plan's root is kept; an unscoped plan has none", () => {
+    expect(validateTourPlan("tour.plan", plan({ root: "/repo/pkg" })).root).toBe("/repo/pkg");
+    expect("root" in validateTourPlan("tour.plan", plan())).toBe(false);
+  });
+
+  test("a root that is not a string is refused", () => {
+    expect(() => validateTourPlan("tour.plan", plan({ root: 1 }))).toThrow(IpcResponseError);
+  });
+
+  test("root goes on the wire beside steps, and is omitted when absent", async () => {
+    const ipc = new FakeIpc([plan({ root: "C:\\repo" }), plan()]);
+    const c = makeClient(ipc);
+    await c.tourPlan({ root: "C:\\repo", steps: 4 });
+    await c.tourPlan({ steps: 2 });
+    expect(ipc.calls.map((x) => x.params)).toEqual([{ steps: 4, root: "C:\\repo" }, { steps: 2 }]);
+  });
+
+  test("the refusal token is exported", () => {
+    expect(TOUR_ROOT_NOT_CONFIGURED).toBe("ERR_TOUR_ROOT_NOT_CONFIGURED");
   });
 });
 
