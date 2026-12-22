@@ -11,7 +11,8 @@
  * connector call and run no proposal. The namespace is refused over the LAN.
  *
  * Source: `packages/gateway/src/ipc/approvals-rpc.ts` (`listView`, `getView`) and
- * `mcp-sink/capture-types.ts` (`CAPTURE_STATES`, `LabelSource`).
+ * `mcp-sink/capture-types.ts` (`CAPTURE_STATES`, `LabelSource`); the event in
+ * `platform/assemble/approvals-changed-wiring.ts`.
  */
 
 import { arr, bool, nullableNum, nullableStr, num, record, str, strArr } from "./validate.js";
@@ -47,6 +48,38 @@ export type ApprovalProposal = {
   createdAt: number;
   expiresAt: number;
 };
+
+/**
+ * The `approvals.changed` notification: the queue changed (a proposal arrived, was approved, declined or
+ * lapsed). A count and the earliest expiry only, never a proposal's text; read the queue with
+ * `approvalsList`. Sent after the change has committed, and only to connections of kind `cli`, `ui` or
+ * `editor` — never broadcast. Gateway 12.14.0 or later; an older one never sends it, so keep a slow poll.
+ */
+export type ApprovalsChanged = {
+  /** How many action proposals wait. */
+  pending: number;
+  /** When the earliest waiting proposal lapses (ms since epoch), or `null` when none wait. */
+  nextExpiresAt: number | null;
+};
+
+export const APPROVALS_CHANGED_METHOD = "approvals.changed";
+
+const isCount = (v: unknown): v is number =>
+  typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+
+/**
+ * The event's payload, or `null` when malformed. A notification has no caller to reject to, so a bad
+ * one is dropped, never thrown.
+ */
+export function readApprovalsChanged(params: unknown): ApprovalsChanged | null {
+  if (typeof params !== "object" || params === null || Array.isArray(params)) return null;
+  const p = params as Record<string, unknown>;
+  const pending = p["pending"];
+  const next = p["nextExpiresAt"];
+  if (!isCount(pending)) return null;
+  if (next !== null && (typeof next !== "number" || !Number.isFinite(next))) return null;
+  return { pending, nextExpiresAt: next };
+}
 
 /** Result of {@link NimbusClient.approvalsList}. Unknown keys pass through. */
 export type ApprovalsListResult = { proposals: ApprovalProposal[] };

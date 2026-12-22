@@ -2,7 +2,7 @@
  * The mock's side of `../nimbus-client/automation.ts`.
  */
 
-import type { ApprovalsGetResult, ApprovalsListResult } from "../approvals.js";
+import type { ApprovalsChanged, ApprovalsGetResult, ApprovalsListResult } from "../approvals.js";
 import type {
   StandingFiresParams,
   StandingFiresResult,
@@ -44,6 +44,10 @@ export class MockAutomation extends MockObservability {
       dryRun: params.dryRun ?? false,
       stepResults: [],
     };
+  }
+
+  subscribeApprovalsChanged(_handler: (ev: ApprovalsChanged) => void): { dispose(): void } {
+    return { dispose: () => undefined };
   }
 
   approvalsList(): Promise<ApprovalsListResult> {
