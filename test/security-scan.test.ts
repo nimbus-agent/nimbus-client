@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { MockClient } from "../src/mock-client.ts";
 import {
   createSecurityScan,
+  SECURITY_SCAN_RUNNING,
   SecurityScanError,
   type SecurityScanProgress,
   validateSecurityScanDone,
@@ -110,8 +111,25 @@ describe("validateSecurityScanDone", () => {
     expect(out.skipped_connectors[0]?.depth).toBe("novel_depth");
   });
 
-  test("drops a wire cancelled key: the mark is the client's alone", () => {
-    expect("cancelled" in validateSecurityScanDone(M, done({ cancelled: true }))).toBe(false);
+  test("keeps a wire cancelled only when true, and refuses one that is not a boolean", () => {
+    expect(validateSecurityScanDone(M, done({ cancelled: true })).cancelled).toBe(true);
+    expect("cancelled" in validateSecurityScanDone(M, done({ cancelled: false }))).toBe(false);
+    expect(() => validateSecurityScanDone(M, done({ cancelled: "yes" }))).toThrow(IpcResponseError);
+  });
+
+  test("root and a finding's line: kept when sent, absent when not, refused when mistyped", () => {
+    const old = validateSecurityScanDone(M, done());
+    expect("root" in old).toBe(false);
+    expect("line" in (old.findings[0] ?? {})).toBe(false);
+    const out = validateSecurityScanDone(
+      M,
+      done({ root: "/repo", findings: [finding({ line: 7 }), finding({ line: null })] }),
+    );
+    expect(out.root).toBe("/repo");
+    expect(out.findings.map((f) => f.line)).toEqual([7, null]);
+    for (const over of [{ root: 1 }, { root: null }, { findings: [finding({ line: "7" })] }]) {
+      expect(() => validateSecurityScanDone(M, done(over))).toThrow(IpcResponseError);
+    }
   });
 
   test("rejects each missing or mistyped field", () => {
@@ -154,6 +172,17 @@ describe("securityScan handle", () => {
     expect(out.items_scanned).toBe(10);
     expect("cancelled" in out).toBe(false);
     expectNoHandlers(ipc);
+  });
+
+  test("root goes on the wire", async () => {
+    const ipc = new FakeIpc();
+    ipc.setResponse("security.scan", { jobId: "secscan_1" });
+    await createSecurityScan(asIpc(ipc), { root: "/repo" });
+    expect(JSON.parse(JSON.stringify(ipc.calls[0]?.params))).toEqual({ root: "/repo" });
+  });
+
+  test("the running token is what the gateway's refusal starts with", () => {
+    expect(SECURITY_SCAN_RUNNING).toBe("ERR_SECURITY_SCAN_RUNNING");
   });
 
   test("no params sends neither key", async () => {
@@ -362,6 +391,28 @@ describe("securityScan handle", () => {
     release();
     expect(await c).toBe(true);
     expect((await h.done).cancelled).toBe(true);
+  });
+
+  test("a gateway that says it finished wins over a cancel answered true", async () => {
+    const ipc = new FakeIpc();
+    ipc.setResponse("security.scan", { jobId: "secscan_1" });
+    ipc.setResponse("security.scanCancel", { cancelled: true });
+    const h = await createSecurityScan(asIpc(ipc));
+    await h.cancel();
+    ipc.emit("security.scanDone", done({ cancelled: false }));
+    expect("cancelled" in (await h.done)).toBe(false);
+  });
+
+  test("a gateway that says it was cancelled needs no cancel answer", async () => {
+    const ipc = new FakeIpc();
+    ipc.setResponse("security.scan", { jobId: "secscan_1" });
+    const h = await createSecurityScan(asIpc(ipc));
+    const release = ipc.deferMethod("security.scanCancel", { cancelled: true });
+    const c = h.cancel();
+    ipc.emit("security.scanDone", done({ cancelled: true }));
+    expect((await h.done).cancelled).toBe(true);
+    release();
+    expect(await c).toBe(true);
   });
 
   test("scanDone before a scanCancel reply of false: done settles unmarked", async () => {

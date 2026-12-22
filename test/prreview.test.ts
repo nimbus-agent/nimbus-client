@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { MockClient } from "../src/mock-client.ts";
-import { validatePrreviewRun } from "../src/prreview.ts";
+import { PREREVIEW_REPO_NOT_INDEXED, validatePrreviewRun } from "../src/prreview.ts";
 import { IpcResponseError } from "../src/validate.ts";
 import { FakeIpc, makeClient } from "./_fake-ipc.ts";
 
@@ -156,6 +156,15 @@ describe("validatePrreviewRun", () => {
     expect(out.brief.target.number).toBeNull();
   });
 
+  test("a draft target is marked; an indexed one carries no draft key", () => {
+    const t = (over: R) =>
+      validatePrreviewRun(M, reply({ brief: brief({ target: target(over) }) }));
+    expect(t({ itemId: "", draft: true }).brief.target.draft).toBe(true);
+    expect("draft" in t({}).brief.target).toBe(false);
+    expect("draft" in t({ draft: false }).brief.target).toBe(false);
+    bad(brief({ target: target({ draft: "yes" }) }));
+  });
+
   test("rejects a malformed envelope", () => {
     expect(() => validatePrreviewRun(M, undefined)).toThrow(IpcResponseError);
     expect(() => validatePrreviewRun(M, without(reply(), "markdown"))).toThrow(IpcResponseError);
@@ -197,6 +206,25 @@ describe("validatePrreviewRun", () => {
 });
 
 describe("prreviewRun", () => {
+  test("sends a draft with only the keys it has, and no url", async () => {
+    const ipc = new FakeIpc();
+    ipc.setResponse("prreview.run", reply());
+    const c = makeClient(ipc);
+    const base = { service: "github", repo: "acme/app", files: ["src/a.ts"] } as const;
+    await c.prreviewRun({ draft: { ...base, files: [...base.files] } });
+    await c.prreviewRun({
+      draft: { ...base, files: [...base.files], additions: 0, deletions: 4, title: "Fix it" },
+    });
+    expect(ipc.calls.map((x) => x.params)).toStrictEqual([
+      { draft: base },
+      { draft: { ...base, additions: 0, deletions: 4, title: "Fix it" } },
+    ]);
+  });
+
+  test("the not-indexed token is the gateway's", () => {
+    expect(PREREVIEW_REPO_NOT_INDEXED).toBe("ERR_PREREVIEW_REPO_NOT_INDEXED");
+  });
+
   test("sends the url and validates the reply", async () => {
     const ipc = new FakeIpc([reply()]);
     const out = await makeClient(ipc).prreviewRun({ url: "https://example.test/pr/9" });
@@ -217,5 +245,20 @@ describe("MockClient prreview", () => {
   test("a fixture is returned as given", async () => {
     const r = validatePrreviewRun("t", reply());
     expect(await new MockClient({ prreviewRun: r }).prreviewRun({ url: "u" })).toBe(r);
+  });
+
+  test("the default echoes a url or a draft, as the gateway does", async () => {
+    const c = new MockClient();
+    const byUrl = (await c.prreviewRun({ url: "u" })).brief.target;
+    expect(byUrl).toMatchObject({ url: "u", files: [], filesCovered: false });
+    expect("draft" in byUrl).toBe(false);
+    const draft = { service: "gitlab", repo: "g/p", files: ["a.ts"] } as const;
+    const byDraft = (await c.prreviewRun({ draft: { ...draft, files: [...draft.files] } })).brief;
+    expect(byDraft.target).toMatchObject({
+      ...draft,
+      url: null,
+      title: "Your branch",
+      draft: true,
+    });
   });
 });

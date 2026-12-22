@@ -26,6 +26,7 @@ import { type PeopleGetResult, validatePeopleGet } from "../people.js";
 import {
   type PrreviewRunParams,
   type PrreviewRunResult,
+  prreviewRunWireParams,
   validatePrreviewRun,
 } from "../prreview.js";
 import type {
@@ -237,15 +238,17 @@ export class KnowledgeClient extends AgentBriefClient {
   }
 
   /**
-   * A read-only pre-review of one indexed pull request (`prreview.run`): co-change history, the
+   * A read-only pre-review (`prreview.run`) of one indexed pull request (`url`) or, on gateway
+   * 12.14.0 or later, of a local branch before it has one (`draft`): co-change history, the
    * owner's own past reviews that bear on it, and its size against comparable PRs, plus the
    * gateway's Markdown render. No model is reached and nothing is written. **Needs a declared
    * kind:** served only to a connection that declared `cli`, `ui` or `editor`
    * ({@link NimbusClientOptions.kind}); any other is refused with `ERR_PREREVIEW_FORBIDDEN_CLIENT`.
-   * A URL that is not an indexed PR is refused with `-32602`.
+   * A URL that is not an indexed PR is refused with `-32602`, and so is a draft whose repository has
+   * no indexed PR (`data.code` `ERR_PREREVIEW_REPO_NOT_INDEXED`).
    */
   async prreviewRun(params: PrreviewRunParams): Promise<PrreviewRunResult> {
-    const raw = await ipcOf(this).call("prreview.run", { url: params.url });
+    const raw = await ipcOf(this).call("prreview.run", prreviewRunWireParams(params));
     return validatePrreviewRun("prreview.run", raw);
   }
 
