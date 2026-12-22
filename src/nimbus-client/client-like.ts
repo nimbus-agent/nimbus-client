@@ -130,6 +130,8 @@ import type {
   DoraMetricsResult,
   MetricsDoraParams,
 } from "../metrics.js";
+import type { MockClient } from "../mock-client.js";
+import type { NimbusClient } from "../nimbus-client.js";
 import type {
   OncallHandoffParams,
   OncallHandoffResult,

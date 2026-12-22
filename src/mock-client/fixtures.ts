@@ -74,6 +74,7 @@ import type {
 } from "../items.js";
 import type { MemoryListResult } from "../memory.js";
 import type { DeployPreflightResult, DoraMetricsResult } from "../metrics.js";
+import type { MockClient } from "../mock-client.js";
 import type { OncallHandoffResult, OncallNowResult } from "../oncall.js";
 import type { PeopleGetResult } from "../people.js";
 import type { PrreviewRunResult } from "../prreview.js";
