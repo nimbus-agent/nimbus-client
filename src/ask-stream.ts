@@ -1,3 +1,4 @@
+import { STREAM_EVENT_ROUTES } from "./ask-stream/events.js";
 import { createEventQueue } from "./event-queue.js";
 import type { IPCClient } from "./ipc-transport.js";
 import type { AskStreamHandle, AskStreamOptions, StreamEvent } from "./stream-events.js";
@@ -52,49 +53,6 @@ export function createAskStream(
       run();
     };
 
-  const onToken = whenMatched((params) => {
-    const text = (params as { text?: unknown }).text;
-    if (typeof text === "string") events.push({ type: "token", text });
-  });
-  const onDone = whenMatched((params) => {
-    const meta = (params as { meta?: { reply?: unknown; sessionId?: unknown } }).meta ?? {};
-    const reply = typeof meta.reply === "string" ? meta.reply : "";
-    const sessionId = typeof meta.sessionId === "string" ? meta.sessionId : "";
-    events.push({ type: "done", reply, sessionId });
-    finish();
-  });
-  const onError = whenMatched((params) => {
-    const p = params as { code?: unknown; error?: unknown };
-    const code = typeof p.code === "string" ? p.code : "stream_error";
-    const message = typeof p.error === "string" ? p.error : "Stream error";
-    events.push({ type: "error", code, message });
-    finish();
-  });
-  const onSubTask = whenMatched((params) => {
-    const p = params as { subTaskId?: unknown; status?: unknown; progress?: unknown };
-    if (typeof p.subTaskId !== "string" || typeof p.status !== "string") return;
-    const ev: StreamEvent =
-      typeof p.progress === "number"
-        ? {
-            type: "subTaskProgress",
-            subTaskId: p.subTaskId,
-            status: p.status,
-            progress: p.progress,
-          }
-        : { type: "subTaskProgress", subTaskId: p.subTaskId, status: p.status };
-    events.push(ev);
-  });
-  const onHitl = whenMatched((params) => {
-    const p = params as { requestId?: unknown; prompt?: unknown; details?: unknown };
-    if (typeof p.requestId !== "string" || typeof p.prompt !== "string") return;
-    events.push({
-      type: "hitlBatch",
-      requestId: p.requestId,
-      prompt: p.prompt,
-      details: p.details,
-    });
-  });
-
   // Register notification handlers *before* sending engine.askStream. The RPC
   // response and the first stream notifications flow over the same socket and are
   // dispatched synchronously line-by-line, so a handler attached only after the
@@ -103,11 +61,17 @@ export function createAskStream(
     ipc.onNotification(method, handler);
     unsubscribers.push(() => ipc.offNotification(method, handler));
   };
-  register("engine.streamToken", onToken);
-  register("engine.streamDone", onDone);
-  register("engine.streamError", onError);
-  register("agent.subTaskProgress", onSubTask);
-  register("agent.hitlBatch", onHitl);
+  for (const [method, read] of STREAM_EVENT_ROUTES) {
+    register(
+      method,
+      whenMatched((params) => {
+        const ev = read(params);
+        if (ev === null) return;
+        events.push(ev);
+        if (ev.type === "done" || ev.type === "error") finish();
+      }),
+    );
+  }
 
   /**
    * An unexpected transport close must end the stream, not strand it.

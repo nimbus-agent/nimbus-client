@@ -8,153 +8,37 @@ import net from "node:net";
 import { platform } from "node:os";
 
 import { NdjsonLineReader } from "@nimbus-dev/sdk/ipc";
-
+import { idKey, tryParseJsonRecord } from "./ipc-transport/frames.js";
+import {
+  addHandler,
+  deliverNotification,
+  type NotificationHandlers,
+  removeHandler,
+} from "./ipc-transport/notifications.js";
+import {
+  type CallOptions,
+  DEFAULT_REQUEST_TIMEOUT_MS,
+  effectiveTimeoutMs,
+  type IPCClientOptions,
+} from "./ipc-transport/options.js";
+import { awaitResponse, type Pending, settleWithResponse } from "./ipc-transport/pending.js";
 import { assertSocketDirSafe } from "./socket-dir.js";
 
+export {
+  isJsonRpcError,
+  JsonRpcError,
+  jsonRpcErrorCode,
+  jsonRpcErrorData,
+  jsonRpcErrorMessage,
+} from "./ipc-transport/errors.js";
+export { idKey, tryParseJsonRecord } from "./ipc-transport/frames.js";
+export {
+  type CallOptions,
+  effectiveTimeoutMs,
+  type IPCClientOptions,
+} from "./ipc-transport/options.js";
+
 const HAS_BUN = (globalThis as { Bun?: unknown }).Bun !== undefined;
-
-type Pending = {
-  resolve: (v: unknown) => void;
-  reject: (e: Error) => void;
-};
-
-/** Options for {@link IPCClient}. */
-export type IPCClientOptions = {
-  /**
-   * Per-request timeout in milliseconds. A `call()` that receives no matching
-   * response within this window rejects with a timeout error, freeing the
-   * pending slot. `0` disables the timeout (a wedged gateway then hangs the
-   * call forever — the pre-timeout behaviour), as does any value that is not a
-   * finite number greater than `0` (a negative number, `NaN`, `Infinity`). A
-   * value above 2147483647 (about 24.8 days, the most a timer can wait) is
-   * capped there. Default: 30000.
-   */
-  requestTimeoutMs?: number;
-};
-
-const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
-
-/** The longest delay `setTimeout` honours (2^31 − 1 ms); a longer one fires after about 1 ms. */
-const MAX_TIMER_DELAY_MS = 2_147_483_647;
-
-/**
- * The one reading of a timeout value, for every timer this client arms: `undefined` (no timeout)
- * when `t` is not a finite number greater than `0` — `0`, a negative number, `NaN`, `Infinity` —
- * else `t` capped at the timer ceiling, since `setTimeout` treats a longer delay as about 1 ms.
- */
-export function effectiveTimeoutMs(t: number): number | undefined {
-  if (!Number.isFinite(t) || t <= 0) return undefined;
-  return Math.min(t, MAX_TIMER_DELAY_MS);
-}
-
-/** Per-call options for {@link IPCClient.call}. */
-export interface CallOptions {
-  /**
-   * Timeout for this call only, in milliseconds, overriding the connection's
-   * `requestTimeoutMs` (shorter or longer). Any value that is not a finite number greater than
-   * `0` — `0`, a negative number, `NaN`, `Infinity` — disables it for this call, and a value above
-   * 2147483647 is capped there, as for `requestTimeoutMs`. Absent: the connection's timeout
-   * applies. The timeout error's message
-   * starts `IPC request timed out after`, as the connection-level one does.
-   */
-  timeoutMs?: number;
-}
-
-export function idKey(id: string | number): string {
-  return typeof id === "number" ? `n:${id}` : `s:${id}`;
-}
-
-export function jsonRpcErrorMessage(err: unknown): string {
-  if (typeof err !== "object" || err === null) {
-    return "JSON-RPC error";
-  }
-  if (!("message" in err)) {
-    return "JSON-RPC error";
-  }
-  const msg = err.message;
-  if (typeof msg !== "string") {
-    return "JSON-RPC error";
-  }
-  return msg;
-}
-
-/**
- * Marks a `JsonRpcError` structurally rather than by prototype.
- *
- * `instanceof` is not reliable here: a consumer can end up with two copies of
- * this package in its dependency graph (npm/bun hoisting, or a workspace link
- * beside a published copy), and an error constructed by one copy fails
- * `instanceof` against the other's class. The brand travels with the value.
- */
-const JSON_RPC_ERROR_BRAND = "nimbus-dev/client:json-rpc-error";
-
-/**
- * A JSON-RPC error response, surfaced with its `code` and `data` intact.
- *
- * Before this existed the transport rejected with a bare `new Error(message)`,
- * so a caller got the human-readable text and nothing else. Every typed error
- * the Gateway defines — `-32021` "the embedding runtime is still warming", and
- * any future `-32xxx` — arrived indistinguishable from a generic failure,
- * leaving consumers to either match on message text or give up. `nimbus search`
- * ended up issuing a second `gateway.ping` purely to recover state the first
- * response had already carried and thrown away.
- *
- * `message` is byte-identical to what the transport threw before, so callers
- * that only read (or match on) `.message` are unaffected.
- */
-export class JsonRpcError extends Error {
-  /** @see JSON_RPC_ERROR_BRAND */
-  readonly nimbusErrorBrand: string = JSON_RPC_ERROR_BRAND;
-
-  /** JSON-RPC `error.code`; `null` when the peer omitted it or sent a non-number. */
-  readonly code: number | null;
-
-  /** JSON-RPC `error.data`, verbatim. `undefined` when absent. */
-  readonly data: unknown;
-
-  constructor(message: string, code: number | null, data: unknown) {
-    super(message);
-    this.name = "JsonRpcError";
-    this.code = code;
-    this.data = data;
-  }
-}
-
-/** True for a `JsonRpcError` from ANY copy of this package (brand check, not `instanceof`). */
-export function isJsonRpcError(err: unknown): err is JsonRpcError {
-  if (err instanceof JsonRpcError) {
-    return true;
-  }
-  if (typeof err !== "object" || err === null) {
-    return false;
-  }
-  return (err as { nimbusErrorBrand?: unknown }).nimbusErrorBrand === JSON_RPC_ERROR_BRAND;
-}
-
-/** Reads `error.code` off a raw JSON-RPC error object. `null` unless it is a number. */
-export function jsonRpcErrorCode(err: unknown): number | null {
-  if (typeof err !== "object" || err === null || !("code" in err)) {
-    return null;
-  }
-  const code = (err as { code: unknown }).code;
-  return typeof code === "number" ? code : null;
-}
-
-/** Reads `error.data` off a raw JSON-RPC error object. `undefined` when absent. */
-export function jsonRpcErrorData(err: unknown): unknown {
-  if (typeof err !== "object" || err === null || !("data" in err)) {
-    return undefined;
-  }
-  return (err as { data: unknown }).data;
-}
-
-export function tryParseJsonRecord(line: string): Record<string, unknown> | undefined {
-  try {
-    return JSON.parse(line) as Record<string, unknown>;
-  } catch {
-    return undefined;
-  }
-}
 
 /** A dial that a `disconnect()` or a newer `connect()` overtook before it completed. */
 function supersededDial(): Error {
@@ -165,7 +49,7 @@ export class IPCClient {
   private readonly socketPath: string;
   private reader = new NdjsonLineReader();
   private readonly pending = new Map<string, Pending>();
-  private readonly notifHandlers = new Map<string, Set<(params: unknown) => void>>();
+  private readonly notifHandlers: NotificationHandlers = new Map();
   private readonly closeHandlers = new Set<(err: Error) => void>();
   private closeNotified = false;
   private bunSocket: Awaited<ReturnType<typeof Bun.connect>> | null = null;
@@ -433,52 +317,18 @@ export class IPCClient {
     const key = idKey(id);
     const timeoutMs = effectiveTimeoutMs(opts?.timeoutMs ?? this.requestTimeoutMs);
 
-    return await new Promise<T>((resolve, reject) => {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const clear = (): void => {
-        if (timer !== undefined) clearTimeout(timer);
-      };
-      this.pending.set(key, {
-        resolve: (v) => {
-          clear();
-          resolve(v as T);
-        },
-        reject: (e) => {
-          clear();
-          reject(e);
-        },
-      });
-      if (timeoutMs !== undefined) {
-        timer = setTimeout(() => {
-          // Only fire if still pending; the response handler deletes the entry.
-          if (this.pending.delete(key)) {
-            reject(new Error(`IPC request timed out after ${timeoutMs}ms: ${method}`));
-          }
-        }, timeoutMs);
-      }
-      if (!this.rawWrite(line)) {
-        this.pending.delete(key);
-        clear();
-        reject(new Error(`IPC write failed: transport not connected (${method})`));
-      }
-    });
+    return await awaitResponse<T>(this.pending, { key, method, timeoutMs }, () =>
+      this.rawWrite(line),
+    );
   }
 
   onNotification(method: string, handler: (params: unknown) => void): void {
-    let set = this.notifHandlers.get(method);
-    if (set === undefined) {
-      set = new Set();
-      this.notifHandlers.set(method, set);
-    }
-    set.add(handler);
+    addHandler(this.notifHandlers, method, handler);
   }
 
   /** Remove a handler previously registered with {@link onNotification}. */
   offNotification(method: string, handler: (params: unknown) => void): void {
-    const set = this.notifHandlers.get(method);
-    if (set === undefined) return;
-    set.delete(handler);
-    if (set.size === 0) this.notifHandlers.delete(method);
+    removeHandler(this.notifHandlers, method, handler);
   }
 
   /**
@@ -598,28 +448,11 @@ export class IPCClient {
       return;
     }
     this.pending.delete(idKey(id));
-    if (Object.hasOwn(o, "error")) {
-      const raw = o["error"];
-      pend.reject(
-        new JsonRpcError(jsonRpcErrorMessage(raw), jsonRpcErrorCode(raw), jsonRpcErrorData(raw)),
-      );
-      return;
-    }
-    pend.resolve(Object.hasOwn(o, "result") ? o["result"] : undefined);
+    settleWithResponse(pend, o);
   }
 
   private dispatchNotificationLine(o: Record<string, unknown>): void {
-    if (typeof o["method"] !== "string") {
-      return;
-    }
-    const params = Object.hasOwn(o, "params") ? o["params"] : undefined;
-    const set = this.notifHandlers.get(o["method"]);
-    if (set === undefined) {
-      return;
-    }
-    for (const h of set) {
-      h(params);
-    }
+    deliverNotification(this.notifHandlers, o);
   }
 
   private failAll(reason: unknown): void {
