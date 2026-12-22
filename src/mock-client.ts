@@ -177,6 +177,9 @@ import type {
 } from "./security-scan.js";
 import type { ServicesListParams, ServicesListResult, ServicesShowResult } from "./services.js";
 import type {
+  ShareApprovalRequest,
+  ShareApprovalRespondParams,
+  ShareApprovalRespondResult,
   ShareCallOptions,
   ShareCreateParams,
   ShareCreateResult,
@@ -309,6 +312,8 @@ export type MockClientFixtures = {
   shareReplay?: ShareReplayResult;
   /** Default: nothing removed. */
   sharePrune?: SharePruneResult;
+  /** Default: matched. */
+  shareApprovalRespond?: ShareApprovalRespondResult;
   /** Default: no registries. */
   registryList?: RegistryListResult;
   /** Default: no results and no errors. */
@@ -382,6 +387,7 @@ export type MockClientFixtures = {
  */
 export class MockClient implements NimbusClientLike {
   private readonly fixtures: MockClientFixtures;
+  private readonly shareApprovalHandlers = new Set<(req: ShareApprovalRequest) => void>();
 
   constructor(fixtures: MockClientFixtures = {}) {
     this.fixtures = fixtures;
@@ -960,6 +966,33 @@ export class MockClient implements NimbusClientLike {
 
   sharePrune(): Promise<SharePruneResult> {
     return Promise.resolve(this.fixtures.sharePrune ?? { removed: 0 });
+  }
+
+  shareApprovalRespond(_params: ShareApprovalRespondParams): Promise<ShareApprovalRespondResult> {
+    return Promise.resolve(this.fixtures.shareApprovalRespond ?? { matched: true });
+  }
+
+  subscribeShareApprovalRequest(handler: (req: ShareApprovalRequest) => void): {
+    dispose(): void;
+  } {
+    // A fresh closure per subscription, so the same handler subscribed twice is two subscriptions.
+    const h = (req: ShareApprovalRequest): void => {
+      handler(req);
+    };
+    this.shareApprovalHandlers.add(h);
+    return {
+      dispose: () => {
+        this.shareApprovalHandlers.delete(h);
+      },
+    };
+  }
+
+  /**
+   * Test helper, not part of {@link NimbusClientLike}: deliver `req` to every current
+   * {@link subscribeShareApprovalRequest} subscriber, as the gateway's notification would.
+   */
+  emitShareApprovalRequest(req: ShareApprovalRequest): void {
+    for (const h of [...this.shareApprovalHandlers]) h(req);
   }
 
   registryList(): Promise<RegistryListResult> {

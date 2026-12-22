@@ -19,6 +19,12 @@
  * with a fresh TTL, undoing the owner's earlier outcome; pass `revive: false` to opt out. From a
  * `ui` or `editor` connection it stores new proposals but revives none. It never runs a
  * proposal: only `incident.remediate`, which this client does not type, can.
+ *
+ * Since Nimbus#2483 it can list without writing: `store: false` returns the stored proposals (a
+ * lapsed `proposed` one reading `expired`) and `derived`, the drafts storing would record, and
+ * writes nothing. An `editor` connection never stores, whatever it sends. An older Gateway refuses
+ * the `store` key with `-32602`, and stores (without reviving) for an editor; `-32602` also means
+ * a not-found, ambiguous or malformed id, so it is no version signal.
  */
 
 import {
@@ -246,6 +252,27 @@ export type IncidentProposalsParams = {
    * `editor` it never revives. Absent keeps the connection kind's behaviour.
    */
   revive?: false;
+  /**
+   * `false` lists without writing (Nimbus#2483). From an `editor` connection nothing is stored
+   * whatever this says, so an editor need not send it. An older Gateway refuses the key
+   * (`-32602`).
+   */
+  store?: boolean;
+};
+
+/**
+ * A proposal derived but not stored (`derived`, Nimbus#2483): what storing it would record, under
+ * the id storing would use. It carries no status, expiry or reversibility. Unknown keys pass
+ * through.
+ */
+export type IncidentDerivedProposal = {
+  id: string;
+  kind: string;
+  toolId: string;
+  /** The proposed tool input; its shape depends on `toolId`. */
+  input: unknown;
+  confidence: number | null;
+  evidence: IncidentProposalEvidence | null;
 };
 
 /** One term of a proposal's confidence. */
@@ -302,6 +329,11 @@ export type IncidentProposalsResult = {
   proposals: IncidentProposal[];
   /** What could not be proposed: a closed `code` and a `reason` each, and the `app` when one is named. */
   unavailable: { kind: string; code: string; reason: string; app?: string }[];
+  /**
+   * Present exactly when nothing was stored (`store: false`, or an `editor` connection, on a
+   * Gateway with Nimbus#2483): the derived proposals not yet stored, in derivation order.
+   */
+  derived?: IncidentDerivedProposal[];
 };
 
 /** The wire object for `incident.list`: absent params are omitted, never sent as `undefined`. */
@@ -352,6 +384,7 @@ export function incidentProposalsWireParams(
   return {
     id: params.id,
     ...(params.revive === undefined ? {} : { revive: params.revive }),
+    ...(params.store === undefined ? {} : { store: params.store }),
   };
 }
 
@@ -541,10 +574,26 @@ function proposal(method: string, v: unknown): IncidentProposal {
   };
 }
 
+function derivedProposal(method: string, v: unknown): IncidentDerivedProposal {
+  const o = record(method, v);
+  return {
+    ...o,
+    id: str(method, o, "id"),
+    kind: str(method, o, "kind"),
+    toolId: str(method, o, "toolId"),
+    input: o["input"],
+    confidence: nullableNum(method, o, "confidence"),
+    evidence: o["evidence"] === null ? null : evidence(method, o["evidence"]),
+  };
+}
+
 export function validateIncidentProposals(method: string, v: unknown): IncidentProposalsResult {
   const o = record(method, v);
   return {
     ...o,
+    ...(o["derived"] === undefined
+      ? {}
+      : { derived: arr(method, o["derived"]).map((d) => derivedProposal(method, d)) }),
     recordId: str(method, o, "recordId"),
     version: num(method, o, "version"),
     advisory: bool(method, o, "advisory"),

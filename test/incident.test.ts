@@ -351,3 +351,60 @@ describe("MockClient incident", () => {
     expect(await m.incidentProposals({ id: "x" })).toBe(p);
   });
 });
+
+describe("incident.proposals without storing (Nimbus#2483)", () => {
+  const draft = (over: R = {}): R => ({
+    id: "p9",
+    kind: "rollback_deploy",
+    toolId: "t",
+    input: { a: 1 },
+    confidence: 0.5,
+    evidence: evidence(),
+    ...over,
+  });
+
+  test("derived is absent unless sent, kept when empty, and validated when present", () => {
+    expect("derived" in validateIncidentProposals("m", proposals())).toBe(false);
+    expect(validateIncidentProposals("m", proposals({ derived: [] })).derived).toEqual([]);
+    const out = validateIncidentProposals(
+      "m",
+      proposals({ derived: [draft({ extra: 1 }), draft({ evidence: null, confidence: null })] }),
+    );
+    expect(out.derived?.[0]?.id).toBe("p9");
+    expect(out.derived?.[0]?.input).toEqual({ a: 1 });
+    expect((out.derived?.[0] as R | undefined)?.["extra"]).toBe(1);
+    expect(out.derived?.[1]?.evidence).toBeNull();
+    expect(out.derived?.[1]?.confidence).toBeNull();
+  });
+
+  test("a malformed derived list or entry throws", () => {
+    for (const d of [null, {}, "x"]) {
+      expect(() => validateIncidentProposals("m", proposals({ derived: d }))).toThrow(
+        IpcResponseError,
+      );
+    }
+    for (const k of ["id", "kind", "toolId", "confidence", "evidence"]) {
+      const d = draft();
+      delete d[k];
+      expect(() => validateIncidentProposals("m", proposals({ derived: [d] })), k).toThrow(
+        IpcResponseError,
+      );
+    }
+    expect(() =>
+      validateIncidentProposals("m", proposals({ derived: [draft({ confidence: "x" })] })),
+    ).toThrow(IpcResponseError);
+  });
+
+  test("store is sent only when given", async () => {
+    const ipc = new FakeIpc([proposals(), proposals(), proposals()]);
+    const c = makeClient(ipc);
+    await c.incidentProposals({ id: "r1", store: true });
+    await c.incidentProposals({ id: "r1", store: false });
+    await c.incidentProposals({ id: "r1", revive: false, store: false });
+    expect(ipc.calls.map((x) => x.params)).toEqual([
+      { id: "r1", store: true },
+      { id: "r1", store: false },
+      { id: "r1", revive: false, store: false },
+    ]);
+  });
+});

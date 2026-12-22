@@ -208,6 +208,7 @@ export type {
   IncidentDebtResult,
   IncidentDebtStatus,
   IncidentDebtSymbol,
+  IncidentDerivedProposal,
   IncidentFindingsParams,
   IncidentFindingsResult,
   IncidentGetResult,
@@ -461,6 +462,9 @@ export type {
   ServiceView,
 } from "./services.js";
 export type {
+  ShareApprovalRequest,
+  ShareApprovalRespondParams,
+  ShareApprovalRespondResult,
   ShareBody,
   ShareCallOptions,
   ShareCreateParams,

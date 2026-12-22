@@ -177,6 +177,10 @@ import {
   validateServicesShow,
 } from "./services.js";
 import {
+  readShareApprovalRequest,
+  type ShareApprovalRequest,
+  type ShareApprovalRespondParams,
+  type ShareApprovalRespondResult,
   type ShareCallOptions,
   type ShareCreateParams,
   type ShareCreateResult,
@@ -191,9 +195,11 @@ import {
   type ShareReplayResult,
   type ShareVerifyParams,
   type ShareVerifyResult,
+  shareApprovalRespondWireParams,
   shareCallOptions,
   shareCreateWireParams,
   shareSourceWireParams,
+  validateShareApprovalRespond,
   validateShareCreate,
   validateShareGet,
   validateShareInbox,
@@ -1697,6 +1703,10 @@ export interface NimbusClientLike {
   shareVerify(params: ShareVerifyParams, opts?: ShareCallOptions): Promise<ShareVerifyResult>;
   shareReplay(params: ShareReplayParams, opts?: ShareCallOptions): Promise<ShareReplayResult>;
   sharePrune(): Promise<SharePruneResult>;
+  shareApprovalRespond(params: ShareApprovalRespondParams): Promise<ShareApprovalRespondResult>;
+  subscribeShareApprovalRequest(handler: (req: ShareApprovalRequest) => void): {
+    dispose(): void;
+  };
   registryList(): Promise<RegistryListResult>;
   registrySearch(
     params: RegistrySearchParams,
@@ -2484,12 +2494,15 @@ export class NimbusClient implements NimbusClientLike {
   }
 
   /**
-   * The remediation proposals for a stored record (`incident.proposals`). **This WRITES:** it
-   * derives the proposals and stores them in the gateway, and from a `cli` connection it also
-   * revives every denied, expired, superseded or failed proposal of the record back to
-   * `proposed` with a fresh TTL, undoing the owner's earlier outcome; pass `revive: false` to
-   * opt out. A `ui` or `editor` connection stores new proposals but revives none. It never runs
-   * a proposal. **Needs a declared kind** (`cli`, `ui` or `editor`): any other is refused with
+   * The remediation proposals for a stored record (`incident.proposals`). **It may WRITE:** from
+   * a `cli` or `ui` connection it derives the proposals and stores them in the gateway, and from a
+   * `cli` connection it also revives every denied, expired, superseded or failed proposal of the
+   * record back to `proposed` with a fresh TTL, undoing the owner's earlier outcome; pass
+   * `revive: false` to opt out. Pass `store: false` to list without writing: the stored proposals
+   * (a lapsed `proposed` one reading `expired`) plus `derived`, the drafts storing would record.
+   * Since Nimbus#2483 an `editor` connection never stores, whatever it sends; an older Gateway
+   * stores (but never revives) for an editor, and refuses the `store` key with `-32602`. `derived`
+   * present means nothing was stored. It never runs a proposal. **Needs a declared kind** (`cli`, `ui` or `editor`): any other is refused with
    * `ERR_INCIDENT_FORBIDDEN_CLIENT`.
    */
   async incidentProposals(params: IncidentProposalsParams): Promise<IncidentProposalsResult> {
@@ -2740,9 +2753,15 @@ export class NimbusClient implements NimbusClientLike {
    * unconfigured `http` sink (`ERR_SHARE_HTTP_SINK_UNCONFIGURED`), a failed POST or a failed file
    * write throws with the share already stored. Any error here — including an `IpcResponseError`
    * for a `status` other than `ok`/`rejected`, deliberately not kept as a string — does NOT mean
-   * nothing was created: check {@link shareList} before retrying. No declared kind is needed;
-   * refused over the LAN. The call waits on the consent: pass `{ timeoutMs }` to bound it (`0`
-   * disables the timeout). `expiresMs` of `0` or less means no expiry.
+   * nothing was created: check {@link shareList} before retrying. Since Nimbus#2483 it needs a
+   * declared kind (`cli`, `ui` or `editor`; otherwise `ERR_SHARE_FORBIDDEN_CLIENT`), a `file`
+   * sink's path must be absolute on the gateway's machine, and the consent request
+   * (`share.approvalRequest`) comes to this connection: answer it through
+   * {@link subscribeShareApprovalRequest} and {@link shareApprovalRespond}, matching it to this
+   * call as `src/share.ts` describes. Refused over the LAN. The call waits on the consent, up to
+   * 120 s: pass `{ timeoutMs }` above 120,000, or `0` to disable the timeout, since the default
+   * 30 s gives up while the prompt is still open and an approval after that still signs, persists
+   * and delivers. `expiresMs` of `0` or less means no expiry.
    */
   async shareCreate(
     params: ShareCreateParams,
@@ -2841,11 +2860,53 @@ export class NimbusClient implements NimbusClientLike {
 
   /**
    * Delete the expired share records (`share.prune`). **It writes.** Resolves how many were
-   * removed. Refused over the LAN.
+   * removed. Refused over the LAN, and since Nimbus#2483 to any connection kind but `cli` and `ui`
+   * (`ERR_SHARE_FORBIDDEN_CLIENT`).
    */
   async sharePrune(): Promise<SharePruneResult> {
     const raw = await this.ipc.call("share.prune", {});
     return validateSharePrune("share.prune", raw);
+  }
+
+  /**
+   * Answer a share consent request (`share.approvalRespond`). **Approving lets the gateway sign,
+   * persist and deliver the share.** Only `approved: true` approves. Since Nimbus#2483 a `cli` or
+   * `ui` connection may answer any request and an `editor` only one its own connection raised;
+   * `{ matched: false }` means no such pending request or one this connection may not answer. Any
+   * other kind is refused with `ERR_SHARE_FORBIDDEN_CLIENT`. An older Gateway lets any connection
+   * answer any request: answer only a request tied to a `shareCreate` this connection started.
+   */
+  async shareApprovalRespond(
+    params: ShareApprovalRespondParams,
+  ): Promise<ShareApprovalRespondResult> {
+    const raw = await this.ipc.call(
+      "share.approvalRespond",
+      shareApprovalRespondWireParams(params),
+    );
+    return validateShareApprovalRespond("share.approvalRespond", raw);
+  }
+
+  /**
+   * Observe the share consent requests the gateway sends this connection
+   * (`share.approvalRequest`): one per {@link shareCreate} this connection started, and on a `cli`
+   * connection also federation forwards and desktop creates. A malformed request is dropped, and
+   * so is one with no `destination` (a pre-#2483 Gateway, which broadcast every request to every
+   * connection). Match a request to the create it belongs to before answering: see `src/share.ts`.
+   * `preview` is the redacted body, third-party text.
+   */
+  subscribeShareApprovalRequest(handler: (req: ShareApprovalRequest) => void): {
+    dispose(): void;
+  } {
+    const onRequest = (params: unknown): void => {
+      const req = readShareApprovalRequest(params);
+      if (req !== null) handler(req);
+    };
+    this.ipc.onNotification("share.approvalRequest", onRequest);
+    return {
+      dispose: () => {
+        this.ipc.offNotification("share.approvalRequest", onRequest);
+      },
+    };
   }
 
   /**

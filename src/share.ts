@@ -4,17 +4,42 @@
  * a sink; and the inbox of shares received from federation peers.
  *
  * Typed here: `share.create`, `share.list`, `share.inbox`, `share.get`, `share.pubkey`,
- * `share.verify`, `share.replay` and `share.prune`. Not typed: `share.approvalRespond` (answering
- * a publish consent), because the gateway has no connection-kind gate on that write, so any
- * connection could answer the owner's consent; and the `share.approvalRequest` notification, which
- * has no use here without the answer.
+ * `share.verify`, `share.replay`, `share.prune`, `share.approvalRespond`, and the
+ * `share.approvalRequest` notification (`subscribeShareApprovalRequest`).
  *
- * No `share.*` method needs a declared kind. `share.create` and `share.prune` are refused over the
- * LAN; the others are not.
+ * **Who may call what** (Nimbus#2483; an older Gateway gates none of this):
+ * - `share.create` is served only to a connection that declared kind `cli`, `ui` or `editor`;
+ *   `share.prune` only to `cli` or `ui`. Any other kind, an undeclared connection included, is
+ *   refused with `-32000` and a message starting `ERR_SHARE_FORBIDDEN_CLIENT`.
+ * - `share.approvalRespond`: `cli` and `ui` may answer any request; an `editor` only a request its
+ *   own connection raised. An answer the caller may not give reads `{ matched: false }`, the same
+ *   as an unknown id. Any other kind is refused with `ERR_SHARE_FORBIDDEN_CLIENT`.
+ * - The other reads need no declared kind. `share.create` and `share.prune` are refused over the
+ *   LAN; the others are not.
+ *
+ * **The owner's consent.** `share.create` waits on the owner's consent before it signs anything.
+ * The Gateway sends `share.approvalRequest` only to the connection whose `share.create` raised it
+ * (a federation forward, or a create from a `ui` connection, goes to every `cli` connection
+ * instead), and denies it at once when it reached no connection or that connection disconnects,
+ * and after 120 s with no answer. So a consumer that calls `shareCreate` must subscribe and answer,
+ * and:
+ * - must answer only a request it can tie to a create it started: match `sessionId`, `kind` and
+ *   `sink` while its `shareCreate` is in flight, and `destination` where it knows it (the file path
+ *   it sent, or the peer id; an http sink's host is config-pinned on the Gateway). The request id
+ *   is not known until the notification arrives. The Gateway enforces ownership as well; do not
+ *   rely on that alone;
+ * - must pass `timeoutMs` above 120,000 (or `0`) to `shareCreate`: the default request timeout is
+ *   30 s, and an approval given after the call timed out still signs, persists and delivers.
+ *
+ * A pre-#2483 Gateway broadcast every request to every connection and sent no `destination`; such
+ * a request is dropped by `subscribeShareApprovalRequest`, so a consumer never answers another
+ * connection's share. On that Gateway a create from a consumer that only answers its own requests
+ * waits out the prompt and resolves `rejected`.
  *
  * What writes or reaches outward:
  * - `share.create` signs, persists and delivers: a `file` sink writes the share to the given path
- *   (a `.yaml`/`.yml` path, or a recipe, as YAML), an `http` sink POSTs it to the config-pinned
+ *   (a `.yaml`/`.yml` path, or a recipe, as YAML; the path must be absolute on the Gateway's
+ *   machine, Nimbus#2483, else `-32602`), an `http` sink POSTs it to the config-pinned
  *   `[share.http_sink]` URL, a `peer` sink sends it to a federation peer. It waits on the owner's
  *   consent, and **resolves** `{ status: "rejected" }` on denial (nothing is signed or persisted)
  *   rather than throwing. `delivered` is present only for a `peer` sink. The sink runs only
@@ -57,7 +82,9 @@ export type ShareCallOptions = CallOptions;
 export type ShareSink =
   /**
    * Writes the share to `path` on the gateway's machine; without a path it is only persisted. A
-   * failed write throws after the share is already signed and persisted.
+   * failed write throws after the share is already signed and persisted. Since Nimbus#2483 the
+   * path must be absolute (`-32602` otherwise); a Windows device or verbatim path is refused,
+   * except `\\?\X:\`.
    */
   | { type: "file"; path?: string }
   /**
@@ -277,6 +304,84 @@ export type SharePruneResult = {
   /** How many expired share records were deleted. */
   removed: number;
 };
+
+/**
+ * A `share.approvalRequest` the Gateway sent this connection (Nimbus#2483): the owner's consent for
+ * a share it is about to sign. Unknown keys pass through.
+ */
+export type ShareApprovalRequest = {
+  /** Answer it with {@link NimbusClient.shareApprovalRespond}. */
+  requestId: string;
+  /** The session shared; `""` for a federation forward. */
+  sessionId: string;
+  kind: "transcript" | "recipe" | "forward" | (string & {});
+  /** The redacted body that would be signed, as the Gateway built it. Third-party text. */
+  preview: unknown;
+  /** The redaction categories applied. */
+  redactionSet: string[];
+  sink: "file" | "http" | "peer" | (string & {});
+  /** Where it goes: the file path (`null`: a file sink with no path), the http host, or the peer id. */
+  destination: string | null;
+  /** The share being forwarded; present on a forward only. */
+  contentHash?: string;
+};
+
+/** Parameters for {@link NimbusClient.shareApprovalRespond}. */
+export type ShareApprovalRespondParams = {
+  requestId: string;
+  /** Only `true` approves. */
+  approved: boolean;
+};
+
+/** Result of {@link NimbusClient.shareApprovalRespond}. Unknown keys pass through. */
+export type ShareApprovalRespondResult = {
+  /** `false`: no such pending request, or one this connection may not answer. */
+  matched: boolean;
+};
+
+/**
+ * Read a `share.approvalRequest` notification, or `null` for a malformed one. A request with no
+ * `destination` key comes from a pre-#2483 Gateway, which broadcast it to every connection; it is
+ * dropped so a consumer never answers a share it did not start.
+ */
+export function readShareApprovalRequest(params: unknown): ShareApprovalRequest | null {
+  if (typeof params !== "object" || params === null || Array.isArray(params)) return null;
+  const p = params as Record<string, unknown>;
+  const { requestId, sessionId, kind, sink, redactionSet, destination, contentHash } = p;
+  if (
+    typeof requestId !== "string" ||
+    typeof sessionId !== "string" ||
+    typeof kind !== "string" ||
+    typeof sink !== "string"
+  ) {
+    return null;
+  }
+  if (!Array.isArray(redactionSet) || !redactionSet.every((r) => typeof r === "string")) {
+    return null;
+  }
+  if (!("destination" in p) || (destination !== null && typeof destination !== "string")) {
+    return null;
+  }
+  if ("contentHash" in p && typeof contentHash !== "string") return null;
+  return {
+    ...p,
+    requestId,
+    sessionId,
+    kind,
+    preview: p["preview"],
+    redactionSet: [...redactionSet] as string[],
+    sink,
+    destination: destination as string | null,
+    ...(typeof contentHash === "string" ? { contentHash } : {}),
+  };
+}
+
+/** The wire object for `share.approvalRespond`: exactly the two keys. */
+export function shareApprovalRespondWireParams(
+  params: ShareApprovalRespondParams,
+): Record<string, unknown> {
+  return { requestId: params.requestId, approved: params.approved };
+}
 
 /** The wire object for `share.create`: absent fields are omitted. */
 export function shareCreateWireParams(params: ShareCreateParams): Record<string, unknown> {
@@ -533,4 +638,12 @@ export function validateShareReplay(method: string, v: unknown): ShareReplayResu
 export function validateSharePrune(method: string, v: unknown): SharePruneResult {
   const o = record(method, v);
   return { ...o, removed: num(method, o, "removed") };
+}
+
+export function validateShareApprovalRespond(
+  method: string,
+  v: unknown,
+): ShareApprovalRespondResult {
+  const o = record(method, v);
+  return { ...o, matched: bool(method, o, "matched") };
 }
