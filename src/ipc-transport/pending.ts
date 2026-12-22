@@ -1,11 +1,27 @@
 /** The calls waiting for their response: registering one, settling it, and failing them all. */
 
-import { JsonRpcError, jsonRpcErrorCode, jsonRpcErrorData, jsonRpcErrorMessage } from "./errors.js";
+import {
+  isJsonRpcError,
+  JsonRpcError,
+  jsonRpcErrorCode,
+  jsonRpcErrorData,
+  jsonRpcErrorMessage,
+} from "./errors.js";
 
 export type Pending = {
   resolve: (v: unknown) => void;
   reject: (e: Error) => void;
 };
+
+const TIMEOUT_MESSAGE = "IPC request timed out";
+
+/**
+ * The transport's own timeout, not a gateway's JSON-RPC error that merely says it timed out: an
+ * answer is not silence.
+ */
+export function isTransportTimeout(e: unknown): boolean {
+  return !isJsonRpcError(e) && e instanceof Error && e.message.startsWith(TIMEOUT_MESSAGE);
+}
 
 /**
  * Registers `key` as waiting, then sends its request with `write`. Settles when the entry is
@@ -37,7 +53,7 @@ export function awaitResponse<T>(
       timer = setTimeout(() => {
         // Only fire if still pending; the response handler deletes the entry.
         if (pending.delete(key)) {
-          reject(new Error(`IPC request timed out after ${timeoutMs}ms: ${method}`));
+          reject(new Error(`${TIMEOUT_MESSAGE} after ${timeoutMs}ms: ${method}`));
         }
       }, timeoutMs);
     }

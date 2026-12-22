@@ -8,12 +8,8 @@ import {
   proveGateway,
   SECRET_IPC_METHODS,
 } from "./ipc-proof.js";
-import {
-  type CallOptions,
-  IPCClient,
-  type IPCClientOptions,
-  isJsonRpcError,
-} from "./ipc-transport.js";
+import { isTransportTimeout } from "./ipc-transport/pending.js";
+import { type CallOptions, IPCClient, type IPCClientOptions } from "./ipc-transport.js";
 import { getNimbusPaths } from "./paths.js";
 
 const DEFAULT_PROOF_TIMEOUT_MS = 10_000;
@@ -55,7 +51,7 @@ export class ProvingIPCClient extends IPCClient {
     this.proofSocketPath = socketPath;
     this.keyPathOption = keyPath;
     this.resolveDataDir = resolveDataDir ?? (() => getNimbusPaths().dataDir);
-    // A shorter `requestTimeoutMs` fires first; `isTimeout` below still reads it as no answer.
+    // A shorter `requestTimeoutMs` fires first; `isTransportTimeout` still reads it as no answer.
     this.proofTimeoutMs = proofTimeoutMs ?? DEFAULT_PROOF_TIMEOUT_MS;
     // The connection died: whatever it proved is gone with it.
     this.onClose(() => {
@@ -115,10 +111,7 @@ export class ProvingIPCClient extends IPCClient {
           this.proof = undefined;
           this.abortConnection(new Error("IPC connection closed: the gateway proof failed"));
         },
-        // The transport's own timeout only: a gateway's JSON-RPC error that merely says it timed
-        // out is an answer (a refusal), not silence.
-        isTimeout: (e) =>
-          !isJsonRpcError(e) && e instanceof Error && e.message.startsWith("IPC request timed out"),
+        isTimeout: isTransportTimeout,
       },
       { timeoutMs: this.proofTimeoutMs },
     );

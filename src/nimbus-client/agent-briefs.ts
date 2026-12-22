@@ -52,19 +52,12 @@ import {
   type SupportedAgentName,
   type WhyParams,
 } from "../agents.js";
-import { effectiveTimeoutMs, isJsonRpcError } from "../ipc-transport.js";
+import { isTransportTimeout } from "../ipc-transport/pending.js";
+import { effectiveTimeoutMs } from "../ipc-transport.js";
 import { validateAgentSession, validateWhyPeek } from "../validate.js";
 import { ConversationClient } from "./conversation.js";
 import { ipcOf, pendingBriefWaitsOf } from "./core.js";
 import { subscribeToNotifications } from "./subscribe.js";
-
-/**
- * The transport's own timeout (`IPCClient.call`'s message prefix), not a gateway's JSON-RPC
- * error that merely says it timed out. The same test `ProvingIPCClient` makes.
- */
-function isTransportTimeout(e: unknown): boolean {
-  return !isJsonRpcError(e) && e instanceof Error && e.message.startsWith("IPC request timed out");
-}
 
 export class AgentBriefClient extends ConversationClient {
   /**
