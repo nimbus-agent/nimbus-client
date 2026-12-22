@@ -2,6 +2,13 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.30.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.29.0...client-v0.30.0) (2026-12-22)
+
+
+### Features
+
+* pre-review a local branch, and scope a secret scan to a folder ([#139](https://github.com/nimbus-agent/nimbus-client/issues/139)) ([01b55aa](https://github.com/nimbus-agent/nimbus-client/commit/01b55aa568fe2966819d1dbddbffb70402f603de))
+
 ## [0.29.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.28.0...client-v0.29.0) (2026-12-22)
 
 
