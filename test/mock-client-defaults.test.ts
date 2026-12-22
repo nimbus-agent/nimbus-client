@@ -7,7 +7,7 @@ import { validatePrreviewRun } from "../src/prreview.ts";
 /**
  * Exercises every `MockClient` stub with **no fixtures configured**.
  *
- * Each stub reads `this.fixtures.X ?? <default>`, so the default is a second
+ * Each stub reads `fixturesOf(this).X ?? <default>`, so the default is a second
  * branch that nothing else reaches — `mock-client.ts` sat at 49% lines, which is
  * what failed the coverage gate on this wave.
  *

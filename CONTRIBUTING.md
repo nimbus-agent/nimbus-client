@@ -37,8 +37,9 @@ bun run test        # bun test
   that is not a `*.test.ts` — `test/_fake-ipc.ts`, `test/_socket-harness.ts` —
   gets the full `src/` ruleset.
 - **Validate IPC results.** `IPCClient.call<T>()` casts wire data without checking
-  it; public `NimbusClient` methods must validate the result through a guard in
-  `src/validate.ts` (throws `IpcResponseError`) before returning.
+  it; public `NimbusClient` methods must validate the result through a guard
+  exported by `src/validate.ts` (one file per domain under `src/validate/`; throws
+  `IpcResponseError`) before returning.
 - **Keep the mock in sync.** `NimbusClient` and `MockClient` both
   `implements NimbusClientLike`. Change the interface when you change the public
   surface and the compiler keeps the mock honest.

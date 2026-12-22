@@ -13,7 +13,7 @@ const ROOT = join(import.meta.dir, "..");
  * sides against each other.
  *
  * `NimbusClientLike` is the authority — it is what a consumer writes against and what
- * `mock-client.ts` implements — so this derives the expected names from the interface
+ * `MockClient` implements — so this derives the expected names from the interface
  * rather than freezing a second copy of the list here. A frozen copy is the bug.
  */
 
@@ -117,7 +117,7 @@ test("the README namespace table names no method the interface has dropped", () 
   // documented — while the README goes on advertising one that does not, and the first
   // report is a consumer whose code will not compile. Shrinking is not hypothetical in
   // this package: 0.16.0 had to loosen a validator because the gateway REMOVED a field
-  // 0.15.x checked strictly (`tier`; see `readCoverageVector` in `src/validate.ts`). A
+  // 0.15.x checked strictly (`tier`; see `readCoverageVector` in `src/validate/egress.ts`). A
   // method that goes the same way leaves a row here pointing at nothing.
   const members = new Set(interfaceMembers());
   const stale = [...new Set(namespaceTableMethods())].filter((n) => !members.has(n)).sort();

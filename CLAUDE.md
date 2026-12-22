@@ -45,8 +45,9 @@ typecheck → lint → test (`CONTRIBUTING.md` § Pull requests).
 
 - **Validate IPC results at the boundary.** `IPCClient.call<T>()` is an *unchecked*
   cast of wire data. Public `NimbusClient` methods must run the raw `unknown`
-  through a guard in `src/validate.ts` (throws `IpcResponseError`) before
-  returning — never hand a bare `call<T>()` result to a caller.
+  through a guard exported by `src/validate.ts` (the guards sit one file per
+  domain under `src/validate/`; they throw `IpcResponseError`) before returning —
+  never hand a bare `call<T>()` result to a caller.
 - **`NimbusClient` and `MockClient` both `implements NimbusClientLike`.** Adding or
   changing a public method means updating the interface; the compiler then forces
   the mock to keep pace.
@@ -55,6 +56,24 @@ typecheck → lint → test (`CONTRIBUTING.md` § Pull requests).
   `subscribeHitl().dispose()`); leaking handlers keeps dead streams firing.
 - **`IPCClient.call` has a request timeout** (default 30s, `requestTimeoutMs`,
   `0` disables) so a silent gateway can't hang a caller forever.
+
+## Where code goes
+
+Both clients are a chain of one class per domain over a core class: `src/nimbus-client/`
+(`ClientCore` → … → `NimbusClient` in `src/nimbus-client.ts`) and `src/mock-client/`
+(`MockCore` → … → `MockClient`), with the same file names on both sides.
+
+A new method for an existing domain: its signature in `src/nimbus-client/client-like.ts`,
+the method in that domain's file under `src/nimbus-client/`, its double in the same-named
+file under `src/mock-client/` (a new fixture goes in `mock-client/fixtures.ts`), its types
+in the domain module (`src/<domain>.ts`, or `src/<domain>/types.ts` where one exists),
+its guard under `src/validate/` or beside the domain's types, and its exports in
+`src/index.ts`. A new domain is a new class in each chain extending the last one, which
+`NimbusClient` / `MockClient` then extends.
+
+Domain classes reach the connection through `ipcOf(this)` and the fixtures through
+`fixturesOf(this)`: both are functions rather than members, so neither is part of the
+public type. A notification subscription uses `subscribeToNotifications`.
 
 ## Notes
 

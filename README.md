@@ -270,7 +270,7 @@ const proof = await client.egressProveWindow({ since: Date.now() - 3_600_000 });
 // A zero is only a claim when THREE things hold: the whole-ledger verify passed, the
 // window is not indeterminate, and the class you are asking about was actually being
 // observed. `indeterminate` means no boot marker covers the window — nothing is known
-// to have been observing, so a bare zero says nothing at all; `validate.ts` defaults
+// to have been observing, so a bare zero says nothing at all; `validate/egress.ts` defaults
 // it to `true` when the field is absent, for that reason. There is a standalone
 // `egressVerify()` too, but `egressProveWindow` already carries the same whole-ledger
 // verify as `proof.verify`, so asking twice proves nothing extra.

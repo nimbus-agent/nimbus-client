@@ -56,7 +56,8 @@ touching path resolution here.
 
 ## 2. Validators fail in one direction only
 
-The asymmetry in `src/validate.ts` is the whole design (`readCoverageVector`):
+The asymmetry in the guards is the whole design (`readCoverageVector` in
+`src/validate/egress.ts`):
 
 - **Required field missing or mistyped → throw `IpcResponseError`.** Loud, at the
   call site.
@@ -72,7 +73,7 @@ happen. **0.15.x validated a scalar `tier` field strictly.** When the gateway
 **removed** that field (`nimbus-agent/Nimbus#1057`), every published-client consumer
 *would* have hard-failed — `nimbus-vscode` included. It never broke in the wild
 only because it was pre-empted by a coordinated three-part release, of which 0.16.0
-was the loosening. `src/validate.ts` still says so at the fallback:
+was the loosening. `src/validate/egress.ts` still says so at the fallback:
 *"Throwing instead is what 0.15.x did with `tier`."* A field **removal** is the
 motivating case, not an addition, and the fix shipped ahead of the break rather than
 after it.
@@ -228,7 +229,7 @@ silently skip. Bun's lcov carries line and function records only, with no branch
 records (`BRDA`), so the coverage Sonar gates on is line coverage; an untested branch
 arm on an executed line is invisible to it. That gate is why
 `test/mock-client-defaults.test.ts` exists: every `MockClient` stub reads
-`this.fixtures.X ?? <default>`, and the default is a branch nothing else reaches.
+`fixturesOf(this).X ?? <default>` (under `src/mock-client/`), and the default is a branch nothing else reaches.
 
 ## 6. Gates that prove less than they look
 
