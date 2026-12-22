@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
-import { validateApprovalsGet, validateApprovalsList } from "../src/approvals.ts";
+import {
+  APPROVALS_CHANGED_METHOD,
+  type ApprovalsChanged,
+  readApprovalsChanged,
+  validateApprovalsGet,
+  validateApprovalsList,
+} from "../src/approvals.ts";
 import { MockClient } from "../src/mock-client.ts";
 import { IpcResponseError } from "../src/validate.ts";
 import { FakeIpc, makeClient } from "./_fake-ipc.ts";
@@ -153,5 +159,54 @@ describe("NimbusClient approvals", () => {
     const m = new MockClient({ approvalsList: l, approvalsGet: g });
     expect(await m.approvalsList()).toEqual(l);
     expect(await m.approvalsGet("cap_1")).toEqual(g);
+  });
+});
+
+describe("approvals.changed", () => {
+  test("readApprovalsChanged keeps the count and the earliest expiry, null included", () => {
+    expect(readApprovalsChanged({ pending: 2, nextExpiresAt: 5000 })).toEqual({
+      pending: 2,
+      nextExpiresAt: 5000,
+    });
+    expect(readApprovalsChanged({ pending: 0, nextExpiresAt: null })).toEqual({
+      pending: 0,
+      nextExpiresAt: null,
+    });
+  });
+
+  test("a malformed event is dropped, never thrown", () => {
+    for (const bad of [
+      null,
+      "x",
+      [],
+      {},
+      { pending: -1, nextExpiresAt: null },
+      { pending: 1.5, nextExpiresAt: null },
+      { pending: "1", nextExpiresAt: null },
+      { pending: 1 },
+      { pending: 1, nextExpiresAt: "soon" },
+      { pending: 1, nextExpiresAt: Number.NaN },
+    ]) {
+      expect(readApprovalsChanged(bad)).toBeNull();
+    }
+  });
+
+  test("subscribeApprovalsChanged hands over each well-formed event until disposed", () => {
+    const ipc = new FakeIpc([]);
+    const seen: ApprovalsChanged[] = [];
+    const sub = makeClient(ipc).subscribeApprovalsChanged((ev) => seen.push(ev));
+    ipc.emit(APPROVALS_CHANGED_METHOD, { pending: 1, nextExpiresAt: 9 });
+    ipc.emit(APPROVALS_CHANGED_METHOD, { pending: "bad" });
+    ipc.emit("gateway.event", { pending: 3, nextExpiresAt: null });
+    sub.dispose();
+    ipc.emit(APPROVALS_CHANGED_METHOD, { pending: 0, nextExpiresAt: null });
+    expect(APPROVALS_CHANGED_METHOD).toBe("approvals.changed");
+    expect(seen).toEqual([{ pending: 1, nextExpiresAt: 9 }]);
+  });
+
+  test("MockClient's subscription never fires and disposes", () => {
+    const seen: unknown[] = [];
+    new MockClient({}).subscribeApprovalsChanged((ev) => seen.push(ev)).dispose();
+    expect(seen).toEqual([]);
   });
 });

@@ -3,8 +3,11 @@
  */
 
 import {
+  APPROVALS_CHANGED_METHOD,
+  type ApprovalsChanged,
   type ApprovalsGetResult,
   type ApprovalsListResult,
+  readApprovalsChanged,
   validateApprovalsGet,
   validateApprovalsList,
 } from "../approvals.js";
@@ -46,6 +49,7 @@ import type {
 } from "../workflows.js";
 import { ipcOf } from "./core.js";
 import { ObservabilityClient } from "./observability.js";
+import { subscribeToNotifications } from "./subscribe.js";
 
 export class AutomationClient extends ObservabilityClient {
   /**
@@ -55,6 +59,19 @@ export class AutomationClient extends ObservabilityClient {
    * proposal whose time has run out and writes an audit row for each. It reaches no model and runs
    * no proposal; approving or declining is not exposed here.
    */
+  /**
+   * Observe the queue changing (`approvals.changed`): the count and the earliest expiry, sent only to a
+   * `cli`, `ui` or `editor` connection. Re-read with {@link approvalsList}. A malformed event is
+   * dropped; an older Gateway never sends one.
+   */
+  subscribeApprovalsChanged(handler: (ev: ApprovalsChanged) => void): { dispose(): void } {
+    return subscribeToNotifications(
+      ipcOf(this),
+      [[APPROVALS_CHANGED_METHOD, readApprovalsChanged]],
+      handler,
+    );
+  }
+
   async approvalsList(): Promise<ApprovalsListResult> {
     const raw = await ipcOf(this).call("approvals.list", {});
     return validateApprovalsList("approvals.list", raw);

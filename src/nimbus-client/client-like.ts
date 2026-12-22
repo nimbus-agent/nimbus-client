@@ -43,7 +43,7 @@ import type {
   SupportedAgentName,
   WhyParams,
 } from "../agents.js";
-import type { ApprovalsGetResult, ApprovalsListResult } from "../approvals.js";
+import type { ApprovalsChanged, ApprovalsGetResult, ApprovalsListResult } from "../approvals.js";
 import type {
   AuditSummary,
   AuditToolCallsParams,
@@ -294,6 +294,7 @@ export interface NimbusClientLike {
   briefingGet(id: string): Promise<BriefingGetResult>;
   briefingStatus(): Promise<BriefingStatusResult>;
   peopleGet(id: string): Promise<PeopleGetResult>;
+  subscribeApprovalsChanged(handler: (ev: ApprovalsChanged) => void): { dispose(): void };
   approvalsList(): Promise<ApprovalsListResult>;
   approvalsGet(id: string): Promise<ApprovalsGetResult>;
   standingList(): Promise<StandingListResult>;

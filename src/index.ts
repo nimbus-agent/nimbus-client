@@ -129,9 +129,11 @@ export type {
   ApprovalLabelSource,
   ApprovalProposal,
   ApprovalState,
+  ApprovalsChanged,
   ApprovalsGetResult,
   ApprovalsListResult,
 } from "./approvals.js";
+export { APPROVALS_CHANGED_METHOD, readApprovalsChanged } from "./approvals.js";
 export type {
   BriefingCounts,
   BriefingDeadlines,
