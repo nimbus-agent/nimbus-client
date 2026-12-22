@@ -27,9 +27,10 @@ const ROOT = join(import.meta.dir, "..");
  * scanning the right block` below fails loudly rather than quietly matching nothing.
  */
 function interfaceMembers(): string[] {
-  const src = readFileSync(join(ROOT, "src", "nimbus-client.ts"), "utf8");
+  const src = readFileSync(join(ROOT, "src", "nimbus-client", "client-like.ts"), "utf8");
   const start = src.indexOf("export interface NimbusClientLike {");
-  if (start === -1) throw new Error("NimbusClientLike interface not found in src/nimbus-client.ts");
+  if (start === -1)
+    throw new Error("NimbusClientLike interface not found in src/nimbus-client/client-like.ts");
   const end = src.indexOf("\n}", start);
   if (end === -1) throw new Error("NimbusClientLike interface has no closing brace");
   const names = new Set<string>();

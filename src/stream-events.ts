@@ -1,7 +1,7 @@
 // Type-only module: NO executable runtime logic, so it emits no `SF:` lcov record and never shows
 // up in coverage at all. Adding runtime logic here would therefore ship it unmeasured and unnoticed
 // — put runtime logic in a separate, covered module (see workflow-stream.ts).
-import type { WorkflowRunParams, WorkflowRunResult } from "./nimbus-client.js";
+import type { WorkflowRunParams, WorkflowRunResult } from "./workflows.js";
 
 /**
  * Events emitted by NimbusClient.askStream() over its AsyncIterable surface.

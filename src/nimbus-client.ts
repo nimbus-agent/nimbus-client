@@ -12,7 +12,6 @@ import type {
   ImpactBrief,
   JanitorBrief,
   NegotiateBrief,
-  NimbusItem,
   OncallBrief,
   OwnershipBrief,
   PreflightBrief,
@@ -57,6 +56,13 @@ import {
   validateApprovalsList,
 } from "./approvals.js";
 import { createAskStream } from "./ask-stream.js";
+import type {
+  AuditSummary,
+  AuditToolCallsParams,
+  AuditToolCallsResult,
+  AuditVerifyParams,
+  AuditVerifyResult,
+} from "./audit.js";
 import {
   type BriefingGetResult,
   type BriefingLatestResult,
@@ -69,6 +75,29 @@ import {
   validateBriefingList,
   validateBriefingStatus,
 } from "./briefing.js";
+import type { DeclarableClientKind, DeclaredClientKind } from "./client-kind.js";
+import type {
+  ConnectorAddMcpParams,
+  ConnectorAddMcpResult,
+  ConnectorAuthParams,
+  ConnectorAuthResult,
+  ConnectorConfigChanged,
+  ConnectorHealthHistoryEntry,
+  ConnectorHealthHistoryParams,
+  ConnectorReindexParams,
+  ConnectorReindexResult,
+  ConnectorRemoveParams,
+  ConnectorRemoveResult,
+  ConnectorServiceParams,
+  ConnectorSetConfigParams,
+  ConnectorSetConfigResult,
+  ConnectorSetIntervalParams,
+  ConnectorStatusParams,
+  ConnectorStatusResult,
+  ConnectorSyncParams,
+  ConnectorSyncStatus,
+} from "./connectors.js";
+import { CONSENT_ANSWER_SOURCES, type ConsentRespondParams } from "./consent.js";
 import {
   type ConsentHistoryPage,
   type ConsentHistoryParams,
@@ -81,6 +110,21 @@ import {
   costWhyWireParams,
   validateCostWhy,
 } from "./cost.js";
+import type {
+  DiagSnapshot,
+  DiagVersion,
+  GatewayPingResult,
+  GatewayStatus,
+  IndexMetrics,
+} from "./diagnostics.js";
+import type {
+  EgressHead,
+  EgressListParams,
+  EgressListResult,
+  EgressProveWindowParams,
+  EgressProveWindowResult,
+  EgressVerifyResult,
+} from "./egress.js";
 import { type EgressAppended, GATEWAY_EVENT_METHOD, readEgressAppended } from "./egress-feed.js";
 import {
   type FlagsListParams,
@@ -136,6 +180,13 @@ import {
   memoryListWireParams,
   validateMemoryList,
 } from "./memory.js";
+import type {
+  DeployPreflightParams,
+  DeployPreflightResult,
+  DoraMetricsResult,
+  MetricsDoraParams,
+} from "./metrics.js";
+import type { NimbusClientLike } from "./nimbus-client/client-like.js";
 import {
   type OncallHandoffParams,
   type OncallHandoffResult,
@@ -162,6 +213,13 @@ import {
   validateRegistryList,
   validateRegistrySearch,
 } from "./registry.js";
+import type {
+  QueryItemsParams,
+  QueryItemsResult,
+  RankedSearchItem,
+  RankedSearchParams,
+  RankedSearchWithRetrieval,
+} from "./search.js";
 import {
   createSecurityScan,
   type SecurityScanHandle,
@@ -176,6 +234,19 @@ import {
   validateServicesList,
   validateServicesShow,
 } from "./services.js";
+import type {
+  SessionAppendParams,
+  SessionClearParams,
+  SessionClearResult,
+  SessionListResult,
+  SessionRecallParams,
+  SessionRecallResult,
+  SessionSetPinnedParams,
+  SessionSetPinnedResult,
+  SessionSetTitleParams,
+  SessionSetTitleResult,
+  SessionTranscript,
+} from "./sessions.js";
 import {
   readShareApprovalRequest,
   type ShareApprovalRequest,
@@ -288,6 +359,30 @@ import {
   validateWorkflowScheduleList,
 } from "./validate.js";
 import { createWorkflowRunStream, workflowRunWireParams } from "./workflow-stream.js";
+import type {
+  WorkflowCancelParams,
+  WorkflowCancelResult,
+  WorkflowDeleteParams,
+  WorkflowListResult,
+  WorkflowListRunsParams,
+  WorkflowListRunsResult,
+  WorkflowRunParams,
+  WorkflowRunResult,
+  WorkflowSaveParams,
+  WorkflowScheduleListResult,
+} from "./workflows.js";
+
+export * from "./audit.js";
+export * from "./client-kind.js";
+export * from "./connectors.js";
+export * from "./consent.js";
+export * from "./diagnostics.js";
+export * from "./egress.js";
+export * from "./metrics.js";
+export type { NimbusClientLike } from "./nimbus-client/client-like.js";
+export * from "./search.js";
+export * from "./sessions.js";
+export * from "./workflows.js";
 
 export type NimbusClientOptions = {
   socketPath: string;
@@ -317,40 +412,6 @@ export type NimbusClientOptions = {
 
 /** JSON-RPC "method not found": what a gateway older than a method answers it with. */
 const METHOD_NOT_FOUND = -32601;
-
-/** The kinds a client may declare with {@link NimbusClientOptions.kind}. */
-export type DeclarableClientKind = "cli" | "ui" | "editor" | "mcp";
-
-/**
- * The kind the gateway recorded for this connection, as `session.declareKind` answered it. `unknown`
- * is what the gateway keeps for a value it does not recognise.
- */
-export type DeclaredClientKind = DeclarableClientKind | "unknown";
-
-/** Parameters for {@link NimbusClient.searchRanked}. */
-export type RankedSearchParams = {
-  /** Free-text name/title query. Empty/omitted returns the top-ranked items. */
-  name?: string;
-  /** Restrict results to a single connector/service id. */
-  service?: string;
-  /** Restrict results to a single item type (e.g. "file", "email"). */
-  itemType?: string;
-  /** Max results. The Gateway clamps to 1..500; default 20. */
-  limit?: number;
-  /** Blend semantic (vector) ranking with keyword search. Defaults to true on the Gateway. */
-  semantic?: boolean;
-  /** Neighbouring chunks to include per hit. The Gateway clamps to 0..8; default 2. */
-  contextChunks?: number;
-  /**
-   * Only items modified at or after this time (ms since epoch, a non-negative integer). With
-   * `untilMs`, an inclusive window on the item's modification time. The client also drops any hit
-   * outside the window, or with no `modifiedAt`, so a gateway older than the window (which ignores
-   * it) never returns an item the window excludes; it can return fewer than `limit`.
-   */
-  sinceMs?: number;
-  /** Only items modified at or before this time; must be at least `sinceMs`. See `sinceMs`. */
-  untilMs?: number;
-};
 
 /** Keeps the hits inside `params`' modification-time window; all of them when it has none. */
 function withinWindow<T extends { modifiedAt?: number }>(
@@ -384,1428 +445,6 @@ function rankedSearchWireParams(params: RankedSearchParams): Record<string, unkn
     sinceMs: params.sinceMs,
     untilMs: params.untilMs,
   };
-}
-
-/**
- * An indexed item as `index.queryItems` returns it: a NimbusItem plus the
- * gateway's composite index key (`service:external_id`). `NimbusItem.id` is the
- * bare external id and is not unique across services, so use `indexPrimaryKey`
- * for identity. Mirrors {@link RankedSearchItem}.
- */
-export type IndexedItem = NimbusItem & { indexPrimaryKey: string };
-
-/** Parameters for {@link NimbusClient.queryItems}. */
-export type QueryItemsParams = {
-  services?: string[];
-  types?: string[];
-  sinceMs?: number;
-  untilMs?: number;
-  limit?: number;
-  /** The `nextCursor` of the previous page; omit for the first page. */
-  cursor?: QueryItemsCursor;
-};
-
-/** A position in `index.queryItems`' order (newest modified first), as the gateway returns it. */
-export type QueryItemsCursor = { modifiedAt: number; indexPrimaryKey: string };
-
-/**
- * Result of {@link NimbusClient.queryItems}. `meta.total` is this page's length. `hasMore` and
- * `nextCursor` come from a gateway that pages (Nimbus 12.3.0 and later): pass `nextCursor` back as
- * `cursor` for the next page. From an older gateway both are absent and `cursor` is ignored, so
- * stop when `hasMore` is not `true`.
- */
-export type QueryItemsResult = {
-  items: IndexedItem[];
-  meta: { limit: number; total: number };
-  hasMore?: boolean;
-  nextCursor?: QueryItemsCursor | null;
-};
-
-/**
- * A ranked index hit: a {@link NimbusItem} enriched with ranking metadata.
- * Mirrors the Gateway's `index.searchRanked` result shape.
- */
-export type RankedSearchItem = NimbusItem & {
-  score: number;
-  indexPrimaryKey: string;
-  indexedType: string;
-  canonicalUrl?: string;
-  duplicates?: readonly string[];
-  semanticSnippet?: string;
-  bm25Rank?: number | null;
-  vectorRank?: number | null;
-};
-
-/**
- * Why a ranked search was NOT vector-ranked, as the Gateway reports it. Typed as the known values plus
- * `string`: a newer Gateway may add a reason, and an unrecognised one must not fail validation.
- */
-export type SearchRetrievalReason =
-  | "no_query"
-  | "semantic_off"
-  | "no_embedding_runtime"
-  | "vec_unavailable"
-  | "warming"
-  | "timeout"
-  | "unavailable"
-  | (string & {});
-
-/** What a ranked search actually did: the Gateway's `retrieval` block. */
-export type SearchRetrieval = {
-  /** True only when a query vector was actually used for ranking. */
-  vectorRanked: boolean;
-  /** Set when `vectorRanked` is false. */
-  reason: SearchRetrievalReason | null;
-  /** A hybrid result ranked on one dimension only, because the other half timed out. */
-  partial: "local_timeout" | "remote_timeout" | (string & {}) | null;
-  /**
-   * Progress of the background embedding pass running NOW (items processed this pass, of those that
-   * had no vector when it started) — not index coverage. Present only while a pass runs.
-   */
-  backfill: { done: number; total: number } | null;
-};
-
-/** Result of {@link NimbusClient.searchRankedWithRetrieval}. */
-export type RankedSearchWithRetrieval = {
-  items: RankedSearchItem[];
-  /**
-   * `null` when the Gateway predates the retrieval disclosure and answered a bare array: nothing is
-   * known about how the results were ranked, which is not the same as a complete result.
-   */
-  retrieval: SearchRetrieval | null;
-  /** The Gateway's own plain-language notes for `retrieval`; empty when there is nothing to disclose. */
-  notes: string[];
-};
-
-export type SessionTranscript = {
-  sessionId: string;
-  turns: Array<{
-    role: "user" | "assistant";
-    text: string;
-    timestamp: number;
-    auditLogId?: number;
-  }>;
-  hasMore: boolean;
-};
-
-/**
- * The role tag on a `session.*` memory chunk. Distinct from
- * {@link SessionTranscript}'s `"user" | "assistant"` turns — session memory
- * also stores `"tool"` chunks. Mirrors the Gateway's `SessionMemoryRole`
- * (`memory/session-memory-store.ts`).
- */
-export type SessionMemoryRole = "user" | "assistant" | "tool";
-
-/** Parameters for {@link NimbusClient.sessionAppend}. */
-export type SessionAppendParams = {
-  sessionId: string;
-  /** Non-empty after trimming — the Gateway rejects `""` or whitespace-only text. */
-  chunkText: string;
-  role: SessionMemoryRole;
-};
-
-/** Parameters for {@link NimbusClient.sessionRecall}. */
-export type SessionRecallParams = {
-  sessionId: string;
-  query: string;
-  /** The Gateway clamps to 1..32; default 8. */
-  topK?: number;
-};
-
-/**
- * A single semantic-search hit over a session's memory chunks. Mirrors the
- * Gateway's `SessionMemoryRecallHit` (`memory/session-memory-store.ts`).
- */
-export type SessionRecallHit = {
-  chunkText: string;
-  role: SessionMemoryRole;
-  createdAt: number;
-  /** Vector distance — lower is a closer match. */
-  distance: number;
-};
-
-/** Result of {@link NimbusClient.sessionRecall}. */
-export type SessionRecallResult = {
-  chunks: SessionRecallHit[];
-};
-
-/**
- * One session's summary, as returned by {@link NimbusClient.sessionList}.
- * Mirrors the Gateway's `listSessions()` row (`memory/session-memory-store.ts`).
- */
-export type SessionListEntry = {
-  sessionId: string;
-  lastWriteAt: number;
-  chunkCount: number;
-  /** The owner's title for the session, or `null` (also `null` from a gateway older than titles and pins). */
-  title: string | null;
-  /**
-   * Whether the session is pinned. A pinned session is listed first, and is kept out of a clear with
-   * no id and out of the gateway's session expiry (`[session] memory_ttl_hours`).
-   */
-  pinned: boolean;
-  /** When the session was pinned (ms since epoch), or `null` when it is not. */
-  pinnedAt: number | null;
-};
-
-/** Result of {@link NimbusClient.sessionList}. */
-export type SessionListResult = {
-  sessions: SessionListEntry[];
-};
-
-/**
- * Parameters for {@link NimbusClient.sessionClear}. Omit or pass an empty
- * string for `sessionId` to clear every session (the Gateway's "clear all"
- * path), matching `handleSessionClear`'s treatment of a blank id.
- */
-export type SessionClearParams = {
-  sessionId?: string;
-};
-
-/**
- * Result of {@link NimbusClient.sessionClear}. `cleared` is `"all"` when
- * every session was cleared, otherwise the cleared session's id.
- */
-export type SessionClearResult = {
-  ok: boolean;
-  cleared: string;
-  /**
-   * On a clear with no id, how many pinned sessions were kept: a pin keeps its session out of a
-   * clear-all. Absent on a clear by id, and from a gateway older than titles and pins.
-   */
-  keptPinned?: number;
-};
-
-/**
- * Parameters for {@link NimbusClient.sessionSetTitle}. `title` is 1 to 200 characters after
- * trimming, with no control characters; `null` clears it. The gateway refuses a session it holds no
- * messages for (`ERR_SESSION_NOT_FOUND`).
- */
-export type SessionSetTitleParams = {
-  sessionId: string;
-  title: string | null;
-};
-
-/** Result of {@link NimbusClient.sessionSetTitle}: the session and the title as stored (trimmed). */
-export type SessionSetTitleResult = {
-  ok: boolean;
-  sessionId: string;
-  title: string | null;
-};
-
-/** Parameters for {@link NimbusClient.sessionSetPinned}. */
-export type SessionSetPinnedParams = {
-  sessionId: string;
-  pinned: boolean;
-};
-
-/**
- * Result of {@link NimbusClient.sessionSetPinned}. Pinning an already pinned session keeps its
- * original `pinnedAt`; unpinning returns `null`.
- */
-export type SessionSetPinnedResult = {
-  ok: boolean;
-  sessionId: string;
-  pinned: boolean;
-  pinnedAt: number | null;
-};
-
-/**
- * A single row of the append-only, BLAKE3-chained egress ledger.
- * Mirrors the Gateway's `EgressRow` shape (`egress/egress-verify.ts`).
- * The ledger records every gated outbound action before it dispatches.
- */
-export type EgressRow = {
-  id: number;
-  timestamp: number;
-  sourceType: string;
-  sourceId: string | null;
-  /** `serviceOf()` prefix of the action type — never a raw URL. */
-  destination: string;
-  method: string;
-  /** Redacted, ≤256-byte debugging summary — NOT a security boundary. */
-  payloadSummary: string;
-  /** `"approved" | "not_required" | "rejected"`. */
-  hitlStatus: string;
-  /** `"authorized" | "blocked"`. */
-  resultStatus: string;
-  rowHash: string;
-  prevHash: string;
-};
-
-/** Parameters for {@link NimbusClient.egressList}. */
-export type EgressListParams = {
-  /** Lower bound (inclusive) on row `timestamp`, epoch ms. */
-  since?: number;
-  /** Upper bound (inclusive) on row `timestamp`, epoch ms. */
-  until?: number;
-  /** Max rows. The Gateway clamps to 1..5000; default 1000. */
-  limit?: number;
-};
-
-/** Result of {@link NimbusClient.egressList}. */
-export type EgressListResult = {
-  rows: EgressRow[];
-};
-
-/** Result of {@link NimbusClient.egressHead}: ledger head hash + row count. */
-export type EgressHead = {
-  head: string;
-  count: number;
-};
-
-/**
- * Result of {@link NimbusClient.egressVerify}: an offline, timing-safe
- * BLAKE3-chain verification over the whole ledger.
- */
-export type EgressVerifyResult = {
-  ok: boolean;
-  verifiedRows: number;
-  /** Row id where the chain first broke, when `ok === false`. */
-  brokenAt?: number;
-  reason?: string;
-};
-
-/**
- * The egress-bearing source classes a gateway can observe.
- *
- * Mirrors `COVERAGE_CLASSES` in the gateway's `egress/egress-coverage.ts`. Kept
- * in the same key-sorted order, because that order is the canonical string a
- * gateway hashes into a boot marker's `source_id` — a client that reordered
- * them would be describing a different vector than the one on the wire.
- */
-export const EGRESS_COVERAGE_CLASSES = [
-  "http",
-  "mcp",
-  "model",
-  "peer",
-  "session",
-  "sync",
-  "task",
-] as const;
-export type EgressCoverageClass = (typeof EGRESS_COVERAGE_CLASSES)[number];
-
-/** How completely one class was observed. Ordered weakest-first. */
-export const EGRESS_GRANULARITIES = ["none", "per-run", "per-call"] as const;
-export type EgressGranularity = (typeof EGRESS_GRANULARITIES)[number];
-
-/** Per-class record of what the binaries writing into a window were built to observe. */
-export type EgressCoverageVector = Readonly<Record<EgressCoverageClass, EgressGranularity>>;
-
-/**
- * The vector that claims nothing: every class `"none"`.
- *
- * Exported because it is the correct default in three separate places — the
- * validator's fallback, the mock client's fixture-less response, and a
- * consumer's own "gateway unreachable" state — and a hand-written literal in
- * each is three chances to omit a class as the set grows.
- */
-export const NO_EGRESS_COVERAGE: EgressCoverageVector = Object.freeze({
-  http: "none",
-  mcp: "none",
-  model: "none",
-  peer: "none",
-  session: "none",
-  sync: "none",
-  task: "none",
-});
-
-/**
- * Completeness attached to a prove-window result.
- *
- * **Breaking change in 0.16.0:** the scalar `tier: "authorized-actions"` field is
- * gone, replaced by the per-class `coverage` vector plus `indeterminate`.
- *
- * One string could not describe a binary observing several classes at different
- * granularities, and it silently stopped being true as the gateway grew from one
- * non-`none` class to four (`task`, then `mcp`, `http`, `sync`). The gateway had
- * been emitting `coverage`/`indeterminate` alongside `tier` for several releases
- * — but 0.15.x *rejected* any response lacking `tier`, and that rejection is what
- * made removing it a major rather than a quiet cleanup.
- */
-export type EgressCompleteness = {
-  /** What the binaries writing into this window were built to observe. */
-  coverage: EgressCoverageVector;
-  outboundEgressEvents: number;
-  /**
-   * True when the count cannot be relied on: no boot marker covers the window,
-   * so there is no evidence any class was being observed. Never present a bare
-   * zero to a user in this state — report it as indeterminate.
-   */
-  indeterminate: boolean;
-};
-
-/** An optional signed receipt over a prove-window (Ed25519, share keypair). */
-export type EgressReceipt = {
-  sigB64: string;
-  pubkeyB64: string;
-  digest: string;
-};
-
-/** Parameters for {@link NimbusClient.egressProveWindow}. */
-export type EgressProveWindowParams = {
-  /** Lower bound (inclusive) on the window, epoch ms. */
-  since?: number;
-  /** Upper bound (inclusive) on the window, epoch ms. */
-  until?: number;
-  /** When true, attach a signed `receipt` over the window digest. */
-  sign?: boolean;
-};
-
-/** Result of {@link NimbusClient.egressProveWindow}. */
-export type EgressProveWindowResult = {
-  rows: EgressRow[];
-  completeness: EgressCompleteness;
-  /** Whole-ledger verify — the window claim is only sound if this is `ok`. */
-  verify: EgressVerifyResult;
-  receipt?: EgressReceipt;
-};
-
-/**
- * Result of {@link NimbusClient.auditVerify}: an audit-chain hash-chain
- * verify pass. Mirrors the Gateway's `AuditVerifyResult` (`db/audit-verify.ts`).
- */
-export type AuditVerifyResult = {
-  ok: boolean;
-  verifiedRows: number;
-  lastVerifiedId: number;
-  /** Row id where the chain first broke, when `ok === false`. */
-  firstBreakAtId?: number;
-  reason?: string;
-};
-
-/**
- * Parameters for {@link NimbusClient.auditVerify}.
- *
- * When `full` is omitted or `false`, the Gateway verifies only the rows
- * appended since the last verified watermark and, on success, ADVANCES that
- * watermark (`LocalIndex.setAuditVerifiedThroughId`) — so calling this with
- * the defaults has a side effect on the Gateway: a second incremental call
- * right after a successful one verifies zero new rows. Pass `full: true` for
- * an idempotent whole-chain verify.
- */
-export type AuditVerifyParams = {
-  full?: boolean;
-};
-
-/**
- * Audit-log summary counts, as returned by {@link NimbusClient.auditGetSummary}.
- * Mirrors `LocalIndex.getAuditSummary()` (`index/local-index.ts`).
- */
-export type AuditSummary = {
-  /** Row count by `hitl_status` (e.g. "approved" | "rejected" | "not_required"). */
-  byOutcome: Record<string, number>;
-  /** Row count by the action-type prefix before its first `.`. */
-  byService: Record<string, number>;
-  total: number;
-};
-
-/**
- * A single logged tool call, as returned by {@link NimbusClient.auditToolCalls}.
- * Mirrors the Gateway's `ToolCallLogReadEntry` (`db/tool-call-log.ts`).
- */
-export type ToolCallLogEntry = {
-  id: number;
-  sessionId: string | null;
-  toolId: string;
-  service: string;
-  calledAt: number;
-  durationMs: number;
-  resultEnvelope: string;
-  status: "ok" | "error";
-  /** Redacted params (or the loss-visible `{ truncated: true }` sentinel), or `null`. */
-  params: unknown;
-};
-
-/** Parameters for {@link NimbusClient.auditToolCalls}. */
-export type AuditToolCallsParams = {
-  /** Lower bound (inclusive) on `calledAt`, epoch ms. */
-  since?: number;
-  /** Upper bound (inclusive) on `calledAt`, epoch ms. */
-  until?: number;
-  /** Max rows. The Gateway clamps to 1..1000; default 100. */
-  limit?: number;
-  /**
-   * Restrict to one session. An empty string (`""`) is a distinct filter
-   * meaning "calls with no session" (`session_id IS NULL`), not "unset".
-   */
-  sessionId?: string;
-  toolId?: string;
-  status?: "ok" | "error";
-  /** Opaque pagination cursor from a previous page's `nextCursor`. */
-  cursor?: { calledAt: number; id: number };
-};
-
-/** Result of {@link NimbusClient.auditToolCalls}. */
-export type AuditToolCallsResult = {
-  toolCalls: ToolCallLogEntry[];
-  hasMore: boolean;
-  nextCursor: { calledAt: number; id: number } | null;
-};
-
-/** Parameters for {@link NimbusClient.consentRespond}: the reply to a `HitlRequest`. */
-export type ConsentRespondParams = {
-  /** The `requestId` from the `HitlRequest` delivered via {@link NimbusClientLike.subscribeHitl}. */
-  requestId: string;
-  approved: boolean;
-  /**
-   * The text the owner typed, for a request that carries `confirmText` (a type-to-confirm
-   * request). The Gateway approves only when it equals `confirmText` exactly (untrimmed,
-   * case-sensitive); a missing value counts as the empty string. At most 512 characters.
-   * Ignored by the Gateway on a request that has no `confirmText`.
-   */
-  typed?: string;
-  /**
-   * Where the answer came from. Omitted, the Gateway records `unknown`. Only the values in
-   * {@link CONSENT_ANSWER_SOURCES} are accepted; any other value is a denial.
-   */
-  answerSource?: ConsentAnswerSource;
-};
-
-/** The answer sources a client may report on a consent reply (the Gateway's `REPORTED_ANSWER_SOURCES`). */
-export const CONSENT_ANSWER_SOURCES = ["human", "auto", "script"] as const;
-
-/** One of {@link CONSENT_ANSWER_SOURCES}. */
-export type ConsentAnswerSource = (typeof CONSENT_ANSWER_SOURCES)[number];
-
-/**
- * Result of {@link NimbusClient.gatewayPing}. `version`, `uptime`, and
- * `agentLimits` are always present; `drift` is present only when the caller
- * passed `includeDrift: true`. The Gateway also spreads an optional
- * embedding-status object onto the payload, so extra keys beyond this core
- * vary by build — they pass through untyped on this shape.
- */
-export type GatewayPingResult = {
-  version: string;
-  /** Milliseconds since the Gateway process started. */
-  uptime: number;
-  agentLimits: {
-    maxAgentDepth: number;
-    maxToolCallsPerSession: number;
-  };
-  drift?: { lines: string[] };
-} & Record<string, unknown>;
-
-/** Result of {@link NimbusClient.diagGetVersion}. */
-export type DiagVersion = {
-  version: string;
-  /** Build commit SHA, or `null` when unset (e.g. a dev build). */
-  commit: string | null;
-  /** Build id, or `null` when unset. */
-  buildId: string | null;
-  uptimeMs: number;
-};
-
-/** Result of {@link NimbusClient.indexMetrics}; also embedded as `index` in {@link DiagSnapshot}. */
-export type IndexMetrics = {
-  itemCountByService: Record<string, number>;
-  totalItems: number;
-  indexSizeBytes: number;
-  embeddingCoveragePercent: number;
-  /** Epoch ms per connector id, or `null` when the connector has never synced. */
-  lastSuccessfulSyncByConnector: Record<string, number | null>;
-  queryLatencyP50Ms: number;
-  queryLatencyP95Ms: number;
-  queryLatencyP99Ms: number;
-};
-
-/** One connector's health, as embedded in {@link DiagSnapshot.connectorHealth}. */
-export type ConnectorHealthEntry = {
-  connectorId: string;
-  state: string;
-  backoffAttempt: number;
-  retryAfterMs?: number;
-  backoffUntilMs?: number;
-  lastError?: string;
-  lastSuccessfulSyncMs?: number;
-  lastSyncAttemptMs?: number;
-};
-
-/** A watcher summary, as embedded in {@link DiagSnapshot.watchers}. */
-export type WatcherSummary = {
-  id: string;
-  name: string;
-  enabled: boolean;
-  lastFiredAtMs: number | null;
-};
-
-/** Sandbox capability diagnostics, as embedded in {@link DiagSnapshot.sandbox}. */
-export type SandboxDiag = {
-  platform_capabilities: { network: "per_host" | "all_or_nothing"; reason: string | null };
-  linux_helper: { available: boolean; reason: string | null } | null;
-  stale_rules_count: number;
-};
-
-/** Result of {@link NimbusClient.diagSnapshot}: the aggregated observability view. */
-export type DiagSnapshot = {
-  gateway: { version: string; uptimeMs: number };
-  connectorHealth: ConnectorHealthEntry[];
-  index: IndexMetrics;
-  hitl: { pendingConsentRequests: number };
-  watchers: WatcherSummary[];
-  auditLogTail: unknown[];
-  extensions: {
-    disabled_pre_t2: number;
-    signature_disabled_count: number;
-    auto_update?: {
-      cached_updates_count: number;
-      interval_hours: number;
-      air_gap_blocked: boolean;
-    };
-  };
-  sandbox: SandboxDiag;
-};
-
-/** Where a persisted org policy came from. Mirrors the Gateway's `PolicySource`. */
-export type PolicySource = "anchor" | "peer" | "none";
-
-/** Runtime policy status, as embedded in {@link GatewayStatus.policy}. */
-export type PolicyState = {
-  org?: string;
-  version?: number;
-  signatureValid: boolean;
-  lastFetchedMs?: number;
-  pendingRestart: boolean;
-  source: PolicySource;
-};
-
-/** A federation peer's reachability, as embedded in {@link GatewayStatus.peers}. */
-export type PeerStatus = {
-  peerId: string;
-  reachable: boolean;
-  lastSeenMs?: number;
-};
-
-/** A connector's status, as embedded in {@link GatewayStatus.connectors}. */
-export type ConnectorStatus = {
-  id: string;
-  enabled: boolean;
-  blockedByPolicy: boolean;
-  health: string;
-  lastSyncMs?: number;
-};
-
-/** A namespace's fan-out status, as embedded in {@link GatewayStatus.namespaces}. */
-export type NamespaceStatus = {
-  name: string;
-  subscribers: number;
-  lastPropagateMs?: number;
-};
-
-/** Audit-chain health, as embedded in {@link GatewayStatus.audit}. */
-export type AuditStatus = {
-  chainLength: number;
-  lastHash: string;
-  appendRate1h: number;
-};
-
-/** HITL queue depth, as embedded in {@link GatewayStatus.hitl}. */
-export type HitlStatusCounts = {
-  pendingApprovals: number;
-  pendingQuorum: number;
-};
-
-/** Identity/SSO status, as embedded in {@link GatewayStatus.identity}. */
-export type IdentityStatus = {
-  operatorValid: boolean;
-  externalId?: string;
-};
-
-/**
- * Result of {@link NimbusClient.adminStatus}: the full observability snapshot.
- * Mirrors the Gateway's `GatewayStatus` (`status/types.ts`). Only available
- * when the Gateway was started with `statusReaders` wired — otherwise the
- * call rejects with a JSON-RPC "Method not found" error rather than
- * resolving to this shape.
- */
-export type GatewayStatus = {
-  policy: PolicyState;
-  peers: PeerStatus[];
-  connectors: ConnectorStatus[];
-  namespaces: NamespaceStatus[];
-  audit: AuditStatus;
-  hitl: HitlStatusCounts;
-  identity: IdentityStatus;
-  syncFreshnessMs: number;
-};
-
-/**
- * A gap code attached to a DORA metric when it could not be fully computed
- * (missing config, low sample size, etc.) — `null` when the metric is
- * unqualified. Mirrors the Gateway's `DoraGap` (`metrics/dora.ts`).
- */
-export type DoraGap =
-  | null
-  | "no_pagerduty_mapping"
-  | "no_repos"
-  | "no_deployment_data"
-  | "low_sample"
-  | "approximate_lead_time"
-  | "mixed_source";
-
-/**
- * A single DORA metric value. `value` is `null` when the service has no
- * data for the window (or is unconfigured) — this is a normal, expected
- * response shape, not an error. Mirrors the Gateway's `DoraMetricValue`
- * (`metrics/dora.ts`).
- */
-export type DoraMetricValue = {
-  value: number | null;
-  unit: string;
-  sample: number;
-  gap: DoraGap;
-};
-
-/** Parameters for {@link NimbusClient.metricsDora}. */
-export type MetricsDoraParams = {
-  service: string;
-  /** `\d+(d|h)` duration string, e.g. `"7d"` or `"24h"`. The Gateway default is `"30d"`. */
-  since?: string;
-};
-
-/**
- * Result of {@link NimbusClient.metricsDora}. Field names mirror the wire
- * shape verbatim (snake_case) — the Gateway does not camelCase this
- * response, so a translated copy here would be the thing that drifts.
- * Mirrors the Gateway's `DoraMetricsResult` (`metrics/dora.ts`).
- *
- * An unconfigured service still resolves successfully: every metric comes
- * back with `value: null` and a `gap` code (`"no_repos"` for the frequency
- * metric, matching whatever placeholder the Gateway's
- * `unconfiguredEnvelope()` uses) rather than the call rejecting.
- */
-export type DoraMetricsResult = {
-  service: string;
-  since_ms: number;
-  computed_at: string;
-  metrics: {
-    deployment_frequency: DoraMetricValue;
-    lead_time_for_changes: DoraMetricValue;
-    change_failure_rate: DoraMetricValue;
-    mttr: DoraMetricValue;
-  };
-};
-
-/**
- * A gap code attached to a `deploy.preflight` check when it could not be
- * fully evaluated — `null` when unqualified. Mirrors the Gateway's
- * `PreflightGap` (`packages/gateway/src/preflight/preflight.ts`, gateway 12.7.4):
- *
- * - `unknown_service` — the service id is configured nowhere, so no check could run
- *   (distinct from `no_repos`: the service exists and has no repos bound). Declared by
- *   the gateway but not emitted over IPC at 12.7.4: there an unknown service is refused
- *   with a `-32602` JSON-RPC error before any result exists.
- * - `ci_not_evaluable` — a CI provider bound to the service cannot be judged by this
- *   check (Jenkins, CircleCI, Bitbucket). Disclosure only; the verdict is unchanged.
- *
- * A code this client does not know is kept as its string, never a reason to reject the
- * whole result: a newer gateway's gap still reaches the caller.
- */
-export type PreflightGap =
-  | null
-  | "unknown_service"
-  | "no_pagerduty_mapping"
-  | "no_repos"
-  | "unknown_mergeable_state"
-  | "pagerduty_urgency_without_priority"
-  | "ci_not_evaluable"
-  | (string & {});
-
-/**
- * An active-incident finding in a `deploy.preflight` result. Not the radar's finding: that is
- * {@link IncidentRadarFinding}, from `incident.findings`.
- */
-export type IncidentFinding = {
-  id: string;
-  title: string;
-  /** A state this client does not know is kept as its string. */
-  status: "triggered" | "acknowledged" | (string & {});
-  severity: string;
-  opened_at_ms: number;
-  pagerduty_service_id: string;
-  url: string | null;
-};
-
-/** A failing-CI-run finding in a `deploy.preflight` result. */
-export type CiFinding = {
-  id: string;
-  title: string;
-  /** A conclusion this client does not know is kept as its string. */
-  conclusion: "failure" | "cancelled" | "timed_out" | (string & {});
-  modified_at_ms: number;
-  branch: string;
-  head_sha: string | null;
-  url: string | null;
-};
-
-/** A merge-conflict finding in a `deploy.preflight` result. */
-export type PrFinding = {
-  id: string;
-  title: string;
-  number: number;
-  mergeable_state: string;
-  modified_at_ms: number;
-  url: string | null;
-};
-
-/** One `deploy.preflight` check: a count, its findings, and a gap code. Mirrors `PreflightCheck<F>`. */
-export type PreflightCheck<F> = {
-  count: number;
-  findings: readonly F[];
-  gap: PreflightGap;
-};
-
-/** Parameters for {@link NimbusClient.deployPreflight}. */
-export type DeployPreflightParams = {
-  service: string;
-  targetRef: string;
-  /** The Gateway clamps to 1..50; default 10. */
-  maxFindings?: number;
-};
-
-/** A deploy-risk level. `unknown`: no factor could be evaluated. Mirrors `RiskResultLevel`. */
-export type DeployRiskLevel = "low" | "elevated" | "high" | "unknown" | (string & {});
-
-/** Which deploy-risk factor a {@link DeployRiskFactor} reports. Mirrors `RiskFactorId`. */
-export type DeployRiskFactorId =
-  | "system_state"
-  | "change_velocity"
-  | "oncall_coverage"
-  | "time_of_week"
-  | (string & {});
-
-/** The owner's `[preflight.risk] fail_at`. Mirrors `RiskFailAt`. */
-export type DeployRiskFailAt = "elevated" | "high" | (string & {});
-
-/**
- * One factor of the deploy-risk block, with its evidence. Mirrors the Gateway's `RiskFactor`
- * (`packages/gateway/src/preflight/deploy-risk.ts`, gateway 12.7.4).
- */
-export type DeployRiskFactor = {
-  id: DeployRiskFactorId;
-  level: DeployRiskLevel;
-  evidence: string;
-  /** False when the index could not answer; `level` is then `unknown` and never counts. */
-  known: boolean;
-};
-
-/**
- * The advisory deploy-risk block of a `deploy.preflight` result. Mirrors the Gateway's
- * `DeployRisk` (`packages/gateway/src/preflight/deploy-risk.ts`, gateway 12.7.4):
- * deterministic, computed from the local index only, no model and no network.
- */
-export type DeployRisk = {
-  /** The maximum over the KNOWN factors; `unknown` when none is known. */
-  level: DeployRiskLevel;
-  why: string;
-  factors: DeployRiskFactor[];
-  /** Always `true` from the gateway: the block is a warning to read, not a decision. */
-  advisory: boolean;
-  /** `[preflight.risk] fail_at`, or `null` when the risk can never change the verdict. */
-  fail_at: DeployRiskFailAt | null;
-  /** True only when `fail_at` was reached AND the checks alone had said `ok` (verdict is then `warn`). */
-  verdict_escalated: boolean;
-};
-
-/**
- * Result of {@link NimbusClient.deployPreflight}. Field names mirror the
- * wire shape verbatim (snake_case), same rationale as {@link DoraMetricsResult}.
- * Mirrors the Gateway's `DeployPreflightResult` (`packages/gateway/src/preflight/preflight.ts`).
- *
- * A check that could not run resolves with `count: 0` and a gap code rather than
- * the call rejecting. (A service id configured nowhere is refused by the gateway
- * with `-32602` before any result exists; see {@link NimbusClient.deployPreflight}.)
- *
- * Keys this client does not document are passed through untouched, at every level.
- */
-export type DeployPreflightResult = {
-  service: string;
-  target_ref: string;
-  computed_at: string;
-  verdict: "ok" | "warn";
-  checks: {
-    active_p1_incidents: PreflightCheck<IncidentFinding>;
-    failing_ci_runs: PreflightCheck<CiFinding>;
-    merge_conflicts: PreflightCheck<PrFinding>;
-  };
-  /**
-   * The advisory deploy-risk block (gateway Phase 17). Absent from a gateway that predates it,
-   * or when the gateway computed none. It changes `verdict` only via `verdict_escalated`.
-   */
-  risk?: DeployRisk;
-};
-
-/**
- * A connector's sync status. Mirrors the Gateway's `SyncStatus` (`sync/types.ts`).
- */
-export type ConnectorSyncStatus = {
-  serviceId: string;
-  status: "ok" | "syncing" | "paused" | "backoff" | "error";
-  lastSyncAt: number | null;
-  nextSyncAt: number | null;
-  intervalMs: number;
-  itemCount: number;
-  lastError: string | null;
-  consecutiveFailures: number;
-  healthState?: string;
-  healthRetryAfterMs?: number | null;
-  depth: "metadata_only" | "summary" | "full";
-  enabled: boolean;
-};
-
-/**
- * One recent sync attempt's telemetry, embedded in {@link ConnectorStatusResult}
- * when `includeStats` is requested. Mirrors the Gateway's `SyncTelemetryRow`
- * (`sync/scheduler-store.ts`).
- */
-export type ConnectorSyncTelemetry = {
-  startedAt: number;
-  durationMs: number;
-  itemsUpserted: number;
-  itemsDeleted: number;
-  bytesTransferred: number | null;
-  hadMore: boolean;
-  errorMsg: string | null;
-};
-
-/** Parameters for {@link NimbusClient.connectorStatus}. */
-export type ConnectorStatusParams = {
-  serviceId: string;
-  /** Include the last 15 sync-telemetry rows on the result. */
-  includeStats?: boolean;
-};
-
-/** Result of {@link NimbusClient.connectorStatus}. `telemetry` is present only when `includeStats: true` was passed. */
-export type ConnectorStatusResult = ConnectorSyncStatus & { telemetry?: ConnectorSyncTelemetry[] };
-
-/**
- * One connector-health state transition, as returned by
- * {@link NimbusClient.connectorHealthHistory}. Mirrors the Gateway's health
- * history row (`connectors/health.ts`).
- */
-export type ConnectorHealthHistoryEntry = {
-  id: number;
-  connectorId: string;
-  fromState: string | null;
-  toState: string;
-  reason: string | null;
-  occurredAtMs: number;
-};
-
-/**
- * Parameters for {@link NimbusClient.connectorHealthHistory}. `service` is
- * REQUIRED (the Gateway rejects a missing/invalid one) and must be a
- * built-in connector id — not a user MCP id.
- */
-export type ConnectorHealthHistoryParams = {
-  service: string;
-  /** The Gateway clamps to 1..500; default 100. */
-  limit?: number;
-};
-
-/**
- * Parameters shared by {@link NimbusClient.connectorPause},
- * {@link NimbusClient.connectorResume}. `serviceId` must already be a
- * registered connector (the Gateway rejects an unknown one).
- */
-export type ConnectorServiceParams = { serviceId: string };
-
-/** Parameters for {@link NimbusClient.connectorSetInterval}. */
-export type ConnectorSetIntervalParams = { serviceId: string; intervalMs: number };
-
-/**
- * Parameters for {@link NimbusClient.connectorSetConfig}. Every field besides
- * `serviceId` is optional — only the fields you pass are changed.
- */
-export type ConnectorSetConfigParams = {
-  serviceId: string;
-  /** The Gateway enforces a minimum (`MIN_SYNC_INTERVAL_MS`, 60s). */
-  intervalMs?: number;
-  depth?: "metadata_only" | "summary" | "full";
-  enabled?: boolean;
-};
-
-/**
- * Result of {@link NimbusClient.connectorSetConfig}. A field reads `null`
- * when it was not part of the request — not "the value was cleared".
- */
-export type ConnectorSetConfigResult = {
-  service: string;
-  intervalMs: number | null;
-  depth: string | null;
-  enabled: boolean | null;
-};
-
-/** Parameters for {@link NimbusClient.connectorSync}. */
-export type ConnectorSyncParams = {
-  serviceId: string;
-  /** Clear the sync cursor first, forcing a full re-sync rather than incremental. */
-  full?: boolean;
-};
-
-/**
- * Parameters for {@link NimbusClient.connectorAuth}. Field names beyond
- * `serviceId` vary per provider: PAT-based connectors take
- * `personalAccessToken`/`token` (aliases differ by provider), OAuth (PKCE)
- * connectors take optional `scopes`/`port`, and several connectors have
- * bespoke fields (`awsAccessKeyId`, `azureTenantId`, `gcpCredentialsJsonPath`,
- * `atlassianEmail`/`apiBaseUrl` for jira/confluence, etc). See the Gateway's
- * `ipc/connector-rpc-handlers/auth.ts` for the per-provider field list —
- * there is no single shared shape to type here.
- */
-export type ConnectorAuthParams = { serviceId: string } & Record<string, unknown>;
-
-/** Result of {@link NimbusClient.connectorAuth}: identical across every provider. */
-export type ConnectorAuthResult = { ok: true; serviceId: string; scopesGranted: string[] };
-
-/** Parameters for {@link NimbusClient.connectorAddMcp}. */
-export type ConnectorAddMcpParams = {
-  /** Must match `mcp_<lowercase_letters_numbers_underscores>` (1-62 chars after the prefix). */
-  serviceId: string;
-  /** The full shell command line; the Gateway parses it into `command` + `args`. */
-  commandLine: string;
-};
-
-/**
- * The denied/timed-out/consent-disconnected shape a HITL-gated `connector.*`
- * call RESOLVES with (never thrown). See {@link ConnectorAddMcpResult}.
- */
-export type GatedRejection = { status: "rejected"; reason: string };
-
-/**
- * Result of {@link NimbusClient.connectorAddMcp}. `connector.addMcp` is
- * **HITL-gated (I2)**: the call blocks until the owner answers the
- * `agent.hitlBatch` consent request the Gateway raises for it (see
- * {@link NimbusClientLike.subscribeHitl} / {@link NimbusClient.consentRespond}).
- * The RESOLVED shape differs by outcome — an approval resolves
- * `{ ok: true, serviceId }`; a denial (or a consent-channel disconnect)
- * resolves — does NOT reject — {@link GatedRejection}. Narrow on
- * `"status" in result` before reading either branch.
- */
-export type ConnectorAddMcpResult = { ok: true; serviceId: string } | GatedRejection;
-
-/**
- * Payload of the `connector.configChanged` notification, delivered via
- * {@link NimbusClientLike.subscribeConnectorConfigChanged}.
- *
- * The Gateway emits one after every connector config mutation — `setConfig`,
- * `pause`, `resume`, `setInterval` — carrying the FULL post-mutation snapshot, so
- * a client can reconcile its row without re-reading `connectorListStatus`.
- *
- * `depth` is the Gateway's `ReindexDepth` (`"metadata_only" | "summary" | "full"`),
- * typed loosely here: a new depth is a Gateway-side addition, and narrowing it
- * would turn that into a breaking change for this package.
- */
-export type ConnectorConfigChanged = {
-  readonly service: string;
-  readonly intervalMs: number;
-  readonly depth: string;
-  readonly enabled: boolean;
-};
-
-/** Parameters for {@link NimbusClient.connectorRemove}. */
-export type ConnectorRemoveParams = { serviceId: string };
-
-/**
- * Result of {@link NimbusClient.connectorRemove}. `connector.remove` is
- * **HITL-gated (I2)** — shares the blocking + dual-shape contract documented
- * on {@link ConnectorAddMcpResult}.
- */
-export type ConnectorRemoveResult =
-  | { ok: true; itemsDeleted: number; vaultKeysRemoved: string[] }
-  | GatedRejection;
-
-/** Parameters for {@link NimbusClient.connectorReindex}. */
-export type ConnectorReindexParams = {
-  service: string;
-  /**
-   * Default `"metadata_only"`. Only `"full"` is HITL-gated (I2) — and,
-   * unlike {@link NimbusClient.connectorAddMcp}/{@link NimbusClient.connectorRemove},
-   * a denial here REJECTS the promise (JSON-RPC error) rather than resolving
-   * to a {@link GatedRejection} shape.
-   */
-  depth?: "metadata_only" | "summary" | "full";
-};
-
-/** Result of {@link NimbusClient.connectorReindex}. Mirrors the Gateway's `ReindexResult` (`connectors/reindex.ts`). */
-export type ConnectorReindexResult = {
-  itemsAffected: number;
-  depth: "metadata_only" | "summary" | "full";
-  /**
-   * The gateway's `ReindexResult` declares three variants
-   * (`connectors/reindex.ts:14`). `"same"` is currently unreachable —
-   * `reindexConnector()` only ever constructs `"shallow"` or `"deepen"` — but the
-   * declared type is the contract, so accepting it keeps this from throwing on a
-   * legitimate response if that branch is ever activated.
-   */
-  mode: "shallow" | "deepen" | "same";
-};
-
-/**
- * A saved workflow, as returned by {@link NimbusClient.workflowList}. Mirrors
- * the Gateway's raw `workflow` row verbatim (snake_case `steps_json` /
- * `created_at` / `updated_at` — the Gateway does not camelCase this response).
- */
-export type WorkflowRow = {
-  id: string;
-  name: string;
-  description: string | null;
-  steps_json: string;
-  created_at: number;
-  updated_at: number;
-  /**
-   * The cron expression when the workflow runs on a schedule, else `null`. Absent from a gateway
-   * whose schema predates schedules.
-   */
-  schedule?: string | null;
-  /** The schedule's IANA zone, or `null`; absent alongside `schedule`. */
-  schedule_tz?: string | null;
-};
-
-/** Result of {@link NimbusClient.workflowList}. */
-export type WorkflowListResult = { workflows: WorkflowRow[] };
-
-/**
- * One scheduled workflow, from {@link NimbusClient.workflowScheduleList}. Mirrors the Gateway's
- * `ScheduleListEntry` (`automation/workflow-schedule-view.ts`). Times are epoch milliseconds.
- */
-export type WorkflowScheduleEntry = {
-  name: string;
-  /** The cron expression, as saved. */
-  schedule: string;
-  /** The IANA zone the expression is read in. */
-  timezone: string;
-  nextFireAt: number | null;
-  lastFireAt: number | null;
-  /** The newest run's status (skipped runs left out), or `null` before the first run. */
-  lastRunStatus: string | null;
-  /** A run stopped waiting for the owner's approval: `nimbus workflow resume <id>` continues it. */
-  blockedRunId: string | null;
-  /** That run's waiting step, by label (or `step-N`). */
-  blockedStepLabel: string | null;
-};
-
-/** Result of {@link NimbusClient.workflowScheduleList}. Unknown keys pass through. */
-export type WorkflowScheduleListResult = { schedules: WorkflowScheduleEntry[] };
-
-/** Parameters for {@link NimbusClient.workflowSave}. Upserts by `name`. */
-export type WorkflowSaveParams = {
-  name: string;
-  description?: string | null;
-  /** Serialized step DAG. The Gateway does not parse it at save time. */
-  stepsJson: string;
-};
-
-/** Parameters for {@link NimbusClient.workflowDelete}. */
-export type WorkflowDeleteParams = { name: string };
-
-/**
- * One historical workflow run, as returned by {@link NimbusClient.workflowListRuns}.
- * Mirrors the Gateway's `WorkflowRunHistoryRow` (`automation/workflow-run-history.ts`).
- */
-export type WorkflowRunHistoryRow = {
-  id: string;
-  startedAt: number;
-  finishedAt: number | null;
-  durationMs: number | null;
-  status: string;
-  errorMsg: string | null;
-  dryRun: boolean;
-  paramsOverrideJson: string | null;
-  triggeredBy: string;
-};
-
-/** Parameters for {@link NimbusClient.workflowListRuns}. */
-export type WorkflowListRunsParams = {
-  workflowName: string;
-  /** The Gateway clamps to 1..500. */
-  limit: number;
-};
-
-/** Result of {@link NimbusClient.workflowListRuns}. */
-export type WorkflowListRunsResult = { runs: WorkflowRunHistoryRow[] };
-
-/** One step's outcome within a {@link WorkflowRunResult}. */
-export type WorkflowStepResult = {
-  label?: string;
-  status: string;
-  output?: string;
-  error?: string;
-};
-
-/**
- * Result of {@link NimbusClient.workflowRun}. Mirrors the resolved value of
- * the Gateway's `WorkflowRunHandler` (`ipc/workflow-invoke.ts`).
- */
-export type WorkflowRunResult = {
-  runId: string;
-  /**
-   * The run's terminal status — one of `"preview"` (dry run), `"done"`,
-   * `"error"` or `"cancelled"`. Typed as a plain `string` because the Gateway
-   * does not constrain it to a union; treat an unrecognised value as unknown
-   * rather than assuming one of the four.
-   *
-   * This is the ONLY way to tell a cancelled run from a short run that ran to
-   * completion — an IPC caller cannot read the Gateway's `workflow_run` table.
-   *
-   * OPTIONAL because Gateways predating `workflow.cancel` never send it.
-   * `undefined` therefore means "this Gateway does not report a terminal
-   * status", NOT "the run had none".
-   */
-  status?: string;
-  dryRun: boolean;
-  stepResults: WorkflowStepResult[];
-};
-
-/** Parameters for {@link NimbusClient.workflowCancel}. */
-export type WorkflowCancelParams = {
-  /**
-   * The id passed as {@link WorkflowRunParams.streamId}, or a
-   * {@link WorkflowRunStreamHandle}'s `streamId`.
-   */
-  streamId: string;
-};
-
-/** Result of {@link NimbusClient.workflowCancel}. */
-export type WorkflowCancelResult = {
-  /**
-   * `false` means no live run *of this connection's client* held that id — an
-   * unknown id, a run that already finished, or another client's run. It does
-   * NOT distinguish those cases.
-   */
-  cancelled: boolean;
-};
-
-/**
- * Parameters for {@link NimbusClient.workflowRun}. An ORDINARY promise call —
- * NOT a stream: `workflow.run` awaits the whole run server-side and resolves
- * with the final result (unlike `askStream`, which returns a `streamId`
- * immediately and streams tokens as notifications). Passing `stream: true`
- * additionally makes the Gateway emit `agent.chunk` notifications
- * (`{ text: string }` — the same plumbing `agent.invoke`'s `stream` option
- * uses) while the run executes, but this method ignores them and still resolves
- * once with the final result. To consume them use
- * {@link NimbusClientLike.workflowRunStream}, which sets the flag itself.
- */
-export type WorkflowRunParams = {
-  name: string;
-  triggeredBy?: string;
-  dryRun?: boolean;
-  stream?: boolean;
-  sessionId?: string;
-  agent?: string;
-  /** Per-step param overrides, keyed by step label. */
-  paramsOverride?: Record<string, Record<string, unknown>>;
-  /**
-   * Correlation id, chosen by YOU rather than the Gateway — `workflow.run`
-   * resolves only when the run finishes, so a server-minted id could never
-   * arrive in time to be useful. Supplying one makes every `agent.chunk` for
-   * this run carry it, and makes the run cancellable via
-   * {@link NimbusClient.workflowCancel}.
-   *
-   * Scoped to this connection's client: two clients may use the same id
-   * without colliding, and one client can never cancel another's run. Reusing
-   * an id that is still live for YOUR client is rejected `-32602`, so mint a
-   * fresh one per run (a UUID — not a constant).
-   *
-   * Ignored by Gateways that predate the feature, which simply keep sending
-   * untagged chunks.
-   */
-  streamId?: string;
-};
-
-/**
- * The public surface shared by {@link NimbusClient} and
- * {@link MockClient}. A consumer can type against this so the real client and
- * the in-memory stub stay interchangeable (and in sync at compile time).
- */
-export interface NimbusClientLike {
-  /**
-   * `timeoutMs` overrides the connection's `requestTimeoutMs` for this call only (`0`
-   * disables it) — for a model reply that may run past the connection's default.
-   */
-  agentInvoke(
-    input: string,
-    options?: { stream?: boolean; sessionId?: string; agent?: string; timeoutMs?: number },
-  ): Promise<{ reply?: string } & Record<string, unknown>>;
-  askStream(input: string, opts?: AskStreamOptions): AskStreamHandle;
-  subscribeHitl(handler: (req: HitlRequest) => void): { dispose(): void };
-  subscribeConnectorConfigChanged(handler: (ev: ConnectorConfigChanged) => void): {
-    dispose(): void;
-  };
-  subscribeAgentBrief<A extends SupportedAgentName>(
-    agent: A,
-    handler: (ev: AgentBriefEvent<A>) => void,
-  ): { dispose(): void };
-  getSessionTranscript(params: { sessionId: string; limit?: number }): Promise<SessionTranscript>;
-  cancelStream(streamId: string): Promise<{ ok: boolean }>;
-  sessionAppend(params: SessionAppendParams): Promise<{ ok: boolean }>;
-  sessionRecall(params: SessionRecallParams): Promise<SessionRecallResult>;
-  sessionList(): Promise<SessionListResult>;
-  sessionClear(params?: SessionClearParams): Promise<SessionClearResult>;
-  sessionSetTitle(params: SessionSetTitleParams): Promise<SessionSetTitleResult>;
-  sessionSetPinned(params: SessionSetPinnedParams): Promise<SessionSetPinnedResult>;
-  /** The kind the gateway recorded for this connection, or `undefined` when none was declared. */
-  readonly declaredKind: DeclaredClientKind | undefined;
-  metricsDora(params: MetricsDoraParams): Promise<DoraMetricsResult>;
-  deployPreflight(params: DeployPreflightParams): Promise<DeployPreflightResult>;
-  queryItems(params: QueryItemsParams): Promise<QueryItemsResult>;
-  searchRanked(params?: RankedSearchParams): Promise<RankedSearchItem[]>;
-  searchRankedWithRetrieval(params?: RankedSearchParams): Promise<RankedSearchWithRetrieval>;
-  querySql(sql: string): Promise<{ rows: Record<string, unknown>[] }>;
-  auditList(limit?: number): Promise<unknown[]>;
-  auditVerify(params?: AuditVerifyParams): Promise<AuditVerifyResult>;
-  auditGetSummary(): Promise<AuditSummary>;
-  auditToolCalls(params?: AuditToolCallsParams): Promise<AuditToolCallsResult>;
-  auditConsentHistory(params?: ConsentHistoryParams): Promise<ConsentHistoryPage>;
-  itemsResolveUrl(url: string): Promise<ItemsResolveUrlResult>;
-  itemsResolveRef(params: ItemsResolveRefParams): Promise<ItemsResolveRefResult>;
-  itemsFetch(url: string): Promise<ItemsFetchResult>;
-  itemsReviews(id: string): Promise<ItemsReviewsResult>;
-  servicesList(params?: ServicesListParams): Promise<ServicesListResult>;
-  servicesShow(id: string): Promise<ServicesShowResult>;
-  flagsList(params?: FlagsListParams): Promise<FlagsListResult>;
-  flagsShow(key: string): Promise<FlagsShowResult>;
-  prreviewRun(params: PrreviewRunParams): Promise<PrreviewRunResult>;
-  iacDriftLatest(): Promise<IacDriftLatestResult>;
-  incidentList(params?: IncidentListParams): Promise<IncidentListResult>;
-  incidentGet(id: string): Promise<IncidentGetResult>;
-  incidentTimeline(params: IncidentTimelineParams): Promise<IncidentTimelineResult>;
-  incidentFindings(params?: IncidentFindingsParams): Promise<IncidentFindingsResult>;
-  incidentAdvisory(): Promise<IncidentAdvisoryResult>;
-  incidentDebt(
-    params?: IncidentDebtParams,
-    opts?: IncidentDebtOptions,
-  ): Promise<IncidentDebtResult>;
-  incidentProposals(params: IncidentProposalsParams): Promise<IncidentProposalsResult>;
-  oncallNow(params?: OncallNowParams): Promise<OncallNowResult>;
-  oncallHandoff(params?: OncallHandoffParams): Promise<OncallHandoffResult>;
-  tourPlan(params?: TourPlanParams, opts?: TourPlanOptions): Promise<TourPlanResult>;
-  briefingLatest(): Promise<BriefingLatestResult>;
-  briefingList(params?: BriefingListParams): Promise<BriefingListResult>;
-  briefingGet(id: string): Promise<BriefingGetResult>;
-  briefingStatus(): Promise<BriefingStatusResult>;
-  peopleGet(id: string): Promise<PeopleGetResult>;
-  approvalsList(): Promise<ApprovalsListResult>;
-  approvalsGet(id: string): Promise<ApprovalsGetResult>;
-  standingList(): Promise<StandingListResult>;
-  standingShow(id: string): Promise<StandingShowResult>;
-  standingFires(params?: StandingFiresParams): Promise<StandingFiresResult>;
-  standingSuggestions(): Promise<StandingSuggestionsResult>;
-  memoryList(params?: MemoryListParams): Promise<MemoryListResult>;
-  tribalList(params?: TribalListParams): Promise<TribalListResult>;
-  costWhy(params: CostWhyParams): Promise<CostWhyResult>;
-  shareCreate(params: ShareCreateParams, opts?: ShareCallOptions): Promise<ShareCreateResult>;
-  shareList(params?: ShareListParams): Promise<ShareListResult>;
-  shareInbox(params?: ShareInboxParams): Promise<ShareInboxResult>;
-  shareGet(contentHash: string): Promise<ShareGetResult>;
-  sharePubkey(): Promise<SharePubkeyResult>;
-  shareVerify(params: ShareVerifyParams, opts?: ShareCallOptions): Promise<ShareVerifyResult>;
-  shareReplay(params: ShareReplayParams, opts?: ShareCallOptions): Promise<ShareReplayResult>;
-  sharePrune(): Promise<SharePruneResult>;
-  shareApprovalRespond(params: ShareApprovalRespondParams): Promise<ShareApprovalRespondResult>;
-  subscribeShareApprovalRequest(handler: (req: ShareApprovalRequest) => void): {
-    dispose(): void;
-  };
-  registryList(): Promise<RegistryListResult>;
-  registrySearch(
-    params: RegistrySearchParams,
-    opts?: RegistryCallOptions,
-  ): Promise<RegistrySearchResult>;
-  registryInfo(params: RegistryInfoParams, opts?: RegistryCallOptions): Promise<RegistryInfoResult>;
-  securityScan(
-    params?: SecurityScanParams,
-    opts?: SecurityScanOptions,
-  ): Promise<SecurityScanHandle>;
-  subscribeEgressAppended(handler: (ev: EgressAppended) => void): { dispose(): void };
-  egressHead(): Promise<EgressHead>;
-  egressList(params?: EgressListParams): Promise<EgressListResult>;
-  egressVerify(): Promise<EgressVerifyResult>;
-  egressProveWindow(params?: EgressProveWindowParams): Promise<EgressProveWindowResult>;
-  consentRespond(params: ConsentRespondParams): Promise<{ ok: boolean }>;
-  gatewayPing(params?: { includeDrift?: boolean }): Promise<GatewayPingResult>;
-  diagGetVersion(): Promise<DiagVersion>;
-  indexMetrics(): Promise<IndexMetrics>;
-  diagSnapshot(): Promise<DiagSnapshot>;
-  adminStatus(): Promise<GatewayStatus>;
-  /*
-   * The `agentsX` brief methods: `timeoutMs` (default `DEFAULT_AGENT_TIMEOUT_MS`) is ONE budget
-   * for the `agents.<name>` acknowledgement and the brief notification together — a slow ack
-   * leaves less for the brief — and running out of it, at either stage, rejects with
-   * `AgentTimeoutError`. `0` disables both, as does any value that is not a finite number
-   * greater than `0` (`NaN`, `Infinity`); none of them means an immediate timeout. A value above
-   * 2147483647 is capped there. When `timeoutMs` is NOT passed, the ack is bounded by the
-   * connection's `requestTimeoutMs` (its expiry is then the transport's timeout error) and the
-   * brief wait by what remains of the default budget.
-   */
-  agentsExpert(p: ExpertParams, o?: { timeoutMs?: number }): Promise<ExpertBrief>;
-  agentsImpact(p: ImpactParams, o?: { timeoutMs?: number }): Promise<ImpactBrief>;
-  agentsCatchup(p?: CatchupParams, o?: { timeoutMs?: number }): Promise<CatchupBrief>;
-  agentsGhost(p: GhostParams, o?: { timeoutMs?: number }): Promise<GhostBrief>;
-  agentsConflicts(p: ConflictsParams, o?: { timeoutMs?: number }): Promise<ConflictBrief>;
-  agentsHuddle(p?: HuddleParams, o?: { timeoutMs?: number }): Promise<HuddleBrief>;
-  agentsJanitor(p: JanitorParams, o?: { timeoutMs?: number }): Promise<JanitorBrief>;
-  agentsPreflight(p: PreflightParams, o?: { timeoutMs?: number }): Promise<PreflightBrief>;
-  agentsWhy(p: WhyParams, o?: { timeoutMs?: number }): Promise<WhyBrief>;
-  agentsWhyPeek(p: WhyParams): Promise<WhyPeek>;
-  /** `agents.ownership`: owners of a path, a service or an item; with no scope, a coverage summary. */
-  agentsOwnership(p?: OwnershipParams, o?: { timeoutMs?: number }): Promise<OwnershipBrief>;
-  /** `agents.decisions`: decisions extracted from indexed discussion in a window. */
-  agentsDecisions(p?: DecisionsParams, o?: { timeoutMs?: number }): Promise<DecisionsBrief>;
-  /** `agents.glossary`: one term's definition, or the glossary when no `term` is given. */
-  agentsGlossary(p?: GlossaryParams, o?: { timeoutMs?: number }): Promise<GlossaryBrief>;
-  /** `agents.changelog`: merged PRs, deployments and incidents in a window. */
-  agentsChangelog(p?: ChangelogParams, o?: { timeoutMs?: number }): Promise<ChangelogBrief>;
-  /**
-   * `agents.premortem`: comparable past epics, risks, themes and proposed watchers for an epic.
-   * **WRITES on the gateway**: each proposed watcher is stored as a paused `watcher` row plus a
-   * tombstone, with no consent prompt; `repropose: true` first DELETES this epic's tombstones.
-   */
-  agentsPremortem(p: PremortemParams, o?: { timeoutMs?: number }): Promise<PremortemBrief>;
-  /**
-   * `agents.oncall`: an incident and what surrounds it. With no `incidentId` or `service` the
-   * gateway resolves the local owner (it may run `git config user.email`), and refuses that shape
-   * on an `mcp`, `push`, `http` or `chatops` connection; no active incident is a refusal.
-   */
-  agentsOncall(p?: OncallParams, o?: { timeoutMs?: number }): Promise<OncallBrief>;
-  /**
-   * `agents.standup`: the local owner's day. The gateway resolves the owner from `[user]
-   * mePersonId`, `git config user.email` (it runs `git`) or the OS username, and refuses when none
-   * matches an indexed person.
-   */
-  agentsStandup(p?: StandupParams, o?: { timeoutMs?: number }): Promise<StandupBrief>;
-  /**
-   * `agents.negotiate`: a person's contribution record over a window (up to 365 days). Without
-   * `personId` the subject is the local owner. Every call, with `personId` or not, resolves the
-   * local owner as `agentsStandup` does (it may run `git config user.email`, unless `[user]
-   * mePersonId` is set); an owner it cannot resolve is a gap in the brief, not a refusal.
-   */
-  agentsNegotiate(p?: NegotiateParams, o?: { timeoutMs?: number }): Promise<NegotiateBrief>;
-  /** `agents.excellence`: change, DORA, flag and incident health of a declared service or team. */
-  agentsExcellence(p?: ExcellenceParams, o?: { timeoutMs?: number }): Promise<ExcellenceBrief>;
-  connectorListStatus(params?: { serviceId?: string }): Promise<ConnectorSyncStatus[]>;
-  connectorStatus(params: ConnectorStatusParams): Promise<ConnectorStatusResult>;
-  connectorHealthHistory(
-    params: ConnectorHealthHistoryParams,
-  ): Promise<ConnectorHealthHistoryEntry[]>;
-  connectorPause(params: ConnectorServiceParams): Promise<{ ok: boolean }>;
-  connectorResume(params: ConnectorServiceParams): Promise<{ ok: boolean }>;
-  connectorSetInterval(params: ConnectorSetIntervalParams): Promise<{ ok: boolean }>;
-  connectorSetConfig(params: ConnectorSetConfigParams): Promise<ConnectorSetConfigResult>;
-  connectorSync(params: ConnectorSyncParams): Promise<{ ok: boolean }>;
-  connectorAuth(params: ConnectorAuthParams): Promise<ConnectorAuthResult>;
-  connectorAddMcp(params: ConnectorAddMcpParams): Promise<ConnectorAddMcpResult>;
-  connectorRemove(params: ConnectorRemoveParams): Promise<ConnectorRemoveResult>;
-  connectorReindex(params: ConnectorReindexParams): Promise<ConnectorReindexResult>;
-  workflowList(): Promise<WorkflowListResult>;
-  workflowScheduleList(): Promise<WorkflowScheduleListResult>;
-  workflowSave(params: WorkflowSaveParams): Promise<{ id: string }>;
-  workflowDelete(params: WorkflowDeleteParams): Promise<{ ok: boolean }>;
-  workflowListRuns(params: WorkflowListRunsParams): Promise<WorkflowListRunsResult>;
-  workflowRun(params: WorkflowRunParams): Promise<WorkflowRunResult>;
-  workflowRunStream(params: WorkflowRunStreamParams): WorkflowRunStreamHandle;
-  workflowCancel(params: WorkflowCancelParams): Promise<WorkflowCancelResult>;
-  close(): Promise<void>;
 }
 
 /**

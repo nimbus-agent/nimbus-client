@@ -14,27 +14,36 @@ import type {
   AuditSummary,
   AuditToolCallsResult,
   AuditVerifyResult,
-  CiFinding,
+  ToolCallLogEntry,
+} from "./audit.js";
+import type { DeclaredClientKind } from "./client-kind.js";
+import type {
   ConnectorAddMcpResult,
   ConnectorAuthResult,
-  ConnectorHealthEntry,
   ConnectorHealthHistoryEntry,
   ConnectorReindexResult,
   ConnectorRemoveResult,
   ConnectorSetConfigResult,
-  ConnectorStatus,
   ConnectorStatusResult,
   ConnectorSyncStatus,
   ConnectorSyncTelemetry,
-  DeclaredClientKind,
-  DeployPreflightResult,
-  DeployRisk,
-  DeployRiskFactor,
+} from "./connectors.js";
+import type {
+  ConnectorHealthEntry,
+  ConnectorStatus,
   DiagSnapshot,
   DiagVersion,
-  DoraGap,
-  DoraMetricsResult,
-  DoraMetricValue,
+  GatewayPingResult,
+  GatewayStatus,
+  IdentityStatus,
+  IndexMetrics,
+  NamespaceStatus,
+  PeerStatus,
+  PolicyState,
+  SandboxDiag,
+  WatcherSummary,
+} from "./diagnostics.js";
+import type {
   EgressCompleteness,
   EgressCoverageClass,
   EgressCoverageVector,
@@ -45,23 +54,29 @@ import type {
   EgressReceipt,
   EgressRow,
   EgressVerifyResult,
-  GatewayPingResult,
-  GatewayStatus,
-  IdentityStatus,
+} from "./egress.js";
+import { EGRESS_COVERAGE_CLASSES, EGRESS_GRANULARITIES } from "./egress.js";
+import type {
+  CiFinding,
+  DeployPreflightResult,
+  DeployRisk,
+  DeployRiskFactor,
+  DoraGap,
+  DoraMetricsResult,
+  DoraMetricValue,
   IncidentFinding,
-  IndexedItem,
-  IndexMetrics,
-  NamespaceStatus,
-  PeerStatus,
-  PolicyState,
   PreflightCheck,
   PreflightGap,
   PrFinding,
+} from "./metrics.js";
+import type {
+  IndexedItem,
   QueryItemsResult,
   RankedSearchItem,
   RankedSearchWithRetrieval,
-  SandboxDiag,
   SearchRetrieval,
+} from "./search.js";
+import type {
   SessionClearResult,
   SessionListEntry,
   SessionListResult,
@@ -71,8 +86,8 @@ import type {
   SessionSetPinnedResult,
   SessionSetTitleResult,
   SessionTranscript,
-  ToolCallLogEntry,
-  WatcherSummary,
+} from "./sessions.js";
+import type {
   WorkflowListResult,
   WorkflowListRunsResult,
   WorkflowRow,
@@ -80,8 +95,7 @@ import type {
   WorkflowRunResult,
   WorkflowScheduleListResult,
   WorkflowStepResult,
-} from "./nimbus-client.js";
-import { EGRESS_COVERAGE_CLASSES, EGRESS_GRANULARITIES } from "./nimbus-client.js";
+} from "./workflows.js";
 
 // The field readers below are exported for the namespace modules (items.ts, consent-history.ts,
 // egress-feed.ts); index.ts re-exports only IpcResponseError, so they are not public API.

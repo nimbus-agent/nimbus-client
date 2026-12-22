@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 
 import { createEventQueue } from "./event-queue.js";
 import type { IPCClient } from "./ipc-transport.js";
-import type { WorkflowRunParams, WorkflowRunResult } from "./nimbus-client.js";
 import type {
   WorkflowRunEvent,
   WorkflowRunStreamHandle,
   WorkflowRunStreamParams,
 } from "./stream-events.js";
+import type { WorkflowRunParams, WorkflowRunResult } from "./workflows.js";
 
 /**
  * The `workflow.run` wire params for a `WorkflowRunParams`. `NimbusClient.workflowRun`
