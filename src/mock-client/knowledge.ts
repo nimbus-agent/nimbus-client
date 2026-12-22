@@ -116,6 +116,7 @@ export class MockKnowledge extends MockAgentBrief {
   }
 
   prreviewRun(params: PrreviewRunParams): Promise<PrreviewRunResult> {
+    const { draft } = params;
     return Promise.resolve(
       fixturesOf(this).prreviewRun ?? {
         markdown: "",
@@ -127,15 +128,16 @@ export class MockKnowledge extends MockAgentBrief {
           gaps: [],
           target: {
             itemId: "",
-            service: "",
-            repo: "",
+            service: draft?.service ?? "",
+            repo: draft?.repo ?? "",
             number: null,
-            title: "",
-            url: params.url,
+            title: draft === undefined ? "" : (draft.title ?? "Your branch"),
+            url: params.url ?? null,
             state: null,
-            files: [],
-            filesCovered: false,
+            files: draft?.files ?? [],
+            filesCovered: draft !== undefined,
             filesTruncated: false,
+            ...(draft === undefined ? {} : { draft: true as const }),
             apiFileCount: null,
           },
           coChanges: [],

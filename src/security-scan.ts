@@ -25,6 +25,7 @@ import {
   num,
   record,
   str,
+  strictOptStr,
 } from "./validate.js";
 
 /** Parameters for {@link NimbusClient.securityScan}. */
@@ -36,7 +37,19 @@ export type SecurityScanParams = {
    * back to `nimbus.toml`'s `[security]` setting, so the key is sent only when `true`.
    */
   extended?: boolean;
+  /**
+   * An absolute folder or file (on Windows a drive or UNC path): only indexed code inside it is
+   * scanned. The gateway refuses a malformed one with `-32602`. Gateway 12.14.0 or later; an older
+   * gateway **ignores it and scans everything**, which the outcome shows by carrying no `root`.
+   */
+  root?: string;
 };
+
+/**
+ * The token that starts the message of `security.scan`'s `-32000` refusal while another scan of the
+ * same index runs (gateway 12.14.0 or later).
+ */
+export const SECURITY_SCAN_RUNNING = "ERR_SECURITY_SCAN_RUNNING";
 
 /** One `security.scanProgress` event. Unknown keys pass through. */
 export type SecurityScanProgress = {
@@ -55,8 +68,8 @@ export type SecurityScanOptions = {
   onProgress?: (progress: SecurityScanProgress) => void;
   /**
    * Bounds the `security.scan` start acknowledgement only (the `{ jobId }` reply), overriding the
-   * connection's `requestTimeoutMs`; `0` disables it. The events that follow are never timed. At
-   * gateway 12.7.4 the scan runs synchronously, so that reply arrives only after the whole scan:
+   * connection's `requestTimeoutMs`; `0` disables it. The events that follow are never timed. Before
+   * gateway 12.14.0 the scan runs synchronously, so that reply arrives only after the whole scan:
    * an unfiltered scan of a large index can outlast the default 30 s, after which the caller has
    * no `jobId` to cancel. Pass `service`, a larger `timeoutMs`, or both.
    */
@@ -88,6 +101,11 @@ export type SecurityFinding = {
   fingerprint: string;
   external_id: string;
   blame: SecurityFindingBlame | null;
+  /**
+   * The match's 1-based line in its file, or `null` when it has none (not a code item, or no known
+   * excerpt start). Absent before gateway 12.14.0.
+   */
+  line?: number | null;
 };
 
 /** A connector whose items were not scanned because it indexes metadata only. */
@@ -99,10 +117,10 @@ export type SecuritySkippedConnector = {
 
 /**
  * What `done` resolves: the `security.scanDone` payload, `{ jobId, durationMs, ...result }`, with
- * the result's snake_case fields as the gateway sends them. `cancelled` is this client's mark, set
- * to `true` only when a {@link SecurityScanHandle.cancel} was answered `cancelled: true`; a cancel
- * that lost the race to completion leaves it absent. A cancelled scan still resolves, with the
- * items it scanned before it stopped.
+ * the result's snake_case fields as the gateway sends them. `cancelled` is `true` when the scan
+ * stopped early and absent when it finished. Gateway 12.14.0 or later says which; for an older one
+ * it is set when a {@link SecurityScanHandle.cancel} was answered `cancelled: true`. A cancelled scan
+ * still resolves, with the items it scanned before it stopped.
  */
 export type SecurityScanOutcome = {
   jobId: string;
@@ -115,6 +133,8 @@ export type SecurityScanOutcome = {
   findings: SecurityFinding[];
   skipped_connectors: SecuritySkippedConnector[];
   cancelled?: true;
+  /** The folder the scan was limited to, normalised; absent when it covered the whole index. */
+  root?: string;
 };
 
 /** A running (or already finished) scan. */
@@ -124,8 +144,8 @@ export type SecurityScanHandle = {
   /**
    * Resolves with the outcome on `security.scanDone`; rejects with {@link SecurityScanError} on
    * `security.scanError`, with the transport's error if the connection closes first, and with
-   * `IpcResponseError` on a malformed final event. If a cancel is in flight when the scan
-   * finishes, waits for its answer first, so the `cancelled` mark is never missed.
+   * `IpcResponseError` on a malformed final event. Before gateway 12.14.0, a cancel in flight when
+   * the scan finishes is waited for first, so the `cancelled` mark is never missed.
    */
   readonly done: Promise<SecurityScanOutcome>;
   /** Ask the gateway to stop the scan (`security.scanCancel`); resolves its `cancelled` answer. */
@@ -178,6 +198,7 @@ function finding(method: string, v: unknown): SecurityFinding {
     fingerprint: str(method, o, "fingerprint"),
     external_id: str(method, o, "external_id"),
     blame,
+    ...(o["line"] === undefined ? {} : { line: nullableNum(method, o, "line") }),
   };
 }
 
@@ -187,14 +208,25 @@ function skipped(method: string, v: unknown): SecuritySkippedConnector {
 }
 
 /**
- * A `security.scanDone` payload. Unknown keys pass through, except a `cancelled` key on the wire:
- * that name is this client's mark, so it is dropped here and set only by the handle.
+ * Whether the payload itself says the scan was cancelled; `undefined` from a gateway older than
+ * 12.14.0, which does not say.
+ */
+function wireCancelled(method: string, v: unknown): boolean | undefined {
+  const o = record(method, v);
+  return o["cancelled"] === undefined ? undefined : bool(method, o, "cancelled");
+}
+
+/**
+ * A `security.scanDone` payload. Unknown keys pass through. `cancelled` is kept only when `true`, so
+ * a finished scan carries no such key whichever gateway sent it.
  */
 export function validateSecurityScanDone(method: string, v: unknown): SecurityScanOutcome {
-  const o = { ...record(method, v) };
-  delete o["cancelled"];
+  const { cancelled: _wire, ...o } = record(method, v);
+  const root = strictOptStr(method, o, "root");
   return {
     ...o,
+    ...(wireCancelled(method, v) === true ? { cancelled: true } : {}),
+    ...(root === undefined ? {} : { root }),
     jobId: str(method, o, "jobId"),
     durationMs: num(method, o, "durationMs"),
     scanned_at_ms: num(method, o, "scanned_at_ms"),
@@ -270,6 +302,11 @@ export async function createSecurityScan(
     let outcome: SecurityScanOutcome;
     try {
       outcome = validateSecurityScanDone(DONE, payload);
+      // The gateway said whether it stopped early: nothing to infer from a cancel's answer.
+      if (wireCancelled(DONE, payload) !== undefined) {
+        resolveDone(outcome);
+        return;
+      }
     } catch (e) {
       rejectDone(e);
       return;
@@ -342,7 +379,11 @@ export async function createSecurityScan(
   try {
     reply = await ipc.call(
       "security.scan",
-      { service: params.service, ...(params.extended === true ? { extended: true } : {}) },
+      {
+        service: params.service,
+        ...(params.extended === true ? { extended: true } : {}),
+        ...(params.root === undefined ? {} : { root: params.root }),
+      },
       opts.timeoutMs === undefined ? undefined : { timeoutMs: opts.timeoutMs },
     );
   } catch (e) {

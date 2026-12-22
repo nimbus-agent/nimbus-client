@@ -107,8 +107,8 @@ export class ObservabilityClient extends OperationsClient {
    * {@link SecurityScanHandle} once the gateway names the job: `done` settles on the job's own
    * `security.scanDone` / `scanError` event (events for other jobs are ignored) or rejects when the
    * connection closes first, and `cancel()` asks the gateway to stop it. **Writes one audit row**
-   * (`security.scan_completed`) when the scan finishes. No model is reached and nothing leaves the
-   * machine. At gateway 12.7.4 the scan runs synchronously, so the `{ jobId }` reply arrives only
+   * (`security.scan_completed`, or `security.scan_cancelled`) when the scan ends. No model is reached and nothing leaves the
+   * machine. Before gateway 12.14.0 the scan runs synchronously, so the `{ jobId }` reply arrives only
    * after the whole scan: an unfiltered scan of a large index can outlast the connection's default
    * 30 s timeout, after which the caller has no `jobId` to cancel. Pass `service` and/or a larger
    * {@link SecurityScanOptions.timeoutMs} (`0` disables it; it bounds only that reply).

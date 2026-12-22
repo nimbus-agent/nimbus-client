@@ -418,6 +418,7 @@ export type {
   PrereviewBrief,
   PrereviewCoChange,
   PrereviewCounts,
+  PrereviewDraft,
   PrereviewGapNote,
   PrereviewPrRef,
   PrereviewReviewNote,
@@ -427,6 +428,7 @@ export type {
   PrreviewRunParams,
   PrreviewRunResult,
 } from "./prreview.js";
+export { PREREVIEW_REPO_NOT_INDEXED } from "./prreview.js";
 export type {
   RegistryCallOptions,
   RegistryInfoFull,
@@ -444,6 +446,7 @@ export type {
   RegistryVerifiedPublisher,
 } from "./registry.js";
 export {
+  SECURITY_SCAN_RUNNING,
   type SecurityFinding,
   type SecurityFindingBlame,
   SecurityScanError,

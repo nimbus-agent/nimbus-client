@@ -1,7 +1,7 @@
 /**
  * The `prreview.*` namespace (Nimbus Phase 10 "Automated PR pre-review"): a read-only pre-review brief
- * for one indexed pull request, built from the local index with no model, no synthesis and no write,
- * and its deterministic Markdown render.
+ * for one indexed pull request, or for a local branch before it has one, built from the local index
+ * with no model, no synthesis and no write, and its deterministic Markdown render.
  *
  * Source: `packages/gateway/src/ipc/prreview-rpc.ts` (the method) and
  * `packages/gateway/src/agents/_lib/prreview-types.ts` (the brief). **Needs a declared kind:** served
@@ -24,10 +24,44 @@ import {
 } from "./validate.js";
 
 /** Parameters for {@link NimbusClient.prreviewRun}. */
-export type PrreviewRunParams = {
-  /** The pull request's URL, as indexed. Non-empty, at most 2,048 characters. */
-  url: string;
+export type PrreviewRunParams =
+  | {
+      /** The pull request's URL, as indexed. Non-empty, at most 2,048 characters. */
+      url: string;
+      draft?: never;
+    }
+  | {
+      /**
+       * A local branch, before its pull request is indexed. Gateway 12.14.0 or later; an older one
+       * refuses the call with `-32602`.
+       */
+      draft: PrereviewDraft;
+      url?: never;
+    };
+
+/** A local branch to pre-review. The gateway validates it and refuses a bad one with `-32602`. */
+export type PrereviewDraft = {
+  /** The forge the repository is on. */
+  service: "github" | "gitlab" | "bitbucket";
+  /**
+   * The forge's `owner/name`; matched ignoring case. A repository with no pull request in the index
+   * is refused with `-32602` and `data.code` {@link PREREVIEW_REPO_NOT_INDEXED}.
+   */
+  repo: string;
+  /**
+   * 1 to 300 changed paths, repo-relative and `/`-separated, 131,072 characters in all. The list
+   * counts as complete, so leave nothing out: a path that is missing is judged absent.
+   */
+  files: string[];
+  /** Lines added; sent together with `deletions` or not at all. Without them no size is judged. */
+  additions?: number;
+  deletions?: number;
+  /** One line, at most 300 characters. The gateway's default is `Your branch`. */
+  title?: string;
 };
+
+/** `data.code` of the refusal of a draft whose repository has no pull request in the index. */
+export const PREREVIEW_REPO_NOT_INDEXED = "ERR_PREREVIEW_REPO_NOT_INDEXED";
 
 /** A gap the brief admits. An unknown `category` is kept as its string. */
 export type PrereviewGapNote = {
@@ -82,8 +116,9 @@ export type PrereviewSize = {
   comparable: number;
 };
 
-/** The PR being pre-reviewed. */
+/** The PR, or the local branch, being pre-reviewed. */
 export type PrereviewTarget = {
+  /** Empty for a draft. */
   itemId: string;
   service: string;
   repo: string;
@@ -97,6 +132,8 @@ export type PrereviewTarget = {
   filesCovered: boolean;
   filesTruncated: boolean;
   apiFileCount: number | null;
+  /** `true` for a local branch (a `draft` call); absent for an indexed pull request. */
+  draft?: true;
 };
 
 export type PrereviewCounts = {
@@ -195,9 +232,13 @@ function size(method: string, v: unknown): PrereviewSize {
 }
 
 function target(method: string, v: unknown): PrereviewTarget {
-  const o = record(method, v);
+  const { draft, ...o } = record(method, v);
+  if (draft !== undefined && typeof draft !== "boolean") {
+    throw new IpcResponseError(method, '"draft" must be a boolean when present');
+  }
   return {
     ...o,
+    ...(draft === true ? { draft } : {}),
     itemId: str(method, o, "itemId"),
     service: str(method, o, "service"),
     repo: str(method, o, "repo"),
@@ -247,6 +288,22 @@ function brief(method: string, v: unknown): PrereviewBrief {
     reviewTerms: arr(method, o["reviewTerms"]).map((t) => term(method, t)),
     size: sz === null ? null : size(method, sz),
     counts: counts(method, o["counts"]),
+  };
+}
+
+/** The wire params: exactly one of `url` and `draft`, with only a draft's known, present keys. */
+export function prreviewRunWireParams(params: PrreviewRunParams): Record<string, unknown> {
+  if (params.draft === undefined) return { url: params.url };
+  const { service, repo, files, additions, deletions, title } = params.draft;
+  return {
+    draft: {
+      service,
+      repo,
+      files,
+      ...(additions === undefined ? {} : { additions }),
+      ...(deletions === undefined ? {} : { deletions }),
+      ...(title === undefined ? {} : { title }),
+    },
   };
 }
 
