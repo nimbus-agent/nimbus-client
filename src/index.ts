@@ -537,6 +537,7 @@ export type {
   TourStep,
   TourStepKind,
 } from "./tour.js";
+export { TOUR_ROOT_NOT_CONFIGURED } from "./tour.js";
 export type {
   TribalCluster,
   TribalClusterStatus,
