@@ -578,7 +578,7 @@ describe("share approval (Nimbus#2483)", () => {
       "share.approvalRequest",
       req({ destination: null, kind: "forward", contentHash: "h" }),
     );
-    expect(seen.length).toBe(2);
+    expect(seen).toHaveLength(2);
     const [a, b] = seen as R[];
     expect(a?.["extra"]).toBe(1);
     expect(a?.["destination"]).toBe("/tmp/out.json");
@@ -621,7 +621,7 @@ describe("share approval (Nimbus#2483)", () => {
     s1.dispose();
     ipc.emit("share.approvalRequest", req());
     expect(one).toEqual([]);
-    expect(two.length).toBe(1);
+    expect(two).toHaveLength(1);
   });
 
   test("MockClient emits to its subscribers and answers from its fixture", async () => {
@@ -643,7 +643,7 @@ describe("share approval (Nimbus#2483)", () => {
     };
     m.emitShareApprovalRequest(r);
     m.emitShareApprovalRequest(r);
-    expect(seen.length).toBe(3);
+    expect(seen).toHaveLength(3);
     expect(await m.shareApprovalRespond({ requestId: "q", approved: true })).toEqual({
       matched: false,
     });
@@ -652,5 +652,27 @@ describe("share approval (Nimbus#2483)", () => {
         matched: true,
       },
     );
+  });
+
+  test("MockClient delivers to the subscribers present when the request was emitted", () => {
+    const m = new MockClient();
+    const late: unknown[] = [];
+    const sub = m.subscribeShareApprovalRequest(() => {
+      sub.dispose();
+      m.subscribeShareApprovalRequest((r) => late.push(r));
+    });
+    const r = {
+      requestId: "q",
+      sessionId: "s",
+      kind: "transcript",
+      preview: null,
+      redactionSet: [],
+      sink: "file",
+      destination: null,
+    };
+    m.emitShareApprovalRequest(r);
+    expect(late).toEqual([]);
+    m.emitShareApprovalRequest(r);
+    expect(late).toEqual([r]);
   });
 });
