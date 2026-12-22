@@ -17,7 +17,20 @@ export type TourStepKind = "why" | "owners" | "oncall" | "standup" | "decisions"
 export type TourPlanParams = {
   /** An integer 1 to 6; the gateway defaults to 3 and refuses (never clamps) a value outside. */
   steps?: number;
+  /**
+   * An absolute folder (on Windows a drive or UNC path) to aim the tour at — typically the editor's
+   * open folder. It scopes the two steps that are about code: `why` picks a symbol inside it and
+   * `owners` ranks owners of its paths (the folder itself excluded). The other steps stay
+   * index-wide. It must lie inside, or contain, one of the Gateway's configured roots; otherwise the
+   * Gateway refuses with `-32602` and `data.code` {@link TOUR_ROOT_NOT_CONFIGURED}. Gateway 12.14.0
+   * or later; an older Gateway ignores it and plans the whole-index tour, which its result shows by
+   * carrying no `root`.
+   */
+  root?: string;
 };
+
+/** `data.code` of `tour.plan`'s refusal of a `root` that matches no configured root. */
+export const TOUR_ROOT_NOT_CONFIGURED = "ERR_TOUR_ROOT_NOT_CONFIGURED";
 
 /** Per-call options for {@link NimbusClient.tourPlan}. */
 export type TourPlanOptions = CallOptions;
@@ -44,11 +57,19 @@ export type TourPlanResult = {
   skipped: TourSkip[];
   /** The plan's time (ms since epoch). */
   t0: number;
+  /**
+   * The normalised folder the `why` and `owners` steps were scoped to. Present only when a
+   * `root` was sent and the plan honoured it: absent, every step is about the whole index.
+   */
+  root?: string;
 };
 
-/** The wire object for `tour.plan`: an absent `steps` is omitted. */
+/** The wire object for `tour.plan`: an absent `steps` or `root` is omitted. */
 export function tourPlanWireParams(params: TourPlanParams): Record<string, unknown> {
-  return params.steps === undefined ? {} : { steps: params.steps };
+  return {
+    ...(params.steps === undefined ? {} : { steps: params.steps }),
+    ...(params.root === undefined ? {} : { root: params.root }),
+  };
 }
 
 function step(method: string, v: unknown): TourStep {
@@ -74,5 +95,6 @@ export function validateTourPlan(method: string, v: unknown): TourPlanResult {
       return { ...r, kind: str(method, r, "kind"), reason: str(method, r, "reason") };
     }),
     t0: num(method, o, "t0"),
+    ...(o["root"] === undefined ? {} : { root: str(method, o, "root") }),
   };
 }
