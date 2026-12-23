@@ -2,6 +2,13 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.31.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.30.0...client-v0.31.0) (2026-12-23)
+
+
+### Features
+
+* package history, incident and briefing events, and which agent answered ([#141](https://github.com/nimbus-agent/nimbus-client/issues/141)) ([a6517af](https://github.com/nimbus-agent/nimbus-client/commit/a6517af889545aa1a3f5cff2b123d5001b716fa2))
+
 ## [0.30.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.29.0...client-v0.30.0) (2026-12-22)
 
 
