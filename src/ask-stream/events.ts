@@ -44,4 +44,7 @@ export const STREAM_EVENT_ROUTES: readonly (readonly [method: string, read: Even
   ["engine.streamError", readError],
   ["agent.subTaskProgress", readSubTask],
   ["agent.hitlBatch", readHitl],
+  // The Gateway's own prompt. It names the stream only when this ask raised it; an older Gateway
+  // never does, and a request without our id is dropped like any other stream's event.
+  ["consent.request", readHitl],
 ];

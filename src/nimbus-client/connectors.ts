@@ -155,7 +155,7 @@ export class ConnectorClient extends AutomationClient {
 
   /**
    * Register a user-defined MCP connector. **HITL-gated (I2)**: this call
-   * blocks until the owner answers the `agent.hitlBatch` consent request the
+   * blocks until the owner answers the `consent.request` prompt the
    * Gateway raises for it — see {@link NimbusClient.subscribeHitl} and
    * {@link NimbusClient.consentRespond}. The resolved shape differs by
    * outcome; see {@link ConnectorAddMcpResult}.

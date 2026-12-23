@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { createAskStream } from "../src/ask-stream.ts";
 import { DEFAULT_STREAM_ID, originalFetch, startAndDrain } from "./_ask-stream.ts";
-import { FakeIpc } from "./_fake-ipc.ts";
+import { asIpc, FakeIpc } from "./_fake-ipc.ts";
 
 let ipc: FakeIpc;
 
@@ -262,5 +263,47 @@ describe("askStream", () => {
     expect(hitl.type).toBe("hitlBatch");
     expect(hitl.requestId).toBe("r2");
     expect(hitl.details).toEqual({ target: "prod" });
+  });
+
+  // ── consent.request: the Gateway's own prompt ────────────────────────────
+
+  test("a consent.request naming this stream pauses it, and the answer goes on", async () => {
+    const { events, drain } = await startAndDrain(ipc);
+    ipc.emit("consent.request", {
+      streamId: "stream-1",
+      requestId: "r1",
+      prompt: "Post to Slack?",
+      details: { channel: "#ops" },
+      actionType: "slack.post",
+      confirmText: "slack/post #ops",
+    });
+    ipc.emit("engine.streamToken", { streamId: "stream-1", text: "sent" });
+    ipc.emit("engine.streamDone", { streamId: "stream-1" });
+    await drain;
+    expect(events[0]).toEqual({
+      type: "hitlBatch",
+      requestId: "r1",
+      prompt: "Post to Slack?",
+      details: { channel: "#ops" },
+    });
+    expect(events.map((e) => e.type)).toEqual(["hitlBatch", "token", "done"]);
+  });
+
+  test("a consent.request for another stream, or naming none, is not this stream's", async () => {
+    const { events, drain } = await startAndDrain(ipc);
+    ipc.emit("consent.request", { streamId: "stream-2", requestId: "r1", prompt: "p" });
+    ipc.emit("consent.request", { requestId: "r2", prompt: "p" });
+    ipc.emit("engine.streamDone", { streamId: "stream-1" });
+    await drain;
+    expect(events.map((e) => e.type)).toEqual(["done"]);
+  });
+
+  test("a consent.request that beats the engine.askStream reply is not lost", async () => {
+    const handle = createAskStream(asIpc(ipc), "hi");
+    ipc.emit("consent.request", { streamId: "stream-1", requestId: "r1", prompt: "p" });
+    ipc.emit("engine.streamDone", { streamId: "stream-1" });
+    const types: string[] = [];
+    for await (const ev of handle) types.push(ev.type);
+    expect(types).toEqual(["hitlBatch", "done"]);
   });
 });
