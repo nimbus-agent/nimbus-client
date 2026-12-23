@@ -2,6 +2,17 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.32.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.31.0...client-v0.32.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* `IncidentListResult.groups` and `IncidentRecordDetail.cascade` are typed instead of `Record<string, unknown>`; a malformed group or cascade now throws `IpcResponseError` instead of passing through.
+
+### Features
+
+* type the open cascade and add peopleSearch ([#143](https://github.com/nimbus-agent/nimbus-client/issues/143)) ([905751e](https://github.com/nimbus-agent/nimbus-client/commit/905751e9b572c88f6c4c680264c4840470de5702))
+
 ## [0.31.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.30.0...client-v0.31.0) (2026-12-23)
 
 
