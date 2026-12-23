@@ -1,18 +1,44 @@
 /** Guards for asking the agent and for the built-in agents' replies. */
 
 import type { WhyPeek } from "@nimbus-dev/sdk";
-import { bool, IpcResponseError, nullableNum, nullableStr, num, record, str } from "./readers.js";
+import type { AgentChoice } from "../agent-choice.js";
+import {
+  bool,
+  IpcResponseError,
+  isRecord,
+  nullableNum,
+  nullableStr,
+  num,
+  record,
+  str,
+} from "./readers.js";
 
-/** `{ reply?: string } & Record<string, unknown>` — result of `agent.invoke`. */
+const isAgentChoice = (v: unknown): v is AgentChoice =>
+  isRecord(v) &&
+  typeof v["requested"] === "string" &&
+  typeof v["answeredBy"] === "string" &&
+  typeof v["known"] === "boolean";
+
+/**
+ * Result of `agent.invoke`. A malformed `agentChoice` is left out rather than thrown on: it is a
+ * label about the answer, and throwing would lose the answer itself.
+ */
 export function validateAgentInvoke(
   method: string,
   v: unknown,
-): { reply?: string } & Record<string, unknown> {
+): { reply?: string; agentChoice?: AgentChoice } & Record<string, unknown> {
   const o = record(method, v);
   if (o["reply"] !== undefined && typeof o["reply"] !== "string") {
     throw new IpcResponseError(method, `"reply" must be a string when present`);
   }
-  return o as { reply?: string } & Record<string, unknown>;
+  const { agentChoice, ...rest } = o;
+  // Rebuilt from the checked values, so the type holds without a cast.
+  const reply = o["reply"];
+  return {
+    ...rest,
+    ...(typeof reply === "string" ? { reply } : {}),
+    ...(isAgentChoice(agentChoice) ? { agentChoice } : {}),
+  };
 }
 
 /** `{ sessionId: string }` — the synchronous return of every `agents.*` method. */

@@ -100,6 +100,7 @@ export type {
   WhyPeek,
   WhySubject,
 } from "@nimbus-dev/sdk";
+export type { AgentChoice } from "./agent-choice.js";
 export {
   AgentBriefError,
   type AgentBriefEvent,
@@ -176,6 +177,15 @@ export type {
   CostWhyResult,
   CostWindow,
 } from "./cost.js";
+export type {
+  DepsAuditGap,
+  DepsAuditHistoryParams,
+  DepsAuditHistoryResult,
+  DepsAuditIncident,
+  DepsAuditRepo,
+  DepsAuditSource,
+  DepsAuditVersion,
+} from "./deps.js";
 export {
   discoverSocketPath,
   type GatewayStateFile,
@@ -194,6 +204,7 @@ export type {
   FlagVerdictKind,
   FlagView,
 } from "./flags.js";
+export type { BriefingReady, IncidentAssembled } from "./gateway-event.js";
 export type {
   IacDriftFinding,
   IacDriftLatestResult,

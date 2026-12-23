@@ -3,6 +3,12 @@
  */
 
 import {
+  type DepsAuditHistoryParams,
+  type DepsAuditHistoryResult,
+  depsAuditHistoryWireParams,
+  validateDepsAuditHistory,
+} from "../deps.js";
+import {
   type FlagsListParams,
   type FlagsListResult,
   type FlagsShowResult,
@@ -223,6 +229,16 @@ export class KnowledgeClient extends AgentBriefClient {
   async peopleGet(id: string): Promise<PeopleGetResult> {
     const raw = await ipcOf(this).call("people.get", { id });
     return validatePeopleGet("people.get", raw);
+  }
+
+  /**
+   * One package's version history per repository (`deps.auditHistory`), with the incidents opened
+   * near each version. Read-only, from the local index: no model, no connector call. Needs a
+   * connection of kind `cli`, `ui` or `editor`. Gateway 12.12.0 or later.
+   */
+  async depsAuditHistory(params: DepsAuditHistoryParams): Promise<DepsAuditHistoryResult> {
+    const raw = await ipcOf(this).call("deps.auditHistory", depsAuditHistoryWireParams(params));
+    return validateDepsAuditHistory("deps.auditHistory", raw);
   }
 
   /**

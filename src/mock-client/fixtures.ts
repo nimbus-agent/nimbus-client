@@ -42,6 +42,7 @@ import type {
 } from "../connectors.js";
 import type { ConsentHistoryPage } from "../consent-history.js";
 import type { CostWhyResult } from "../cost.js";
+import type { DepsAuditHistoryResult } from "../deps.js";
 import type {
   DiagSnapshot,
   DiagVersion,
@@ -228,6 +229,8 @@ export type MockClientFixtures = {
   briefingStatus?: BriefingStatusResult;
   /** Default: `null` (no such person). */
   peopleGet?: PeopleGetResult;
+  /** Default: an empty history of the requested package. */
+  depsAuditHistory?: DepsAuditHistoryResult;
   /**
    * What {@link MockClient.securityScan}'s `done` resolves. Default: zero items and zero findings
    * under `jobId: "mock-scan"`, with `cancelled` absent.

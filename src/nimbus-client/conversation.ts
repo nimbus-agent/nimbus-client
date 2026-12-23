@@ -2,6 +2,7 @@
  * Asking the agent: replies, streams, consent requests, and the sessions and memories they leave.
  */
 
+import type { AgentChoice } from "../agent-choice.js";
 import { createAskStream } from "../ask-stream.js";
 import { CONSENT_ANSWER_SOURCES, type ConsentRespondParams } from "../consent.js";
 import {
@@ -57,7 +58,7 @@ export class ConversationClient extends ClientCore {
   async agentInvoke(
     input: string,
     options?: { stream?: boolean; sessionId?: string; agent?: string; timeoutMs?: number },
-  ): Promise<{ reply?: string } & Record<string, unknown>> {
+  ): Promise<{ reply?: string; agentChoice?: AgentChoice } & Record<string, unknown>> {
     const raw = await ipcOf(this).call(
       "agent.invoke",
       {

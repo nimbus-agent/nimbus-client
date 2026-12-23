@@ -2,6 +2,7 @@
  * The mock's side of `../nimbus-client/conversation.ts`.
  */
 
+import type { AgentChoice } from "../agent-choice.js";
 import type { ConsentRespondParams } from "../consent.js";
 import type { MemoryListParams, MemoryListResult } from "../memory.js";
 import type {
@@ -29,7 +30,7 @@ export class MockConversation extends MockCore {
   agentInvoke(
     _input: string,
     _options?: { stream?: boolean; sessionId?: string; agent?: string; timeoutMs?: number },
-  ): Promise<{ reply?: string } & Record<string, unknown>> {
+  ): Promise<{ reply?: string; agentChoice?: AgentChoice } & Record<string, unknown>> {
     return Promise.resolve({ reply: fixturesOf(this).reply ?? "[MockClient] agent.invoke" });
   }
 
