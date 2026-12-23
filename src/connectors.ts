@@ -140,7 +140,7 @@ export type GatedRejection = { status: "rejected"; reason: string };
 /**
  * Result of {@link NimbusClient.connectorAddMcp}. `connector.addMcp` is
  * **HITL-gated (I2)**: the call blocks until the owner answers the
- * `agent.hitlBatch` consent request the Gateway raises for it (see
+ * `consent.request` prompt the Gateway raises for it (see
  * {@link NimbusClientLike.subscribeHitl} / {@link NimbusClient.consentRespond}).
  * The RESOLVED shape differs by outcome — an approval resolves
  * `{ ok: true, serviceId }`; a denial (or a consent-channel disconnect)

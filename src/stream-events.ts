@@ -15,6 +15,11 @@ export type StreamEvent =
       readonly status: string;
       readonly progress?: number;
     }
+  /**
+   * This answer is paused on an approval. A cue to show: the same request also reaches
+   * `subscribeHitl`, so answer it from one place only. Needs a Gateway whose `consent.request`
+   * names its stream; an older one asks through `subscribeHitl` alone.
+   */
   | {
       readonly type: "hitlBatch";
       readonly requestId: string;
@@ -105,7 +110,7 @@ export type HitlRequest = {
   readonly requestId: string;
   readonly prompt: string;
   readonly details?: unknown;
-  /** Present only when the batch was produced by a known stream. */
+  /** The `askStream` run this request interrupts; absent for any other call and from an older Gateway. */
   readonly streamId?: string;
   /** The Gateway's action type for the pending action (a `consent.request` field); absent when it named none. */
   readonly actionType?: string;
