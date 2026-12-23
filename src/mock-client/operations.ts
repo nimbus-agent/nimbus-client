@@ -10,6 +10,7 @@ import type {
   BriefingStatusResult,
 } from "../briefing.js";
 import type { CostWhyParams, CostWhyResult } from "../cost.js";
+import type { BriefingReady, IncidentAssembled } from "../gateway-event.js";
 import type { IacDriftLatestResult } from "../iac.js";
 import type {
   IncidentAdvisoryResult,
@@ -211,6 +212,14 @@ export class MockOperations extends MockKnowledge {
         },
       },
     );
+  }
+
+  subscribeBriefingReady(_handler: (ev: BriefingReady) => void): { dispose(): void } {
+    return { dispose: () => undefined };
+  }
+
+  subscribeIncidentAssembled(_handler: (ev: IncidentAssembled) => void): { dispose(): void } {
+    return { dispose: () => undefined };
   }
 
   briefingStatus(): Promise<BriefingStatusResult> {

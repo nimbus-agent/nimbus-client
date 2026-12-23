@@ -2,6 +2,7 @@
  * The mock's side of `../nimbus-client/knowledge.ts`.
  */
 
+import type { DepsAuditHistoryParams, DepsAuditHistoryResult } from "../deps.js";
 import type { FlagsListParams, FlagsListResult, FlagsShowResult } from "../flags.js";
 import type {
   ItemsFetchResult,
@@ -109,6 +110,23 @@ export class MockKnowledge extends MockAgentBrief {
 
   peopleGet(_id: string): Promise<PeopleGetResult> {
     return Promise.resolve(fixturesOf(this).peopleGet ?? null);
+  }
+
+  depsAuditHistory(params: DepsAuditHistoryParams): Promise<DepsAuditHistoryResult> {
+    return Promise.resolve(
+      fixturesOf(this).depsAuditHistory ?? {
+        kind: "deps_audit_history",
+        pkg: params.pkg,
+        service: params.service ?? null,
+        readAtMs: 0,
+        repos: [],
+        reposTotal: 0,
+        mergedScanTruncated: false,
+        localTruncated: false,
+        gaps: [],
+        markdown: "",
+      },
+    );
   }
 
   tribalList(_params?: TribalListParams): Promise<TribalListResult> {

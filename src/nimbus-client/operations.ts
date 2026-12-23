@@ -20,6 +20,13 @@ import {
   costWhyWireParams,
   validateCostWhy,
 } from "../cost.js";
+import {
+  type BriefingReady,
+  GATEWAY_EVENT_METHOD,
+  type IncidentAssembled,
+  readBriefingReady,
+  readIncidentAssembled,
+} from "../gateway-event.js";
 import { type IacDriftLatestResult, validateIacDriftLatest } from "../iac.js";
 import {
   type IncidentAdvisoryResult,
@@ -68,6 +75,7 @@ import {
 import { validateDeployPreflight, validateDoraMetrics } from "../validate.js";
 import { ipcOf } from "./core.js";
 import { KnowledgeClient } from "./knowledge.js";
+import { subscribeToNotifications } from "./subscribe.js";
 
 export class OperationsClient extends KnowledgeClient {
   /**
@@ -265,6 +273,31 @@ export class OperationsClient extends KnowledgeClient {
   async briefingStatus(): Promise<BriefingStatusResult> {
     const raw = await ipcOf(this).call("briefing.status", {});
     return validateBriefingStatus("briefing.status", raw);
+  }
+
+  /**
+   * Observe briefings being composed (`gateway.event` of kind `briefing.ready`), scheduled or by
+   * hand. Read one with {@link NimbusClient.briefingGet}. A malformed event is dropped.
+   */
+  subscribeBriefingReady(handler: (ev: BriefingReady) => void): { dispose(): void } {
+    return subscribeToNotifications(
+      ipcOf(this),
+      [[GATEWAY_EVENT_METHOD, readBriefingReady]],
+      handler,
+    );
+  }
+
+  /**
+   * Observe incident records being created or getting a new version (`gateway.event` of kind
+   * `incident.assembled`). Read one with {@link NimbusClient.incidentGet}. A malformed event is
+   * dropped.
+   */
+  subscribeIncidentAssembled(handler: (ev: IncidentAssembled) => void): { dispose(): void } {
+    return subscribeToNotifications(
+      ipcOf(this),
+      [[GATEWAY_EVENT_METHOD, readIncidentAssembled]],
+      handler,
+    );
   }
 
   /**

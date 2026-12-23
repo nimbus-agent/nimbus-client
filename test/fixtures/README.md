@@ -106,3 +106,15 @@ field list and dropped `rawMeta`, so the editor never saw a run's `conclusion`.
   snake_case keys inside `rawMeta`, which belong to the connector, not to this client.
 
 The rule above applies here too: re-capture, never hand-edit keys or types.
+
+## `deps-audit-history.json`
+
+The `deps.auditHistory` reply, used by [`../deps.test.ts`](../deps.test.ts).
+
+- Captured: 2026-12-23
+- Gateway source: `nimbus-agent/Nimbus` `v12.14.0`
+- Method: `dispatchDepsRpc` (`packages/gateway/src/ipc/deps-rpc.ts`) over a database seeded with that
+  package's own test helpers (`agents/_lib/__fixtures__/deps-seed.ts`): two merged bumps, an incident
+  near one, a manifest entry in a linked root and one in an unlinked root. A demo gateway holds no
+  dependency history, so it answers with no repositories.
+- Only `markdown`, a rendered document, was cut to its first line.

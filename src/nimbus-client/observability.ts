@@ -30,7 +30,8 @@ import type {
   EgressProveWindowResult,
   EgressVerifyResult,
 } from "../egress.js";
-import { type EgressAppended, GATEWAY_EVENT_METHOD, readEgressAppended } from "../egress-feed.js";
+import { type EgressAppended, readEgressAppended } from "../egress-feed.js";
+import { GATEWAY_EVENT_METHOD } from "../gateway-event.js";
 import type { NimbusClient, NimbusClientOptions } from "../nimbus-client.js";
 import {
   createSecurityScan,

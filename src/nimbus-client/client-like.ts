@@ -21,6 +21,7 @@ import type {
   WhyBrief,
   WhyPeek,
 } from "@nimbus-dev/sdk";
+import type { AgentChoice } from "../agent-choice.js";
 import type {
   AgentBriefEvent,
   CatchupParams,
@@ -83,6 +84,7 @@ import type {
 import type { ConsentRespondParams } from "../consent.js";
 import type { ConsentHistoryPage, ConsentHistoryParams } from "../consent-history.js";
 import type { CostWhyParams, CostWhyResult } from "../cost.js";
+import type { DepsAuditHistoryParams, DepsAuditHistoryResult } from "../deps.js";
 import type {
   DiagSnapshot,
   DiagVersion,
@@ -100,6 +102,7 @@ import type {
 } from "../egress.js";
 import type { EgressAppended } from "../egress-feed.js";
 import type { FlagsListParams, FlagsListResult, FlagsShowResult } from "../flags.js";
+import type { BriefingReady, IncidentAssembled } from "../gateway-event.js";
 import type { IacDriftLatestResult } from "../iac.js";
 import type {
   IncidentAdvisoryResult,
@@ -231,11 +234,14 @@ export interface NimbusClientLike {
   /**
    * `timeoutMs` overrides the connection's `requestTimeoutMs` for this call only (`0`
    * disables it) — for a model reply that may run past the connection's default.
+   *
+   * `agentChoice` says which agent answered, when `agent` named one (Gateway 12.12.0 or later).
+   * Absent, the gateway did not say: do not read it as the agent asked for.
    */
   agentInvoke(
     input: string,
     options?: { stream?: boolean; sessionId?: string; agent?: string; timeoutMs?: number },
-  ): Promise<{ reply?: string } & Record<string, unknown>>;
+  ): Promise<{ reply?: string; agentChoice?: AgentChoice } & Record<string, unknown>>;
   askStream(input: string, opts?: AskStreamOptions): AskStreamHandle;
   subscribeHitl(handler: (req: HitlRequest) => void): { dispose(): void };
   subscribeConnectorConfigChanged(handler: (ev: ConnectorConfigChanged) => void): {
@@ -293,7 +299,10 @@ export interface NimbusClientLike {
   briefingList(params?: BriefingListParams): Promise<BriefingListResult>;
   briefingGet(id: string): Promise<BriefingGetResult>;
   briefingStatus(): Promise<BriefingStatusResult>;
+  subscribeBriefingReady(handler: (ev: BriefingReady) => void): { dispose(): void };
+  subscribeIncidentAssembled(handler: (ev: IncidentAssembled) => void): { dispose(): void };
   peopleGet(id: string): Promise<PeopleGetResult>;
+  depsAuditHistory(params: DepsAuditHistoryParams): Promise<DepsAuditHistoryResult>;
   subscribeApprovalsChanged(handler: (ev: ApprovalsChanged) => void): { dispose(): void };
   approvalsList(): Promise<ApprovalsListResult>;
   approvalsGet(id: string): Promise<ApprovalsGetResult>;
