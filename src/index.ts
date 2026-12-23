@@ -195,6 +195,17 @@ export {
 } from "./discovery.js";
 export type { EgressAppended } from "./egress-feed.js";
 export type {
+  AskExplainCandidate,
+  AskExplainClassifier,
+  AskExplainLastResult,
+  AskExplainPass,
+  AskExplainProbe,
+  AskExplainRecord,
+  AskExplainRetrieval,
+  AskExplainSourceCount,
+  AskExplainToolCall,
+} from "./explain.js";
+export type {
   FlagDetail,
   FlagStaleRule,
   FlagsListParams,
@@ -218,6 +229,12 @@ export type {
   IncidentCascadeMember,
   IncidentCascadeReason,
   IncidentCascadeRole,
+  IncidentChangeLane,
+  IncidentChatLane,
+  IncidentChatMessageView,
+  IncidentCiView,
+  IncidentConcurrentLane,
+  IncidentConcurrentView,
   IncidentConfidenceTerm,
   IncidentDebtGap,
   IncidentDebtIncident,
@@ -226,25 +243,33 @@ export type {
   IncidentDebtResult,
   IncidentDebtStatus,
   IncidentDebtSymbol,
+  IncidentDeploymentView,
   IncidentDerivedProposal,
   IncidentFindingsParams,
   IncidentFindingsResult,
   IncidentGetResult,
+  IncidentLaneSkipped,
   IncidentListParams,
   IncidentListResult,
+  IncidentPriorLane,
+  IncidentPriorView,
   IncidentProposal,
   IncidentProposalEvidence,
   IncidentProposalsParams,
   IncidentProposalsResult,
+  IncidentPullRequestView,
   IncidentRadarFinding,
   IncidentRecordDetail,
+  IncidentRecordLanes,
   IncidentSource,
   IncidentSummary,
   IncidentTimelineEvent,
   IncidentTimelineParams,
   IncidentTimelineResult,
+  IncidentTriggerLane,
   IncidentVersion,
 } from "./incident.js";
+export { readIncidentRecord } from "./incident.js";
 export {
   computeProof,
   GatewayProofError,
@@ -566,3 +591,10 @@ export type {
   TribalListResult,
 } from "./tribal.js";
 export { IpcResponseError } from "./validate.js";
+export type {
+  Watcher,
+  WatcherHistoryEvent,
+  WatcherHistoryParams,
+  WatcherHistoryResult,
+  WatcherListResult,
+} from "./watchers.js";

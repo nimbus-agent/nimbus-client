@@ -56,6 +56,7 @@ import type {
   EgressRow,
   EgressVerifyResult,
 } from "../egress.js";
+import type { AskExplainLastResult } from "../explain.js";
 import type { FlagsListResult, FlagsShowResult } from "../flags.js";
 import type { IacDriftLatestResult } from "../iac.js";
 import type {
@@ -103,6 +104,7 @@ import type {
 } from "../standing.js";
 import type { TourPlanResult } from "../tour.js";
 import type { TribalListResult } from "../tribal.js";
+import type { WatcherHistoryResult, WatcherListResult } from "../watchers.js";
 import type {
   WorkflowCancelResult,
   WorkflowListResult,
@@ -132,6 +134,8 @@ export type MockClientFixtures = {
   diagVersion?: DiagVersion;
   indexMetrics?: IndexMetrics;
   diagSnapshot?: DiagSnapshot;
+  /** Default: nothing asked since the gateway started. */
+  askExplainLast?: AskExplainLastResult;
   adminStatus?: GatewayStatus;
   sessionRecall?: SessionRecallResult;
   sessionList?: SessionListResult;
@@ -181,6 +185,10 @@ export type MockClientFixtures = {
   approvalsGet?: ApprovalsGetResult;
   /** Default: no rules. */
   standingList?: StandingListResult;
+  /** Default: no watchers. */
+  watcherList?: WatcherListResult;
+  /** Default: no firings, whatever the id. */
+  watcherHistory?: WatcherHistoryResult;
   /** Default: a live rule carrying the requested id, with an empty scope and no window. */
   standingShow?: StandingShowResult;
   /** Default: no fires. */

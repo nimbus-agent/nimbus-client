@@ -101,6 +101,7 @@ import type {
   EgressVerifyResult,
 } from "../egress.js";
 import type { EgressAppended } from "../egress-feed.js";
+import type { AskExplainLastResult } from "../explain.js";
 import type { FlagsListParams, FlagsListResult, FlagsShowResult } from "../flags.js";
 import type { BriefingReady, IncidentAssembled } from "../gateway-event.js";
 import type { IacDriftLatestResult } from "../iac.js";
@@ -212,6 +213,7 @@ import type {
 } from "../stream-events.js";
 import type { TourPlanOptions, TourPlanParams, TourPlanResult } from "../tour.js";
 import type { TribalListParams, TribalListResult } from "../tribal.js";
+import type { WatcherHistoryParams, WatcherHistoryResult, WatcherListResult } from "../watchers.js";
 import type {
   WorkflowCancelParams,
   WorkflowCancelResult,
@@ -307,6 +309,8 @@ export interface NimbusClientLike {
   subscribeApprovalsChanged(handler: (ev: ApprovalsChanged) => void): { dispose(): void };
   approvalsList(): Promise<ApprovalsListResult>;
   approvalsGet(id: string): Promise<ApprovalsGetResult>;
+  watcherList(): Promise<WatcherListResult>;
+  watcherHistory(params: WatcherHistoryParams): Promise<WatcherHistoryResult>;
   standingList(): Promise<StandingListResult>;
   standingShow(id: string): Promise<StandingShowResult>;
   standingFires(params?: StandingFiresParams): Promise<StandingFiresResult>;
@@ -345,6 +349,7 @@ export interface NimbusClientLike {
   gatewayPing(params?: { includeDrift?: boolean }): Promise<GatewayPingResult>;
   diagGetVersion(): Promise<DiagVersion>;
   indexMetrics(): Promise<IndexMetrics>;
+  askExplainLast(): Promise<AskExplainLastResult>;
   diagSnapshot(): Promise<DiagSnapshot>;
   adminStatus(): Promise<GatewayStatus>;
   /*

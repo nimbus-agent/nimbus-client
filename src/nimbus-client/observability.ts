@@ -31,6 +31,7 @@ import type {
   EgressVerifyResult,
 } from "../egress.js";
 import { type EgressAppended, readEgressAppended } from "../egress-feed.js";
+import { type AskExplainLastResult, validateAskExplainLast } from "../explain.js";
 import { GATEWAY_EVENT_METHOD } from "../gateway-event.js";
 import type { NimbusClient, NimbusClientOptions } from "../nimbus-client.js";
 import {
@@ -184,6 +185,20 @@ export class ObservabilityClient extends OperationsClient {
   /** Index size, per-service item counts, embedding coverage, and query latency percentiles. */
   async indexMetrics(): Promise<IndexMetrics> {
     return validateIndexMetrics("index.metrics", await ipcOf(this).call("index.metrics"));
+  }
+
+  /**
+   * What the newest question any app on this gateway asked was answered from (`ask.explainLast`):
+   * the route taken, the items given to the model, the tools called, the model. Kept in the
+   * gateway's memory only, so `{ record: null, reason }` after a restart. Read-only, no model is
+   * reached and no declared kind is needed. The record holds the owner's question and indexed titles
+   * word for word: treat it as private. Refused over the LAN.
+   */
+  async askExplainLast(): Promise<AskExplainLastResult> {
+    return validateAskExplainLast(
+      "ask.explainLast",
+      await ipcOf(this).call("ask.explainLast", null),
+    );
   }
 
   /** Aggregated observability snapshot: connector health, index metrics, HITL/watcher/sandbox state. */

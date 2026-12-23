@@ -27,6 +27,7 @@
  * a not-found, ambiguous or malformed id, so it is no version signal.
  */
 
+export * from "./incident/lanes.js";
 export * from "./incident/types.js";
 export {
   validateIncidentFindings,
