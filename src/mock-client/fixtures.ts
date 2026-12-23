@@ -77,7 +77,7 @@ import type { MemoryListResult } from "../memory.js";
 import type { DeployPreflightResult, DoraMetricsResult } from "../metrics.js";
 import type { MockClient } from "../mock-client.js";
 import type { OncallHandoffResult, OncallNowResult } from "../oncall.js";
-import type { PeopleGetResult } from "../people.js";
+import type { PeopleGetResult, PersonView } from "../people.js";
 import type { PrreviewRunResult } from "../prreview.js";
 import type { RegistryInfoResult, RegistryListResult, RegistrySearchResult } from "../registry.js";
 import type { IndexedItem, RankedSearchItem, SearchRetrieval } from "../search.js";
@@ -229,6 +229,8 @@ export type MockClientFixtures = {
   briefingStatus?: BriefingStatusResult;
   /** Default: `null` (no such person). */
   peopleGet?: PeopleGetResult;
+  /** Default: nobody matches. */
+  peopleSearch?: PersonView[];
   /** Default: an empty history of the requested package. */
   depsAuditHistory?: DepsAuditHistoryResult;
   /**

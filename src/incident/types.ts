@@ -36,6 +36,68 @@ export type IncidentSummary = {
   checkedAtMs: number;
 };
 
+/**
+ * Why a member has its place in a cascade: evidence, never a cause. One open type, not a union, so
+ * a `kind` this client does not know survives. `declared_dependency` carries `path` (a downstream
+ * member's service to the root's) or `dependents` (the root: how many members depend on it);
+ * `shared_deployment` carries `deploymentId`; `time_only` carries `minutesAfterRoot`, negative for
+ * a member that opened before the root.
+ */
+export type IncidentCascadeReason = {
+  kind: "declared_dependency" | "shared_deployment" | "time_only" | (string & {});
+  path?: string[];
+  dependents?: number;
+  deploymentId?: string;
+  minutesAfterRoot?: number;
+};
+
+/** A record's place in its cascade group. */
+export type IncidentCascadeRole = "root" | "downstream" | (string & {});
+
+/**
+ * One open record of a cascade group. `title`, `source`, `service` and `openedAtMs` are absent
+ * together when the gateway has nothing to say of the record. `title` is third-party text.
+ */
+export type IncidentCascadeMember = {
+  recordId: string;
+  role: IncidentCascadeRole;
+  reason: IncidentCascadeReason;
+  title?: string;
+  source?: string;
+  service?: string | null;
+  openedAtMs?: number;
+};
+
+/** Open records that opened within 30 minutes of one another, ranked. Unknown keys pass through. */
+export type IncidentCascadeGroup = {
+  /** The root candidate's record id. */
+  root: string;
+  /** The root first, then the downstream records by open time. */
+  members: IncidentCascadeMember[];
+  /** `true` when the dependency search stopped early, so a relation may be missing. */
+  reachCapped: boolean;
+  /** Whether any `depends_on` is declared among the group's services. */
+  relation: "declared" | "none" | (string & {});
+  /** How the group was ranked, in words. */
+  relationLabel: string;
+};
+
+/**
+ * Where one record stands in the live cascade. `role`, `rootRecordId`, `group`, `truncated` and
+ * `markdown` are always present when `status` is `ok`, and absent when it is `unavailable` (the
+ * open records could not be read). An unknown status is kept as its string.
+ */
+export type IncidentCascade = {
+  status: "ok" | "unavailable" | (string & {});
+  role?: IncidentCascadeRole;
+  rootRecordId?: string;
+  group?: IncidentCascadeGroup;
+  /** `true` when too many records are open to rank them all, so the group may be incomplete. */
+  truncated?: boolean;
+  /** The group as `nimbus incident show` prints it. */
+  markdown?: string;
+};
+
 /** Result of {@link NimbusClient.incidentList}. */
 export type IncidentListResult = {
   /** `ok`, `none` (records exist but none match) or `no_data` (nothing stored, no source connected). */
@@ -44,9 +106,9 @@ export type IncidentListResult = {
   sources: { service: string; connected: boolean; lastSyncMs: number | null }[];
   /**
    * With `cascade: true` only: the open cascade groups, or `null` when the open records could
-   * not be read. Each group is gateway-defined and is passed through as-is.
+   * not be read. Untyped before 0.32.0; a malformed group now throws.
    */
-  groups?: Record<string, unknown>[] | null;
+  groups?: IncidentCascadeGroup[] | null;
 };
 
 /** One stored version of a record. */
@@ -69,9 +131,9 @@ export type IncidentRecordDetail = {
   /**
    * Where this record stands among the open records of its 30-minute window: `null` when it is in
    * no group, `{ status: "unavailable" }` when the cascade could not be read, else
-   * `{ status: "ok", ... }`. Passed through untyped.
+   * `{ status: "ok", ... }`. Untyped before 0.32.0; a malformed one now throws.
    */
-  cascade: Record<string, unknown> | null;
+  cascade: IncidentCascade | null;
 };
 
 /**

@@ -84,6 +84,39 @@ const proposals = (over: R = {}): R => ({
   ...over,
 });
 
+const member = (over: R = {}): R => ({
+  recordId: "r1",
+  role: "root",
+  reason: { kind: "declared_dependency", dependents: 1 },
+  ...over,
+});
+
+const group = (over: R = {}): R => ({
+  root: "r1",
+  members: [
+    member({ title: "t", source: "pagerduty", service: null, openedAtMs: 1 }),
+    member({
+      recordId: "r2",
+      role: "downstream",
+      reason: { kind: "declared_dependency", path: ["web", "pay"] },
+    }),
+  ],
+  reachCapped: false,
+  relation: "declared",
+  relationLabel: "ranked by declared depends_on",
+  ...over,
+});
+
+const standing = (over: R = {}): R => ({
+  status: "ok",
+  role: "root",
+  rootRecordId: "r1",
+  group: group(),
+  truncated: false,
+  markdown: "m",
+  ...over,
+});
+
 const missingEach = (make: () => R, run: (r: R) => unknown): void => {
   for (const k of Object.keys(make())) {
     const r = make();
@@ -99,9 +132,8 @@ describe("validateIncidentList", () => {
     expect("groups" in out).toBe(false);
     expect((out as unknown as R)["extra"]).toBe(1);
     expect(validateIncidentList("m", list({ groups: null })).groups).toBeNull();
-    expect(validateIncidentList("m", list({ groups: [{ root: "r1" }] })).groups).toEqual([
-      { root: "r1" },
-    ]);
+    const groups = [group({ future: 1 })];
+    expect(validateIncidentList("m", list({ groups })).groups).toEqual(groups as never);
   });
   test("rejects malformed replies", () => {
     expect(() => validateIncidentList("m", undefined)).toThrow(IpcResponseError);
@@ -406,5 +438,59 @@ describe("incident.proposals without storing (Nimbus#2483)", () => {
       { id: "r1", store: false },
       { id: "r1", revive: false, store: false },
     ]);
+  });
+});
+
+describe("the open cascade", () => {
+  const groupOf = (g: unknown) => validateIncidentList("m", list({ groups: [g] })).groups?.[0];
+  const standingOf = (c: unknown) =>
+    validateIncidentGet("m", { record: detail({ cascade: c }) }).record?.cascade;
+
+  test("keeps every reason arm, and names it does not know", () => {
+    for (const reason of [
+      { kind: "shared_deployment", deploymentId: "d" },
+      { kind: "time_only", minutesAfterRoot: -3 },
+      { kind: "later", x: 1 },
+    ]) {
+      const g = group({ relation: "later", members: [member({ role: "later", reason })] });
+      expect(groupOf(g)).toEqual(g as never);
+    }
+  });
+
+  test("rejects a missing or mistyped group field", () => {
+    missingEach(group, groupOf);
+    for (const m of [
+      ...["recordId", "role", "reason", "title", "source", "service", "openedAtMs"].map((k) =>
+        member({ [k]: [] }),
+      ),
+      ...["kind", "path", "dependents", "deploymentId", "minutesAfterRoot"].map((k) =>
+        member({ reason: { kind: "time_only", [k]: {} } }),
+      ),
+      member({ reason: { kind: "declared_dependency", path: [1] } }),
+    ]) {
+      expect(() => groupOf(group({ members: [m] }))).toThrow(IpcResponseError);
+    }
+  });
+
+  test("a standing: ok needs every field, any other status keeps what it sent", () => {
+    expect(standingOf(standing({ future: 1 }))).toEqual(standing({ future: 1 }) as never);
+    missingEach(standing, standingOf);
+    for (const c of [{ status: "later", x: 1 }, standing({ status: "later" })]) {
+      expect(standingOf(c)).toEqual(c as never);
+    }
+  });
+
+  test("rejects a mistyped standing", () => {
+    for (const c of [
+      undefined,
+      {},
+      { status: 1 },
+      ...["role", "rootRecordId", "group", "truncated", "markdown"].map((k) => ({
+        status: "later",
+        [k]: 1,
+      })),
+    ]) {
+      expect(() => standingOf(c)).toThrow(IpcResponseError);
+    }
   });
 });

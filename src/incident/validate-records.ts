@@ -20,6 +20,7 @@ import type {
   IncidentSummary,
   IncidentTimelineResult,
 } from "./types.js";
+import { cascadeGroup, cascadeStanding } from "./validate-cascade.js";
 
 function summary(method: string, v: unknown): IncidentSummary {
   const o = record(method, v);
@@ -53,7 +54,7 @@ export function validateIncidentList(method: string, v: unknown): IncidentListRe
   if (g === undefined) return base;
   return {
     ...base,
-    groups: g === null ? null : arr(method, g).map((x) => ({ ...record(method, x) })),
+    groups: g === null ? null : arr(method, g).map((x) => cascadeGroup(method, x)),
   };
 }
 
@@ -76,7 +77,7 @@ function recordDetail(method: string, v: unknown): IncidentRecordDetail {
       };
     }),
     triggerStillIndexed: bool(method, o, "triggerStillIndexed"),
-    cascade: cascade === null ? null : { ...record(method, cascade) },
+    cascade: cascade === null ? null : cascadeStanding(method, cascade),
   };
 }
 

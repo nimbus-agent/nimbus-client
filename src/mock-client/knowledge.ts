@@ -11,7 +11,7 @@ import type {
   ItemsResolveUrlResult,
   ItemsReviewsResult,
 } from "../items.js";
-import type { PeopleGetResult } from "../people.js";
+import type { PeopleGetResult, PeopleSearchParams, PersonView } from "../people.js";
 import type { PrreviewRunParams, PrreviewRunResult } from "../prreview.js";
 import type {
   QueryItemsParams,
@@ -110,6 +110,10 @@ export class MockKnowledge extends MockAgentBrief {
 
   peopleGet(_id: string): Promise<PeopleGetResult> {
     return Promise.resolve(fixturesOf(this).peopleGet ?? null);
+  }
+
+  peopleSearch(_params: PeopleSearchParams): Promise<PersonView[]> {
+    return Promise.resolve(fixturesOf(this).peopleSearch ?? []);
   }
 
   depsAuditHistory(params: DepsAuditHistoryParams): Promise<DepsAuditHistoryResult> {

@@ -28,7 +28,13 @@ import {
   validateItemsReviews,
 } from "../items.js";
 import type { NimbusClient, NimbusClientOptions } from "../nimbus-client.js";
-import { type PeopleGetResult, validatePeopleGet } from "../people.js";
+import {
+  type PeopleGetResult,
+  type PeopleSearchParams,
+  type PersonView,
+  validatePeopleGet,
+  validatePeopleSearch,
+} from "../people.js";
 import {
   type PrreviewRunParams,
   type PrreviewRunResult,
@@ -229,6 +235,22 @@ export class KnowledgeClient extends AgentBriefClient {
   async peopleGet(id: string): Promise<PeopleGetResult> {
     const raw = await ipcOf(this).call("people.get", { id });
     return validatePeopleGet("people.get", raw);
+  }
+
+  /**
+   * People whose name, e-mail or service handle contains `query`, ignoring case
+   * (`people.search`), from the local index: no model, no connector call. Ordered by id, not by
+   * relevance; a blank `query` lists people instead of matching none. The gateway counts each
+   * person's items, so a large `limit` is slow. A result carries `canonicalEmail`: treat it as
+   * personal data.
+   */
+  async peopleSearch(params: PeopleSearchParams): Promise<PersonView[]> {
+    const { query, limit } = params;
+    const raw = await ipcOf(this).call("people.search", {
+      query,
+      ...(limit === undefined ? {} : { limit }),
+    });
+    return validatePeopleSearch("people.search", raw);
   }
 
   /**

@@ -392,6 +392,9 @@ describe("MockClient defaults — people.*", () => {
   test("an unknown person is null", async () => {
     expect(await c.peopleGet("p1")).toBeNull();
   });
+  test("a search matches nobody", async () => {
+    expect(await c.peopleSearch({ query: "a" })).toEqual([]);
+  });
 });
 
 describe("MockClient defaults — briefing.*", () => {
