@@ -1,14 +1,14 @@
 /**
  * The `people.*` namespace (Nimbus Phase 8 people index): the person records the gateway links
- * across services. Only `people.get` is typed here. Read-only, from the local index: no model is
+ * across services. `people.get` and `people.search` are typed here. Read-only, from the local index: no model is
  * reached and nothing is written.
  *
- * Source: `packages/gateway/src/ipc/people-rpc.ts` (`rpcPeopleGet`, `personToJson`) and
+ * Source: `packages/gateway/src/ipc/people-rpc.ts` (`rpcPeopleGet`, `rpcPeopleSearch`, `personToJson`) and
  * `people/person-types.ts`. Unlike the other namespaces, an unknown id is not wrapped: the reply
  * is a bare `null`.
  */
 
-import { bool, nullableStr, num, record, str } from "./validate.js";
+import { arr, bool, nullableStr, num, record, str } from "./validate.js";
 
 /** One person record. Unknown keys pass through. */
 export type PersonView = {
@@ -35,8 +35,23 @@ export type PersonView = {
 /** Result of {@link NimbusClient.peopleGet}: `null` when no person has the id. */
 export type PeopleGetResult = PersonView | null;
 
+/** Parameters for {@link NimbusClient.peopleSearch}. */
+export type PeopleSearchParams = {
+  /** Matched anywhere in a name, e-mail or service handle, ignoring case. Blank lists people. */
+  query: string;
+  /** The gateway defaults to 25 and clamps to 1 to 100. */
+  limit?: number;
+};
+
 export function validatePeopleGet(method: string, v: unknown): PeopleGetResult {
-  if (v === null) return null;
+  return v === null ? null : person(method, v);
+}
+
+export function validatePeopleSearch(method: string, v: unknown): PersonView[] {
+  return arr(method, v).map((p) => person(method, p));
+}
+
+function person(method: string, v: unknown): PersonView {
   const o = record(method, v);
   return {
     ...o,

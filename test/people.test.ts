@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { MockClient } from "../src/mock-client.ts";
-import { validatePeopleGet } from "../src/people.ts";
+import { validatePeopleGet, validatePeopleSearch } from "../src/people.ts";
 import { IpcResponseError } from "../src/validate.ts";
 import { FakeIpc, makeClient } from "./_fake-ipc.ts";
 
@@ -88,5 +88,32 @@ describe("NimbusClient.peopleGet", () => {
   test("MockClient serves its fixture", async () => {
     const p = validatePeopleGet("people.get", person());
     expect(await new MockClient({ peopleGet: p }).peopleGet("p1")).toEqual(p);
+  });
+});
+
+describe("NimbusClient.peopleSearch", () => {
+  test("sends the query, and the limit only when given", async () => {
+    const ipc = new FakeIpc([[person({ future: 1 })], []]);
+    const out = await makeClient(ipc).peopleSearch({ query: "ad" });
+    expect(out.map((p) => p.id)).toEqual(["p1"]);
+    expect((out[0] as unknown as Record<string, unknown>)["future"]).toBe(1);
+    expect(await makeClient(ipc).peopleSearch({ query: "x", limit: 5 })).toEqual([]);
+    expect(ipc.calls).toEqual([
+      { method: "people.search", params: { query: "ad" } },
+      { method: "people.search", params: { query: "x", limit: 5 } },
+    ]);
+  });
+
+  test("rejects a non-array and a malformed entry", () => {
+    for (const bad of [null, {}, [null], [person({ itemCount: "3" })]]) {
+      expect(() => validatePeopleSearch("people.search", bad)).toThrow(IpcResponseError);
+    }
+  });
+
+  test("MockClient serves its fixture", async () => {
+    const people = validatePeopleSearch("people.search", [person()]);
+    expect(await new MockClient({ peopleSearch: people }).peopleSearch({ query: "" })).toEqual(
+      people,
+    );
   });
 });

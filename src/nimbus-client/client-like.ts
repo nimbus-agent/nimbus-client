@@ -141,7 +141,7 @@ import type {
   OncallNowParams,
   OncallNowResult,
 } from "../oncall.js";
-import type { PeopleGetResult } from "../people.js";
+import type { PeopleGetResult, PeopleSearchParams, PersonView } from "../people.js";
 import type { PrreviewRunParams, PrreviewRunResult } from "../prreview.js";
 import type {
   RegistryCallOptions,
@@ -302,6 +302,7 @@ export interface NimbusClientLike {
   subscribeBriefingReady(handler: (ev: BriefingReady) => void): { dispose(): void };
   subscribeIncidentAssembled(handler: (ev: IncidentAssembled) => void): { dispose(): void };
   peopleGet(id: string): Promise<PeopleGetResult>;
+  peopleSearch(params: PeopleSearchParams): Promise<PersonView[]>;
   depsAuditHistory(params: DepsAuditHistoryParams): Promise<DepsAuditHistoryResult>;
   subscribeApprovalsChanged(handler: (ev: ApprovalsChanged) => void): { dispose(): void };
   approvalsList(): Promise<ApprovalsListResult>;

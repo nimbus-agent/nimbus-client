@@ -213,6 +213,11 @@ export type {
 } from "./iac.js";
 export type {
   IncidentAdvisoryResult,
+  IncidentCascade,
+  IncidentCascadeGroup,
+  IncidentCascadeMember,
+  IncidentCascadeReason,
+  IncidentCascadeRole,
   IncidentConfidenceTerm,
   IncidentDebtGap,
   IncidentDebtIncident,
@@ -423,7 +428,7 @@ export type {
   OncallSourceAge,
 } from "./oncall.js";
 export { getNimbusPaths, type NimbusPaths } from "./paths.js";
-export type { PeopleGetResult, PersonView } from "./people.js";
+export type { PeopleGetResult, PeopleSearchParams, PersonView } from "./people.js";
 export { ProvingIPCClient, type ProvingIPCClientOptions } from "./proving-ipc-client.js";
 export type {
   PrereviewBrief,
