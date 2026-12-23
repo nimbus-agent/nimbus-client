@@ -171,3 +171,8 @@ test("the mock answers its default and its fixture", async () => {
   const fixture = { record: null, reason: "other" };
   expect(await new MockClient({ askExplainLast: fixture }).askExplainLast()).toBe(fixture);
 });
+
+test("askExplainLast refuses a malformed reply", async () => {
+  const c = makeClient(new FakeIpc([{ record: null }]));
+  await expect(c.askExplainLast()).rejects.toThrow(IpcResponseError);
+});

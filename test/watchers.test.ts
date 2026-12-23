@@ -81,3 +81,9 @@ test("the mock answers its defaults and its fixtures", async () => {
   expect(await c.watcherList()).toEqual({ watchers: [watcher] });
   expect(await c.watcherHistory({ watcherId: "w1" })).toEqual({ events: [event] });
 });
+
+test("each method refuses a malformed reply", async () => {
+  const c = makeClient(new FakeIpc([{}, {}]));
+  await expect(c.watcherList()).rejects.toThrow(IpcResponseError);
+  await expect(c.watcherHistory({ watcherId: "w1" })).rejects.toThrow(IpcResponseError);
+});
