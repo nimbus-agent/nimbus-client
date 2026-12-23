@@ -2,6 +2,13 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.33.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.32.0...client-v0.33.0) (2026-12-23)
+
+
+### Features
+
+* **ask-stream:** show when a streamed answer waits for an approval ([#145](https://github.com/nimbus-agent/nimbus-client/issues/145)) ([6545321](https://github.com/nimbus-agent/nimbus-client/commit/65453212155afd5f91c46d0cd5dcae46b75f3239))
+
 ## [0.32.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.31.0...client-v0.32.0) (2026-12-23)
 
 
