@@ -34,6 +34,14 @@ import {
   validateWorkflowSave,
   validateWorkflowScheduleList,
 } from "../validate.js";
+import {
+  validateWatcherHistory,
+  validateWatcherList,
+  type WatcherHistoryParams,
+  type WatcherHistoryResult,
+  type WatcherListResult,
+  watcherHistoryWireParams,
+} from "../watchers.js";
 import { createWorkflowRunStream, workflowRunWireParams } from "../workflow-stream.js";
 import type {
   WorkflowCancelParams,
@@ -86,6 +94,25 @@ export class AutomationClient extends ObservabilityClient {
   async approvalsGet(id: string): Promise<ApprovalsGetResult> {
     const raw = await ipcOf(this).call("approvals.get", { id });
     return validateApprovalsGet("approvals.get", raw);
+  }
+
+  /**
+   * The owner's watchers (`watcher.list`), ordered by name, on and paused. Read-only, from the local
+   * database: no model, no connector call, nothing written, and no declared kind is needed.
+   * Creating, deleting, pausing and resuming a watcher are not exposed. Refused over the LAN.
+   */
+  async watcherList(): Promise<WatcherListResult> {
+    return validateWatcherList("watcher.list", await ipcOf(this).call("watcher.list", {}));
+  }
+
+  /**
+   * When one watcher fired (`watcher.listHistory`), newest first. An unknown id gives an empty list,
+   * not an error. Throws a `RangeError`, sending nothing, for an empty id or a `limit` outside
+   * 1 to 500.
+   */
+  async watcherHistory(params: WatcherHistoryParams): Promise<WatcherHistoryResult> {
+    const raw = await ipcOf(this).call("watcher.listHistory", watcherHistoryWireParams(params));
+    return validateWatcherHistory("watcher.listHistory", raw);
   }
 
   /**

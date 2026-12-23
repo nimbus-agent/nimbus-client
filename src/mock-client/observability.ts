@@ -27,6 +27,7 @@ import {
   NO_EGRESS_COVERAGE,
 } from "../egress.js";
 import type { EgressAppended } from "../egress-feed.js";
+import type { AskExplainLastResult } from "../explain.js";
 import type {
   SecurityScanHandle,
   SecurityScanOptions,
@@ -157,6 +158,12 @@ export class MockObservability extends MockOperations {
 
   indexMetrics(): Promise<IndexMetrics> {
     return Promise.resolve(fixturesOf(this).indexMetrics ?? this.defaultIndexMetrics());
+  }
+
+  askExplainLast(): Promise<AskExplainLastResult> {
+    return Promise.resolve(
+      fixturesOf(this).askExplainLast ?? { record: null, reason: "no_ask_since_start" },
+    );
   }
 
   diagSnapshot(): Promise<DiagSnapshot> {

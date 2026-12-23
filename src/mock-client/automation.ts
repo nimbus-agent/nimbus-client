@@ -15,6 +15,12 @@ import type {
   WorkflowRunStreamHandle,
   WorkflowRunStreamParams,
 } from "../stream-events.js";
+import {
+  type WatcherHistoryParams,
+  type WatcherHistoryResult,
+  type WatcherListResult,
+  watcherHistoryWireParams,
+} from "../watchers.js";
 import type {
   WorkflowCancelParams,
   WorkflowCancelResult,
@@ -71,6 +77,19 @@ export class MockAutomation extends MockObservability {
         note: "",
       },
     );
+  }
+
+  watcherList(): Promise<WatcherListResult> {
+    return Promise.resolve(fixturesOf(this).watcherList ?? { watchers: [] });
+  }
+
+  watcherHistory(params: WatcherHistoryParams): Promise<WatcherHistoryResult> {
+    try {
+      watcherHistoryWireParams(params);
+    } catch (e) {
+      return Promise.reject(e);
+    }
+    return Promise.resolve(fixturesOf(this).watcherHistory ?? { events: [] });
   }
 
   standingList(): Promise<StandingListResult> {
