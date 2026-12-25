@@ -1,13 +1,20 @@
 import { randomUUID } from "node:crypto";
 
 import { createEventQueue } from "./event-queue.js";
-import type { IPCClient } from "./ipc-transport.js";
+import type { CallOptions, IPCClient } from "./ipc-transport.js";
 import type {
   WorkflowRunEvent,
   WorkflowRunStreamHandle,
   WorkflowRunStreamParams,
 } from "./stream-events.js";
 import type { WorkflowRunParams, WorkflowRunResult } from "./workflows.js";
+
+/**
+ * `workflow.run` answers only when the whole run has ended, and a run may wait for an approval or
+ * a slow model step, so no request timeout applies to it: giving up would report a run as failed
+ * while it goes on and writes. A lost connection still rejects the call.
+ */
+export const WORKFLOW_RUN_CALL_OPTIONS: CallOptions = { timeoutMs: 0 };
 
 /**
  * The `workflow.run` wire params for a `WorkflowRunParams`. `NimbusClient.workflowRun`
@@ -81,12 +88,16 @@ export function createWorkflowRunStream(
 
   const result: Promise<WorkflowRunResult> = (async () => {
     try {
-      const raw = await ipc.call("workflow.run", {
-        ...workflowRunWireParams(params),
-        // The whole point of this handle — never let a caller turn it off here.
-        stream: true,
-        streamId,
-      });
+      const raw = await ipc.call(
+        "workflow.run",
+        {
+          ...workflowRunWireParams(params),
+          // The whole point of this handle — never let a caller turn it off here.
+          stream: true,
+          streamId,
+        },
+        WORKFLOW_RUN_CALL_OPTIONS,
+      );
       return validate("workflow.run", raw);
     } finally {
       // Detach as soon as the run settles, even on rejection: a leaked handler

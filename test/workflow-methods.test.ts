@@ -113,6 +113,7 @@ describe("NimbusClient workflow.* dispatch", () => {
         agent: undefined,
         paramsOverride: undefined,
       },
+      opts: { timeoutMs: 0 },
     });
     // No `streamId` on the resolved value — unlike engine.askStream.
     expect(out).not.toHaveProperty("streamId");

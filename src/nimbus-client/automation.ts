@@ -42,7 +42,11 @@ import {
   type WatcherListResult,
   watcherHistoryWireParams,
 } from "../watchers.js";
-import { createWorkflowRunStream, workflowRunWireParams } from "../workflow-stream.js";
+import {
+  createWorkflowRunStream,
+  WORKFLOW_RUN_CALL_OPTIONS,
+  workflowRunWireParams,
+} from "../workflow-stream.js";
 import type {
   WorkflowCancelParams,
   WorkflowCancelResult,
@@ -199,9 +203,17 @@ export class AutomationClient extends ObservabilityClient {
   /**
    * Run a saved workflow to completion. An ORDINARY promise call — NOT a
    * stream; see {@link WorkflowRunParams} for the `stream` caveat.
+   *
+   * The connection's `requestTimeoutMs` does not apply, here or to
+   * {@link NimbusClient.workflowRunStream}: a run may wait minutes for an approval. It rejects if
+   * the connection is lost, and {@link NimbusClient.workflowCancel} ends it early.
    */
   async workflowRun(params: WorkflowRunParams): Promise<WorkflowRunResult> {
-    const raw = await ipcOf(this).call("workflow.run", workflowRunWireParams(params));
+    const raw = await ipcOf(this).call(
+      "workflow.run",
+      workflowRunWireParams(params),
+      WORKFLOW_RUN_CALL_OPTIONS,
+    );
     return validateWorkflowRun("workflow.run", raw);
   }
 
