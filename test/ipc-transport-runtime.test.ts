@@ -71,6 +71,25 @@ describe("transport end-to-end", () => {
     expect(outcome).toBe("IPC request timed out after 40ms: egress.head");
     await client.close();
   });
+
+  test("a workflow run outlasts requestTimeoutMs, and still ends when the connection does", async () => {
+    const endpoint = tempEndpoint("nimbus-e2e");
+    await serveNdjson(endpoint, () => {
+      /* a run that waits, as one does for an approval or a slow step */
+    });
+    const client = await NimbusClient.open({ socketPath: endpoint, requestTimeoutMs: 40 });
+    const ended: string[] = [];
+    const note = (name: string) => () => void ended.push(name);
+    const runs = [
+      client.workflowRun({ name: "x" }).then(note("run"), note("run")),
+      client.workflowRunStream({ name: "x" }).result.then(note("stream"), note("stream")),
+    ];
+    await new Promise((r) => setTimeout(r, 200));
+    expect(ended).toEqual([]);
+    await client.close();
+    await Promise.all(runs);
+    expect(ended.toSorted()).toEqual(["run", "stream"]);
+  });
 });
 
 describe("transport connection failure", () => {
