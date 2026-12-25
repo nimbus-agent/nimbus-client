@@ -2,6 +2,13 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.34.1](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.34.0...client-v0.34.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **workflows:** a run is not cut off by the request timeout ([#150](https://github.com/nimbus-agent/nimbus-client/issues/150)) ([23d9b55](https://github.com/nimbus-agent/nimbus-client/commit/23d9b5570c9e522f7338ecd4a71557d74cb62a1b))
+
 ## [0.34.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.33.0...client-v0.34.0) (2026-12-23)
 
 
