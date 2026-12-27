@@ -211,7 +211,7 @@ try {
   rejects with `outdated` or `key-missing` instead of sending the token; restarting the gateway
   fixes it.
 - Talking to the transport directly? Use `ProvingIPCClient` (a drop-in `IPCClient`) and it holds
-  every secret-carrying method (`SECRET_IPC_METHODS`) the same way.
+  every secret-carrying method (`SECRET_IPC_METHODS`) and every `honeytoken.` method the same way.
 
 ### Declaring what kind of client you are
 
