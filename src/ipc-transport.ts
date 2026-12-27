@@ -322,6 +322,10 @@ export class IPCClient {
     );
   }
 
+  /**
+   * Run `handler` for every notification named `method`. An error it throws is dropped: the other
+   * handlers still run and the connection stays open.
+   */
   onNotification(method: string, handler: (params: unknown) => void): void {
     addHandler(this.notifHandlers, method, handler);
   }
