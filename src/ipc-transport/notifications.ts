@@ -39,7 +39,13 @@ export function deliverNotification(
   if (set === undefined) {
     return;
   }
-  for (const h of set) {
-    h(params);
+  // A snapshot, so a handler may remove itself or a sibling. A throw is dropped: escaping here, it
+  // would be read as broken framing and close the connection.
+  for (const h of new Set(set)) {
+    try {
+      h(params);
+    } catch {
+      /* a handler's failure is its own problem, not the transport's */
+    }
   }
 }

@@ -144,6 +144,13 @@ describe("ProvingIPCClient", () => {
     expect(gw.methods).toEqual(["session.prove", "session.proveClient", "connector.auth"]);
   });
 
+  it("proves before any honeytoken method, listed or not", async () => {
+    const gw = await gateway(key(7));
+    const c = await client(gw.endpoint, { keyPath: keyFile(key(7)) });
+    await within(5_000, c.call("honeytoken.status", {}));
+    expect(gw.methods).toEqual(["session.prove", "session.proveClient", "honeytoken.status"]);
+  });
+
   it("sends a plain method with no proof", async () => {
     const gw = await gateway(key(7));
     const c = await client(gw.endpoint, { keyPath: keyFile(key(7)) });

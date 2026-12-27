@@ -3,10 +3,10 @@ import { join } from "node:path";
 
 import {
   GatewayProofError,
+  needsProvenConnection,
   parseHex32,
   proofKeyFileName,
   proveGateway,
-  SECRET_IPC_METHODS,
 } from "./ipc-proof.js";
 import { isTransportTimeout } from "./ipc-transport/pending.js";
 import { type CallOptions, IPCClient, type IPCClientOptions } from "./ipc-transport.js";
@@ -29,9 +29,9 @@ export type ProvingIPCClientOptions = IPCClientOptions & {
 
 /**
  * An `IPCClient` that proves the gateway before it sends a secret-carrying method
- * ({@link SECRET_IPC_METHODS}): it holds such a call until this connection has completed the
- * gateway's handshake, and sends nothing to a process that cannot complete it — the call rejects
- * with a {@link GatewayProofError}. Other methods are untouched.
+ * ({@link SECRET_IPC_METHODS}) or any `honeytoken.` method: it holds such a call until this
+ * connection has completed the gateway's handshake, and sends nothing to a process that cannot
+ * complete it — the call rejects with a {@link GatewayProofError}. Other methods are untouched.
  *
  * One proof per connection, shared by concurrent calls; a `disconnect()` or the connection
  * closing clears it, and the next connection proves again with the key file read fresh.
@@ -61,7 +61,7 @@ export class ProvingIPCClient extends IPCClient {
 
   override async call<T>(method: string, params?: unknown, opts?: CallOptions): Promise<T> {
     // Disconnected: let the transport say so, without reading a key or proving anything.
-    if (SECRET_IPC_METHODS.has(method) && this.transportConnected) {
+    if (needsProvenConnection(method) && this.transportConnected) {
       await this.ensureProven();
       // Defence in depth: the proof must belong to the connection the secret is about to use.
       // (Event-loop ordering makes this unreachable today; the check keeps the guarantee local.)

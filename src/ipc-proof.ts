@@ -33,6 +33,11 @@ export const SECRET_IPC_METHODS: ReadonlySet<string> = new Set([
   "federation.pair",
 ]);
 
+/** The gateway's rule: a listed method, or any `honeytoken.` one (which says where a decoy lies). */
+export function needsProvenConnection(method: string): boolean {
+  return SECRET_IPC_METHODS.has(method) || method.startsWith("honeytoken.");
+}
+
 export const PROOF_LABEL_SERVER = "nimbus-ipc-v1/server";
 export const PROOF_LABEL_CLIENT = "nimbus-ipc-v1/client";
 
