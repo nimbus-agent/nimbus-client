@@ -83,11 +83,21 @@ describe("subscribeBriefingReady", () => {
   });
 });
 
-test("the mock's subscriptions never fire and dispose cleanly", () => {
-  const fail = (): void => {
-    throw new Error("fired");
-  };
+test("the mock's subscriptions never fire and dispose cleanly", async () => {
+  const fired: unknown[] = [];
   const c = new MockClient();
-  c.subscribeIncidentAssembled(fail).dispose();
-  c.subscribeBriefingReady(fail).dispose();
+  const subs = [
+    c.subscribeIncidentAssembled((ev) => fired.push(ev)),
+    c.subscribeBriefingReady((ev) => fired.push(ev)),
+  ];
+  // A timer turn, so a delivery deferred by a microtask or a zero delay would have landed.
+  const turn = () => new Promise((resolve) => setTimeout(resolve, 0));
+  await turn();
+  for (const sub of subs) {
+    expect(() => sub.dispose()).not.toThrow();
+    expect(() => sub.dispose()).not.toThrow();
+  }
+  await turn();
+  // Counted: Bun's toEqual([]) also accepts [undefined], a delivery with no event.
+  expect(fired).toHaveLength(0);
 });
