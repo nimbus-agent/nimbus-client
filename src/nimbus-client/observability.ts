@@ -55,7 +55,7 @@ import {
   validateGatewayStatus,
   validateIndexMetrics,
 } from "../validate.js";
-import { ipcOf } from "./core.js";
+import { ipcOf, pendingWaitsOf } from "./core.js";
 import { OperationsClient } from "./operations.js";
 import { subscribeToNotifications } from "./subscribe.js";
 
@@ -119,7 +119,7 @@ export class ObservabilityClient extends OperationsClient {
     params: SecurityScanParams = {},
     opts: SecurityScanOptions = {},
   ): Promise<SecurityScanHandle> {
-    return createSecurityScan(ipcOf(this), params, opts);
+    return createSecurityScan(ipcOf(this), params, opts, pendingWaitsOf(this));
   }
 
   /**

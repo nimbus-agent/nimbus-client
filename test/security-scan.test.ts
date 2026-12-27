@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { MockClient } from "../src/mock-client.ts";
+import { pendingWaitsOf } from "../src/nimbus-client/core.ts";
 import {
   createSecurityScan,
   SECURITY_SCAN_RUNNING,
@@ -10,6 +11,8 @@ import {
 } from "../src/security-scan.ts";
 import { IpcResponseError } from "../src/validate.ts";
 import { asIpc, FakeIpc, makeClient } from "./_fake-ipc.ts";
+import { waitingClient, within } from "./_notification-waits.ts";
+import { closeTestServers } from "./_socket-harness.ts";
 
 // Synthetic payloads in the shape `security-rpc.ts` / `_lib/long-running.ts` emit.
 type R = Record<string, unknown>;
@@ -158,10 +161,33 @@ describe("validateSecurityScanDone", () => {
 });
 
 describe("securityScan handle", () => {
+  for (const acknowledged of [true, false]) {
+    test(`close rejects the scan wait with acknowledged=${String(acknowledged)}`, async () => {
+      const { client, received, expectNoWaits } = await waitingClient(
+        acknowledged ? { jobId: "secscan_1" } : undefined,
+      );
+      try {
+        const start = client.securityScan();
+        await within(received);
+        if (acknowledged) await within(start);
+        await client.close();
+        await expect(within(start.then((handle) => handle.done))).rejects.toThrow(
+          "IPC disconnected",
+        );
+        expectNoWaits();
+      } finally {
+        await client.close();
+        await closeTestServers();
+      }
+    });
+  }
+
   test("sends the params and resolves done on its own scanDone", async () => {
     const ipc = new FakeIpc();
     ipc.setResponse("security.scan", { jobId: "secscan_1" });
-    const h = await makeClient(ipc).securityScan({ service: "github", extended: true });
+    const client = makeClient(ipc);
+    const h = await client.securityScan({ service: "github", extended: true });
+    expect(pendingWaitsOf(client).size).toBe(1);
     expect(ipc.calls[0]).toEqual({
       method: "security.scan",
       params: { service: "github", extended: true },
@@ -171,6 +197,7 @@ describe("securityScan handle", () => {
     const out = await h.done;
     expect(out.items_scanned).toBe(10);
     expect("cancelled" in out).toBe(false);
+    expect(pendingWaitsOf(client).size).toBe(0);
     expectNoHandlers(ipc);
   });
 

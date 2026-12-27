@@ -36,7 +36,7 @@ import {
   validateSessionSetTitle,
   validateSessionTranscript,
 } from "../validate.js";
-import { ClientCore, ipcOf } from "./core.js";
+import { ClientCore, ipcOf, pendingWaitsOf } from "./core.js";
 import { subscribeToNotifications } from "./subscribe.js";
 
 /** The consent request a notification carries, or `null` when it has no id or prompt. */
@@ -73,7 +73,7 @@ export class ConversationClient extends ClientCore {
   }
 
   askStream(input: string, opts?: AskStreamOptions): AskStreamHandle {
-    return createAskStream(ipcOf(this), input, opts);
+    return createAskStream(ipcOf(this), input, opts, pendingWaitsOf(this));
   }
 
   subscribeHitl(handler: (req: HitlRequest) => void): { dispose(): void } {

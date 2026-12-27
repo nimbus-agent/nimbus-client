@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createAskStream } from "../src/ask-stream.ts";
+import { pendingWaitsOf } from "../src/nimbus-client/core.ts";
 import type { StreamEvent } from "../src/stream-events.ts";
 import {
   DEFAULT_STREAM_ID,
@@ -9,7 +10,9 @@ import {
   startAndBreakAfterFirstToken,
   startAndDrain,
 } from "./_ask-stream.ts";
-import { asIpc, FakeIpc } from "./_fake-ipc.ts";
+import { asIpc, FakeIpc, makeClient } from "./_fake-ipc.ts";
+import { waitingClient, within } from "./_notification-waits.ts";
+import { closeTestServers } from "./_socket-harness.ts";
 
 let ipc: FakeIpc;
 
@@ -22,6 +25,49 @@ afterEach(() => {
 });
 
 describe("askStream", () => {
+  test("a completed stream releases its client close registration before shutdown", async () => {
+    const client = makeClient(ipc);
+    const stream = client.askStream("hello");
+    expect(pendingWaitsOf(client).size).toBe(1);
+    ipc.emit("engine.streamDone", { streamId: DEFAULT_STREAM_ID });
+    const iterator = stream[Symbol.asyncIterator]();
+    expect((await within(iterator.next())).value.type).toBe("done");
+    expect((await within(iterator.next())).done).toBe(true);
+    expect(pendingWaitsOf(client).size).toBe(0);
+  });
+
+  for (const acknowledged of [true, false]) {
+    test(`close ends the stream once with acknowledged=${String(acknowledged)}`, async () => {
+      const { client, received, expectNoWaits } = await waitingClient(
+        acknowledged ? { streamId: "s" } : undefined,
+        acknowledged
+          ? { method: "engine.streamToken", params: { streamId: "s", text: "partial" } }
+          : undefined,
+      );
+      try {
+        const stream = client.askStream("hello");
+        const iterator = stream[Symbol.asyncIterator]();
+        await within(received);
+        if (acknowledged) {
+          expect((await within(iterator.next())).value.type).toBe("token");
+          expect(stream.streamId).toBe("s");
+        }
+        const next = iterator.next();
+        await client.close();
+        expect((await within(next)).value).toEqual({
+          type: "error",
+          code: acknowledged ? "transport_closed" : "stream_start_failed",
+          message: "IPC disconnected",
+        });
+        expect((await within(iterator.next())).done).toBe(true);
+        expectNoWaits();
+      } finally {
+        await client.close();
+        await closeTestServers();
+      }
+    });
+  }
+
   // ── startPromise: transport/RPC rejection → stream_start_failed ───────────
 
   test("emits stream_start_failed error when engine.askStream rejects", async () => {

@@ -56,7 +56,7 @@ import { isTransportTimeout } from "../ipc-transport/pending.js";
 import { effectiveTimeoutMs } from "../ipc-transport.js";
 import { validateAgentSession, validateWhyPeek } from "../validate.js";
 import { ConversationClient } from "./conversation.js";
-import { ipcOf, pendingBriefWaitsOf } from "./core.js";
+import { ipcOf, pendingWaitsOf, trackNotificationWait } from "./core.js";
 import { subscribeToNotifications } from "./subscribe.js";
 
 export class AgentBriefClient extends ConversationClient {
@@ -117,7 +117,7 @@ export class AgentBriefClient extends ConversationClient {
     // The brief wait ends on its notification, its budget, or the connection going away: an
     // unexpected close (the transport's `onClose`) or this client's own `close()`, which runs
     // no close handler. Without these a `timeoutMs: 0` wait would outlive the connection.
-    let failWait: ((err: Error) => void) | undefined;
+    let untrack: (() => void) | undefined;
     try {
       const method = `agents.${agent}`;
       // Only a caller's explicit budget bounds the ack; absent, the connection's timeout does,
@@ -146,9 +146,7 @@ export class AgentBriefClient extends ConversationClient {
           resolve(early);
           return;
         }
-        failWait = reject;
-        ipcOf(this).onClose(reject);
-        pendingBriefWaitsOf(this).add(reject);
+        untrack = trackNotificationWait(ipcOf(this), reject, pendingWaitsOf(this));
         if (budgetMs === undefined) return;
         const remaining = budgetMs - (performance.now() - startedAt);
         if (remaining <= 0) {
@@ -164,10 +162,7 @@ export class AgentBriefClient extends ConversationClient {
       return ev.findings;
     } finally {
       if (timer !== undefined) clearTimeout(timer);
-      if (failWait !== undefined) {
-        ipcOf(this).offClose(failWait);
-        pendingBriefWaitsOf(this).delete(failWait);
-      }
+      untrack?.();
       sub.dispose();
     }
   }

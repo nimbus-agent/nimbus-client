@@ -1,12 +1,14 @@
 import { STREAM_EVENT_ROUTES } from "./ask-stream/events.js";
 import { createEventQueue } from "./event-queue.js";
 import type { IPCClient } from "./ipc-transport.js";
+import { trackNotificationWait } from "./nimbus-client/core.js";
 import type { AskStreamHandle, AskStreamOptions, StreamEvent } from "./stream-events.js";
 
 export function createAskStream(
   ipc: IPCClient,
   input: string,
   opts: AskStreamOptions = {},
+  waits?: Set<(err: Error) => void>,
 ): AskStreamHandle {
   const events = createEventQueue<StreamEvent>();
   let streamIdResolved: string | undefined;
@@ -87,16 +89,15 @@ export function createAskStream(
    * Registered here rather than in each consumer so every caller inherits it; the
    * CLI already hand-rolls this for its own notification-waits.
    *
-   * `offClose` goes into `unsubscribers`, which `finish()` drains — the transport's
-   * removable-handler rule, so a completed stream does not keep this closure (and
-   * the handle behind it) reachable from the live connection.
+   * `finish()` removes both the transport handler and the client's explicit close
+   * registration, so a completed stream cannot be retained by either.
    */
   const onTransportClose = (err: Error): void => {
-    events.push({ type: "error", code: "transport_closed", message: err.message });
+    const code = streamIdResolved === undefined ? "stream_start_failed" : "transport_closed";
+    events.push({ type: "error", code, message: err.message });
     finish();
   };
-  ipc.onClose(onTransportClose);
-  unsubscribers.push(() => ipc.offClose(onTransportClose));
+  unsubscribers.push(trackNotificationWait(ipc, onTransportClose, waits));
 
   const onAbort = (): void => {
     cancelled = true;
