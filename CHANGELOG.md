@@ -2,6 +2,13 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.35.1](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.35.0...client-v0.35.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **paths:** honor Nimbus config and gateway socket environment overrides ([#166](https://github.com/nimbus-agent/nimbus-client/issues/166)) ([d2f5967](https://github.com/nimbus-agent/nimbus-client/commit/d2f5967c04be7f9b6956b36b669928eb1acac2ed))
+
 ## [0.35.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.34.1...client-v0.35.0) (2026-12-28)
 
 
