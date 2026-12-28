@@ -93,8 +93,7 @@ export function createAskStream(
    * registration, so a completed stream cannot be retained by either.
    */
   const onTransportClose = (err: Error): void => {
-    const code = streamIdResolved === undefined ? "stream_start_failed" : "transport_closed";
-    events.push({ type: "error", code, message: err.message });
+    events.push({ type: "error", code: "transport_closed", message: err.message });
     finish();
   };
   unsubscribers.push(trackNotificationWait(ipc, onTransportClose, waits));

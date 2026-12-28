@@ -25,6 +25,22 @@ afterEach(() => {
 });
 
 describe("askStream", () => {
+  test("a transport drop before the stream id signals reconnect once", async () => {
+    const release = ipc.deferMethod("engine.askStream", { streamId: "s" });
+    const stream = makeClient(ipc).askStream("hello");
+    const iterator = stream[Symbol.asyncIterator]();
+    const next = iterator.next();
+    ipc.failMethod("engine.askStream", "IPC connection closed");
+    ipc.emitClose(new Error("IPC connection closed"));
+    release();
+    expect((await within(next)).value).toEqual({
+      type: "error",
+      code: "transport_closed",
+      message: "IPC connection closed",
+    });
+    expect((await within(iterator.next())).done).toBe(true);
+  });
+
   test("a completed stream releases its client close registration before shutdown", async () => {
     const client = makeClient(ipc);
     const stream = client.askStream("hello");
@@ -56,7 +72,7 @@ describe("askStream", () => {
         await client.close();
         expect((await within(next)).value).toEqual({
           type: "error",
-          code: acknowledged ? "transport_closed" : "stream_start_failed",
+          code: "transport_closed",
           message: "IPC disconnected",
         });
         expect((await within(iterator.next())).done).toBe(true);
