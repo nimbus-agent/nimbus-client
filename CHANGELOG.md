@@ -2,6 +2,18 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.35.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.34.1...client-v0.35.0) (2026-12-28)
+
+
+### Features
+
+* pass on three newer brief types, on SDK 4.2 ([#169](https://github.com/nimbus-agent/nimbus-client/issues/169)) ([034ffd4](https://github.com/nimbus-agent/nimbus-client/commit/034ffd429366bcf4acd7e658be402ad5ee044c11))
+
+
+### Bug Fixes
+
+* keep the connection when a handler throws, and prove before honeytoken methods ([#153](https://github.com/nimbus-agent/nimbus-client/issues/153)) ([05ccf35](https://github.com/nimbus-agent/nimbus-client/commit/05ccf35a488623ad93f60df63f77a4b9f74d4fd1))
+
 ## [0.34.1](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.34.0...client-v0.34.1) (2026-12-25)
 
 
