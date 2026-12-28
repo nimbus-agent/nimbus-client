@@ -31,6 +31,9 @@ test("package identity is standalone nimbus-client", () => {
   // `decisions` and `glossary` (in AGENT_NAMES since 2.0.0) plus `changelog`,
   // `premortem`, `oncall`, `standup`, `negotiate` and `excellence`, whose brief
   // types, guards and AGENT_KIND rows first ship in 4.0.0.
+  // 4.2.0: src/index.ts re-exports `StandupReviewedPr`, `StandupGithubAccount` and (since
+  // 4.1.0) `ExcellenceSecurityRow`. With an older SDK this package's type declarations
+  // name types that do not exist.
   //
   // Asserted as a FLOOR, which is what the paragraph above always described. It
   // used to be `toBe("^1.6.0")`, an exact match, so every bump of the SDK range
@@ -44,10 +47,10 @@ test("package identity is standalone nimbus-client", () => {
   // pin and moves in the maintainer's periodic dependency updates (CONTRIBUTING.md
   // § Updating dependencies). Collapsing the two would mean re-pinning this
   // literal on every bump — the failure this test was just rewritten to stop.
-  // Raise this number only when the client starts using an API added after 4.0.0,
+  // Raise this number only when the client starts using an API added after 4.2.0,
   // and extend the paragraph above with the reason when you do.
   expect(caretFloor(pkg.dependencies["@nimbus-dev/sdk"])).toBeGreaterThanOrEqual(
-    caretFloor("^4.0.0"),
+    caretFloor("^4.2.0"),
   );
 });
 

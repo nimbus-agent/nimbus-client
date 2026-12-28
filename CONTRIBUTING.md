@@ -118,7 +118,7 @@ to respect:
   change this package's exported types (sdk 2.0.0 widened the re-exported
   `AgentName`). That makes it semver-relevant here; see the *Public surface*
   note above. Keep it a caret range on the published package, never
-  `workspace:*`. The `1.6.0` asserted in `scripts/check-package-identity.test.ts`
+  `workspace:*`. The `4.2.0` asserted in `scripts/check-package-identity.test.ts`
   is a floor, the oldest sdk this code works against, not a copy of the range:
   a bump leaves it alone. Raise it only when the client starts using a newer
   sdk API, and record why beside it.

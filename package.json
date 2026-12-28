@@ -1,6 +1,6 @@
 {
   "name": "@nimbus-dev/client",
-  "version": "0.34.1",
+  "version": "0.35.0",
   "license": "MIT",
   "private": false,
   "repository": {
@@ -41,7 +41,7 @@
     "prepublishOnly": "bun run build && bun run typecheck && bun test"
   },
   "dependencies": {
-    "@nimbus-dev/sdk": "^4.0.0"
+    "@nimbus-dev/sdk": "^4.2.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
