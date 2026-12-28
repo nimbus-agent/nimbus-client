@@ -28,7 +28,7 @@ several releases, which is the exact failure this section exists to describe.
 | --- | --- | --- |
 | `Nimbus` — **one site**, `packages/cli/package.json` (the root `package.json` pin was removed as unused in `nimbus-agent/Nimbus#1432`) | `^0.24.0` | a caret on `0.x` is minor-locked and **cannot** cross to 0.25; its own pin bump moves it |
 | `nimbus-vscode` | `^0.24.1` | 0.25 will not reach it either until its own pin bump |
-| `@nimbus-dev/sdk` (this package's only runtime dep) | `package.json` range `^4.0.0`; floor `4.0.0`, asserted in `scripts/check-package-identity.test.ts` | never `workspace:*`, never add a second runtime dep |
+| `@nimbus-dev/sdk` (this package's only runtime dep) | `package.json` range `^4.2.0`; floor `4.2.0`, asserted in `scripts/check-package-identity.test.ts` | never `workspace:*`, never add a second runtime dep |
 
 Under `0.x` every `feat` is a **minor** bump, and a caret pin cannot cross a minor —
 so publishing a method here is half the job. The follow-up PRs must bump the Nimbus pin
@@ -41,15 +41,12 @@ declared range's minimum is well past 1.7.0, so every install resolves an sdk th
 declares Node 22, and a Node 18 or 20 install reports `EBADENGINE` against the
 transitive dependency. Nothing tests this — the CJS smoke runs Node 22.
 
-**`src/paths.ts` is a third copy that has already drifted.** The other two are
-`Nimbus/packages/gateway/src/platform/paths.ts` and `Nimbus/packages/cli/src/paths.ts`,
-and **both of those honour `NIMBUS_GATEWAY_SOCKET`, `NIMBUS_CONFIG_DIR` and
-`NIMBUS_DEMO`**. This copy honours none of them — it reads only
-`APPDATA`/`LOCALAPPDATA`/`TMPDIR`/`XDG_*` — so `discoverSocketPath()` returns the
-platform default for a gateway that bound elsewhere. The `gateway.json` state file
-usually masks it, because discovery prefers the recorded `socketPath`; a missing or
-stale state file exposes it. A demo gateway (`NIMBUS_DEMO=1`, Nimbus invariant I41) is
-the case the state file cannot mask: it writes `gateway.json` under
+**`src/paths.ts` is a third copy, and nothing keeps the three in step.** The other two are
+`Nimbus/packages/gateway/src/platform/paths.ts` and `Nimbus/packages/cli/src/paths.ts`.
+All three honour `NIMBUS_CONFIG_DIR` and `NIMBUS_GATEWAY_SOCKET` (this copy since #166). Discovery
+takes an explicit `override` first, then the `socketPath` recorded in `gateway.json`, then
+`NIMBUS_GATEWAY_SOCKET`, then the platform default. **Only the other two honour `NIMBUS_DEMO`.** A
+demo gateway (`NIMBUS_DEMO=1`, Nimbus invariant I41) writes `gateway.json` under
 `<dataDir>/demo/data` and binds an endpoint whose name hashes the demo root, so this
 client reaches it only through an explicit `override`. Diff against both before
 touching path resolution here.
