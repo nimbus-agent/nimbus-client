@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { tmpdir } from "node:os";
 
 import { getNimbusPaths } from "../src/paths.ts";
@@ -25,6 +25,11 @@ describe("getNimbusPaths per platform", () => {
   const origPlatform = process.platform;
   const origEnv = { ...process.env };
 
+  beforeEach(() => {
+    delete process.env["NIMBUS_GATEWAY_SOCKET"];
+    delete process.env["NIMBUS_CONFIG_DIR"];
+  });
+
   afterEach(() => {
     Object.defineProperty(process, "platform", { value: origPlatform });
     process.env = { ...origEnv };
@@ -32,6 +37,27 @@ describe("getNimbusPaths per platform", () => {
 
   function setPlatform(p: NodeJS.Platform): void {
     Object.defineProperty(process, "platform", { value: p });
+  }
+
+  for (const platform of ["win32", "darwin", "linux"] as const) {
+    test(`${platform} honors nonempty config and socket overrides independently`, () => {
+      setPlatform(platform);
+      process.env["APPDATA"] = "C:/AppData/Roaming";
+      process.env["LOCALAPPDATA"] = "C:/AppData/Local";
+      const defaults = getNimbusPaths();
+      process.env["NIMBUS_CONFIG_DIR"] = "";
+      process.env["NIMBUS_GATEWAY_SOCKET"] = "";
+      expect(getNimbusPaths()).toEqual(defaults);
+
+      const configDir = platform === "win32" ? "C:/my config" : "/my config";
+      const socketPath = platform === "win32" ? String.raw`\\.\pipe\custom` : "/run/custom.sock";
+      process.env["NIMBUS_CONFIG_DIR"] = configDir;
+      expect(getNimbusPaths()).toEqual({ ...defaults, configDir });
+      process.env["NIMBUS_GATEWAY_SOCKET"] = socketPath;
+      expect(getNimbusPaths()).toEqual({ ...defaults, configDir, socketPath });
+      delete process.env["NIMBUS_CONFIG_DIR"];
+      expect(getNimbusPaths()).toEqual({ ...defaults, socketPath });
+    });
   }
 
   test("win32 throws when APPDATA missing", () => {

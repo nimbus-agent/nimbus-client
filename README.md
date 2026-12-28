@@ -18,7 +18,7 @@ Run `bun run build` in this package before publishing (`prepublishOnly` does thi
 import { NimbusClient, IPCClient, discoverSocketPath } from "@nimbus-dev/client";
 
 // Resolves the running gateway's endpoint: the `gateway.json` state file first,
-// else the per-platform default (`\\.\pipe\nimbus-gateway` on Windows,
+// then NIMBUS_GATEWAY_SOCKET, then the platform default (`\\.\pipe\nimbus-gateway` on Windows,
 // `$TMPDIR/nimbus-gateway.sock` on macOS, `$XDG_RUNTIME_DIR/nimbus-gateway.sock`
 // on Linux; see "Socket location" below when those variables are unset).
 const { socketPath } = await discoverSocketPath();
@@ -31,16 +31,20 @@ const out = await client.queryItems({ services: ["github"], limit: 10 });
 await client.close();
 ```
 
-To point at a specific socket instead, pass it as an override — e.g. a gateway
-relocated with `NIMBUS_GATEWAY_SOCKET`, which this client does not read (only the
-`gateway.json` state file records that relocation, so a missing or stale state
-file leaves discovery on the platform default):
+To take precedence over both `gateway.json` and `NIMBUS_GATEWAY_SOCKET`, pass an
+explicit override:
 
 ```typescript
 const { socketPath } = await discoverSocketPath({ override: "/tmp/nimbus-gateway.sock" });
 ```
 
 ### Socket location
+
+`getNimbusPaths()` reads two optional environment variables on every platform.
+`NIMBUS_GATEWAY_SOCKET` sets the fallback socket path (or Windows named pipe)
+used when discovery finds no valid state file. `NIMBUS_CONFIG_DIR` changes only
+`configDir`. The data directory containing `gateway.json`, logs, extensions and
+socket path keep their usual locations. Empty values are ignored.
 
 When `XDG_RUNTIME_DIR` (Linux) or `TMPDIR` (macOS) is unset or empty, the gateway listens in a
 private folder instead of the shared temp folder: `<os.tmpdir()>/nimbus-<uid>/nimbus-gateway.sock`
@@ -49,7 +53,7 @@ gateway with Nimbus's IPC secrets S5 change creates that folder with mode `0700`
 still listens in the shared temp folder. Another local user could create the folder first, so
 before every connect and reconnect `IPCClient` checks the folder of any socket path whose folder is
 named exactly `nimbus-<uid>`, wherever it is and whichever way the path was chosen (the default,
-`gateway.json`, or an override). Deciding by the name means the check holds even when this process
+`NIMBUS_GATEWAY_SOCKET`, `gateway.json`, or an override). Deciding by the name means the check holds even when this process
 and the gateway see different temp folders. A relative path is resolved against the working
 directory, and on macOS the name compares case-insensitively. The folder must be a real folder (not
 a symbolic link), owned by this process's effective uid, with mode `0700`.
