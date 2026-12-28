@@ -44,15 +44,15 @@ Golden `<agent>.briefReady` payloads for the eighteen agents this client impleme
 (`SUPPORTED_AGENT_NAMES` in `src/agents.ts`), consumed by
 `test/agents-conformance.test.ts` and `test/agents-dispatch.test.ts`.
 
-- Regenerated: 2026-12-14 — added the nine agents of SDK 4.0.0's roster (`ownership`,
-  `decisions`, `glossary`, `changelog`, `premortem`, `oncall`, `standup`, `negotiate`,
-  `excellence`). The generator now seeds what `oncall` (an active incident), `standup` and
+- Regenerated: 2026-12-28 — `standup` gained `reviewedPrs`, `counts.reviewedPrs` and `perSection`;
+  no other field came or went.
+- Gateway source: `nimbus-agent/Nimbus` `main` @ `0aa535e16`.
+- What each brief shows: the generator seeds what `oncall` (an active incident), `standup` and
   `negotiate` (a resolvable person) and `premortem` (an epic) need to emit a brief rather than
   refuse; the other briefs show the empty-index degraded shape (e.g. the `why` subject is `null`
   with no `[[filesystem.roots]]`).
-- Gateway source: `nimbus-agent/Nimbus` `main` @ `230b75f52` — the commit whose
-  `scripts/gen-agent-brief-fixtures.ts` covers all 18 agents.
-- Previously regenerated 2026-07-24 (`why`, at `f6d516a5`) and captured 2026-07-22 (the first
+- Earlier: 2026-12-14 (the nine agents of SDK 4.0.0's roster, at `230b75f52`, the commit whose
+  generator covers all 18 agents), 2026-07-24 (`why`, at `f6d516a5`) and 2026-07-22 (the first
   eight).
 - Method: `dispatchAgentsRpc` → `emitBriefWithSynthesis`, driven against an in-memory
   index, so the shape comes from gateway code rather than from hand-authoring.
