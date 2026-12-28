@@ -2,6 +2,13 @@ import { describe, expect, test } from "bun:test";
 
 import { AGENT_KIND, AGENT_NAMES, BRIEF_GUARDS } from "@nimbus-dev/sdk";
 import { parseBriefReady, SUPPORTED_AGENT_NAMES } from "../src/agents.ts";
+import type {
+  ExcellenceBrief,
+  ExcellenceSecurityRow,
+  StandupBrief,
+  StandupGithubAccount,
+  StandupReviewedPr,
+} from "../src/index.ts";
 import golden from "./fixtures/agent-briefs.json" with { type: "json" };
 
 /**
@@ -64,4 +71,29 @@ describe("agents.* briefReady conformance", () => {
       });
     });
   }
+});
+
+// These fields are optional in the SDK's types, because an older gateway does not send them. The
+// written-out types matter as much as the values: `bun run typecheck` fails here when this
+// package stops passing one of them on.
+describe("fields that a brief gained after its first version", () => {
+  test("the standup has a list of reviewed pull requests and says how long a list may be", () => {
+    const standup = fixtures["standup"]?.findings as StandupBrief;
+    const reviewed: readonly StandupReviewedPr[] | undefined = standup.reviewedPrs;
+    const secondAccount: StandupGithubAccount | undefined = standup.identity.githubAccount;
+    expect(reviewed).toEqual([]);
+    expect(standup.counts.reviewedPrs).toBe(0);
+    expect(standup.perSection).toBe(50);
+    expect(secondAccount).toBeUndefined();
+  });
+
+  test("the service brief says why it has no security counts", () => {
+    const excellence = fixtures["excellence"]?.findings as ExcellenceBrief;
+    const security = excellence.security;
+    const rows: readonly ExcellenceSecurityRow[] | undefined = security?.ok
+      ? security.value
+      : undefined;
+    expect(rows).toBeUndefined();
+    expect(security).toEqual({ ok: false, reason: expect.any(String) });
+  });
 });
