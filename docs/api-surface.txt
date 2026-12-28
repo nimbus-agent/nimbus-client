@@ -154,6 +154,7 @@ ExcellenceFlagsSummary type
 ExcellenceIncidentRow type
 ExcellenceLane type
 ExcellenceParams type
+ExcellenceSecurityRow type
 ExcellenceService type
 ExpertBrief type
 ExpertParams type
@@ -471,8 +472,10 @@ StandingSuggestionsResult type
 StandingWindow type
 StandupBrief type
 StandupCounts type
+StandupGithubAccount type
 StandupIdentity type
 StandupParams type
+StandupReviewedPr type
 StandupRow type
 StandupTimeBasis type
 StoredMemory type
