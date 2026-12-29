@@ -98,6 +98,7 @@ covers these gateway namespaces:
 | Connection | `declaredKind` | |
 | Audit | `auditList`, `auditVerify`, `auditGetSummary`, `auditToolCalls`, `auditConsentHistory` | The namespace is refused over the LAN. |
 | Egress | `egressHead`, `egressList`, `egressVerify`, `egressProveWindow`, `subscribeEgressAppended` | |
+| Catalog | `catalogList` | Read agents, suggested connectors and each built-in connector’s sign-in flow. Clean extension and user MCP names before printing them to a terminal. |
 | Connectors | `connectorListStatus`, `connectorStatus`, `connectorHealthHistory`, `connectorPause`, `connectorResume`, `connectorSetInterval`, `connectorSetConfig`, `connectorSync`, `connectorAuth`, `connectorAddMcp`, `connectorRemove`, `connectorReindex` | `connectorAddMcp` and `connectorAuth` are refused over the LAN. |
 | Workflows | `workflowList`, `workflowSave`, `workflowDelete`, `workflowListRuns`, `workflowRun`, `workflowCancel`, `workflowScheduleList` | `workflowScheduleList` is a read: every scheduled workflow with its next and last fire and any run waiting for the owner. Setting or clearing a schedule is not typed. `workflowRun` and `workflowRunStream` ignore `requestTimeoutMs`: they end when the run does, when the connection is lost, or after `workflowCancel`. |
 | Metrics & deploy | `metricsDora`, `deployPreflight` | |

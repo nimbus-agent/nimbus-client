@@ -155,6 +155,13 @@ export type {
   BriefingToastOutcome,
 } from "./briefing.js";
 export type {
+  CatalogAgent,
+  CatalogConnector,
+  CatalogListResult,
+  CatalogParam,
+  CatalogSignIn,
+} from "./catalog.js";
+export type {
   ConsentDecision,
   ConsentDecisionStatus,
   ConsentHistoryPage,

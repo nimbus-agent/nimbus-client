@@ -29,6 +29,7 @@ import type {
   BriefingListResult,
   BriefingStatusResult,
 } from "../briefing.js";
+import type { CatalogListResult } from "../catalog.js";
 import type { DeclaredClientKind } from "../client-kind.js";
 import type {
   ConnectorAddMcpResult,
@@ -250,6 +251,7 @@ export type MockClientFixtures = {
   declaredKind?: DeclaredClientKind;
   metricsDora?: DoraMetricsResult;
   deployPreflight?: DeployPreflightResult;
+  catalogList?: CatalogListResult;
   connectorSyncStatuses?: ConnectorSyncStatus[];
   connectorStatus?: ConnectorStatusResult;
   connectorHealthHistory?: ConnectorHealthHistoryEntry[];
