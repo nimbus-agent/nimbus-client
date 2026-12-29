@@ -20,12 +20,7 @@ import {
 
 /** A flag's verdict. An unknown verdict is kept as its string. */
 export type FlagVerdictKind =
-  | "stale"
-  | "fresh"
-  | "unverifiable"
-  | "cannot_judge"
-  | "archived"
-  | "not_applicable";
+  "stale" | "fresh" | "unverifiable" | "cannot_judge" | "archived" | "not_applicable";
 
 /** The stale rule a flag tripped. An unknown rule is kept as its string. */
 export type FlagStaleRule =

@@ -177,8 +177,7 @@ export type ConnectorRemoveParams = { serviceId: string };
  * on {@link ConnectorAddMcpResult}.
  */
 export type ConnectorRemoveResult =
-  | { ok: true; itemsDeleted: number; vaultKeysRemoved: string[] }
-  | GatedRejection;
+  { ok: true; itemsDeleted: number; vaultKeysRemoved: string[] } | GatedRejection;
 
 /** Parameters for {@link NimbusClient.connectorReindex}. */
 export type ConnectorReindexParams = {

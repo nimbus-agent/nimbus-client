@@ -98,8 +98,7 @@ export type RefCandidate = {
  * open one first, then the newest. A branch lookup lists at most 5; a number lookup lists 1.
  */
 export type ItemsResolveRefResult =
-  | { found: true; match: RefCandidate; candidates: RefCandidate[] }
-  | { found: false };
+  { found: true; match: RefCandidate; candidates: RefCandidate[] } | { found: false };
 
 const MATCH_KINDS: ReadonlySet<string> = new Set(["exact", "query_stripped", "path_trimmed"]);
 
@@ -177,11 +176,7 @@ export function validateItemsResolveRef(method: string, v: unknown): ItemsResolv
 
 /** Why a targeted fetch found nothing to index. */
 export type FetchMissReason =
-  | "no_credential"
-  | "unauthorized"
-  | "absent"
-  | "unreachable"
-  | "upstream_error";
+  "no_credential" | "unauthorized" | "absent" | "unreachable" | "upstream_error";
 
 /**
  * Result of {@link NimbusClient.itemsFetch}: the item was indexed (`itemId`), or why not. The

@@ -130,8 +130,7 @@ export type AskExplainRecord = {
 
 /** Result of {@link NimbusClient.askExplainLast}. `no_ask_since_start`: nothing asked since the gateway started. */
 export type AskExplainLastResult =
-  | { record: null; reason: "no_ask_since_start" | (string & {}) }
-  | { record: AskExplainRecord };
+  { record: null; reason: "no_ask_since_start" | (string & {}) } | { record: AskExplainRecord };
 
 const counts = (m: string, v: unknown): AskExplainSourceCount[] =>
   arr(m, v).map((x) => {
