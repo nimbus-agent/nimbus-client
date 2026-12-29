@@ -139,11 +139,7 @@ export type DeployRiskLevel = "low" | "elevated" | "high" | "unknown" | (string 
 
 /** Which deploy-risk factor a {@link DeployRiskFactor} reports. Mirrors `RiskFactorId`. */
 export type DeployRiskFactorId =
-  | "system_state"
-  | "change_velocity"
-  | "oncall_coverage"
-  | "time_of_week"
-  | (string & {});
+  "system_state" | "change_velocity" | "oncall_coverage" | "time_of_week" | (string & {});
 
 /** The owner's `[preflight.risk] fail_at`. Mirrors `RiskFailAt`. */
 export type DeployRiskFailAt = "elevated" | "high" | (string & {});
