@@ -15,7 +15,7 @@ export type EgressRow = {
   method: string;
   /** Redacted, ≤256-byte debugging summary — NOT a security boundary. */
   payloadSummary: string;
-  /** `"approved" | "not_required" | "rejected"`. */
+  /** `"approved" | "not_required" | "rejected" | "standing_approved"` (the last by a standing rule). */
   hitlStatus: string;
   /** `"authorized" | "blocked"`. */
   resultStatus: string;
@@ -63,15 +63,26 @@ export type EgressVerifyResult = {
  * in the same key-sorted order, because that order is the canonical string a
  * gateway hashes into a boot marker's `source_id` — a client that reordered
  * them would be describing a different vector than the one on the wire.
+ *
+ * The list grows with the gateway. A class that the connected gateway does not
+ * report, because it is older, reads as `"none"`.
  */
 export const EGRESS_COVERAGE_CLASSES = [
+  "browser",
+  "chatops",
+  "clip_fetch",
+  "credential",
   "http",
+  "iac_cost",
   "mcp",
   "model",
   "peer",
+  "registry",
   "session",
+  "share",
   "sync",
   "task",
+  "tool",
 ] as const;
 export type EgressCoverageClass = (typeof EGRESS_COVERAGE_CLASSES)[number];
 
@@ -91,13 +102,21 @@ export type EgressCoverageVector = Readonly<Record<EgressCoverageClass, EgressGr
  * each is three chances to omit a class as the set grows.
  */
 export const NO_EGRESS_COVERAGE: EgressCoverageVector = Object.freeze({
+  browser: "none",
+  chatops: "none",
+  clip_fetch: "none",
+  credential: "none",
   http: "none",
+  iac_cost: "none",
   mcp: "none",
   model: "none",
   peer: "none",
+  registry: "none",
   session: "none",
+  share: "none",
   sync: "none",
   task: "none",
+  tool: "none",
 });
 
 /**
