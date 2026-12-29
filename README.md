@@ -299,7 +299,8 @@ const observed = (cls: EgressCoverageClass) => coverage[cls] !== "none";
 const noHttpEgress = sound && observed("http");
 
 // Unqualified "nothing left this machine" is the much stronger claim, and it needs
-// EVERY class observed — not just the one you happened to ask about.
+// EVERY class observed — not just the one you happened to ask about. No gateway observes
+// `peer` and `session` yet, so today this is always false.
 const provablyLocal = sound && EGRESS_COVERAGE_CLASSES.every(observed);
 ```
 
