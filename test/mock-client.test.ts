@@ -48,6 +48,35 @@ describe("MockClient", () => {
     expect(evs).toEqual([]);
   });
 
+  test("askStream stops when its signal is already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const evs: unknown[] = [];
+    for await (const e of new MockClient().askStream("hi", { signal: controller.signal })) {
+      evs.push(e);
+    }
+    expect(evs).toEqual([]);
+  });
+
+  test("askStream stops when its signal is aborted between events", async () => {
+    const controller = new AbortController();
+    const handle = new MockClient().askStream("hi", { signal: controller.signal });
+    const iterator = handle[Symbol.asyncIterator]();
+    expect(await iterator.next()).toEqual({ value: { type: "token", text: "mock" }, done: false });
+    controller.abort();
+    expect(await iterator.next()).toEqual({ value: undefined, done: true });
+  });
+
+  test("askStream stays ended when iterated again after break", async () => {
+    const handle = new MockClient().askStream("hi");
+    for await (const event of handle) {
+      if (event.type === "token") break;
+    }
+    const evs: unknown[] = [];
+    for await (const event of handle) evs.push(event);
+    expect(evs).toEqual([]);
+  });
+
   test("subscribeHitl returns a disposer", () => {
     const sub = new MockClient().subscribeHitl(() => undefined);
     expect(typeof sub.dispose).toBe("function");
