@@ -2,6 +2,7 @@
  * The mock's side of `../nimbus-client/connectors.ts`.
  */
 
+import type { CatalogListResult } from "../catalog.js";
 import type {
   ConnectorAddMcpParams,
   ConnectorAddMcpResult,
@@ -35,6 +36,17 @@ import { MockAutomation } from "./automation.js";
 import { fixturesOf } from "./core.js";
 
 export class MockConnector extends MockAutomation {
+  async catalogList(): Promise<CatalogListResult> {
+    return (
+      fixturesOf(this).catalogList ?? {
+        agents: [],
+        connectors: [],
+        suggestedConnectors: [],
+        visibility: { basis: "all", packs: [], notes: [] },
+      }
+    );
+  }
+
   private defaultConnectorStatus(serviceId: string): ConnectorStatusResult {
     return {
       serviceId,
