@@ -10,22 +10,36 @@ import type { IPCClient } from "../ipc-transport.js";
 import type { NimbusClient, NimbusClientOptions } from "../nimbus-client.js";
 
 let readIpc: (client: ClientCore) => IPCClient;
-let readPendingBriefWaits: (client: ClientCore) => Set<(err: Error) => void>;
+type CloseHandler = (err: Error) => void;
+let readPendingWaits: (client: ClientCore) => Set<CloseHandler>;
 
 /** The connection behind `client`. A function, not a member, so that no consumer can reach it. */
 export function ipcOf(client: ClientCore): IPCClient {
   return readIpc(client);
 }
 
-/** Where an agent brief wait registers its rejecter, for {@link ClientCore.close} to fail. */
-export function pendingBriefWaitsOf(client: ClientCore): Set<(err: Error) => void> {
-  return readPendingBriefWaits(client);
+/** Notification waits that must also end on an explicit client close. */
+export function pendingWaitsOf(client: ClientCore): Set<CloseHandler> {
+  return readPendingWaits(client);
+}
+
+/** The transport reports unexpected closes only. Release both registrations together. */
+export function trackNotificationWait(
+  ipc: IPCClient,
+  fail: CloseHandler,
+  waits?: Set<CloseHandler>,
+): () => void {
+  ipc.onClose(fail);
+  waits?.add(fail);
+  return () => {
+    ipc.offClose(fail);
+    waits?.delete(fail);
+  };
 }
 
 export class ClientCore {
   private readonly ipc: IPCClient;
-  /** Rejecters of the agent brief waits in flight, failed by {@link close}. */
-  private readonly pendingBriefWaits = new Set<(err: Error) => void>();
+  private readonly pendingWaits = new Set<CloseHandler>();
   /**
    * The kind the gateway recorded for this connection when {@link NimbusClientOptions.kind} was
    * passed to {@link NimbusClient.open}; `undefined` when no kind was declared or the gateway is too
@@ -35,7 +49,7 @@ export class ClientCore {
 
   static {
     readIpc = (client) => client.ipc;
-    readPendingBriefWaits = (client) => client.pendingBriefWaits;
+    readPendingWaits = (client) => client.pendingWaits;
   }
 
   constructor(ipc: IPCClient, declaredKind?: DeclaredClientKind) {
@@ -44,10 +58,10 @@ export class ClientCore {
   }
 
   async close(): Promise<void> {
-    // `disconnect()` fails pending calls but runs no close handler, so the agent brief waits —
-    // which are not calls — are failed here, with the transport's own message.
-    const waits = [...this.pendingBriefWaits];
-    this.pendingBriefWaits.clear();
+    // Acknowledged requests are no longer pending calls. Disconnect first so an
+    // in-flight acknowledgement can settle through its usual failure path.
+    const waits = [...this.pendingWaits];
+    this.pendingWaits.clear();
     await this.ipc.disconnect();
     for (const fail of waits) fail(new Error("IPC disconnected"));
   }

@@ -16,6 +16,7 @@
  */
 
 import type { IPCClient } from "./ipc-transport.js";
+import { trackNotificationWait } from "./nimbus-client/core.js";
 import {
   arr,
   bool,
@@ -264,6 +265,7 @@ export async function createSecurityScan(
   ipc: IPCClient,
   params: SecurityScanParams = {},
   opts: SecurityScanOptions = {},
+  waits?: Set<(err: Error) => void>,
 ): Promise<SecurityScanHandle> {
   let jobId: string | undefined;
   let early: Array<{ method: string; params: unknown }> = [];
@@ -372,8 +374,7 @@ export async function createSecurityScan(
     }
     if (end()) rejectDone(err);
   };
-  ipc.onClose(onClose);
-  unsubscribers.push(() => ipc.offClose(onClose));
+  unsubscribers.push(trackNotificationWait(ipc, onClose, waits));
 
   let reply: unknown;
   try {
