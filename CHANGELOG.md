@@ -2,6 +2,19 @@
 
 All notable changes to `@nimbus-dev/client` are documented in this file. release-please appends new entries between this header and the most recent version below when a release PR merges.
 
+## [0.36.0](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.35.1...client-v0.36.0) (2026-12-30)
+
+
+### Features
+
+* **client:** read connector sign-in options from catalog.list ([#184](https://github.com/nimbus-agent/nimbus-client/issues/184)) ([53726f3](https://github.com/nimbus-agent/nimbus-client/commit/53726f3a72484a741bc4e1eebf3f6e24687ab1e5))
+* **egress:** know all fifteen classes that a gateway observes ([#182](https://github.com/nimbus-agent/nimbus-client/issues/182)) ([b7f87e3](https://github.com/nimbus-agent/nimbus-client/commit/b7f87e3ede00aff5b01ff771fd784f74dc9375c4))
+
+
+### Bug Fixes
+
+* **mock-client:** askStream honors cancellation ([#181](https://github.com/nimbus-agent/nimbus-client/issues/181)) ([27e1c0a](https://github.com/nimbus-agent/nimbus-client/commit/27e1c0aae0e94087daf1616f6634dfa3f310e290))
+
 ## [0.35.1](https://github.com/nimbus-agent/nimbus-client/compare/client-v0.35.0...client-v0.35.1) (2026-12-28)
 
 
