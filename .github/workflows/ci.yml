@@ -105,3 +105,79 @@ jobs:
           + hits[0] + ' -- something reached import.meta.url at module scope and the bundler froze this
           machine path into the artifact.'); process.exit(1); }
           console.log('no embedded build-machine paths');"
+
+  # The built package, under Node, against a real gateway: the one check that a released gateway
+  # still answers this client. Linux only, because only there does everything a gateway touches
+  # follow the environment (see test/node-compat.test.ts).
+  real-gateway:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # One Nimbus release, by version and digest. Move both together.
+      GATEWAY_VERSION: "12.29.1"
+      GATEWAY_SHA256: d4da824b653976c074e3cb93f2dfc994081bc4ed2d202e68cf637ecca196e48a
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            codeload.github.com:443
+            objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            registry.npmjs.org:443
+            nodejs.org:443
+            bun.sh:443
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Build
+        run: bun run build
+
+      - name: Download the pinned gateway
+        run: |
+          bin="$RUNNER_TEMP/nimbus-gateway"
+          curl --fail --silent --show-error --location --retry 3 --output "$bin" \
+            "https://github.com/nimbus-agent/Nimbus/releases/download/v${GATEWAY_VERSION}/nimbus-gateway-linux-x64"
+          echo "${GATEWAY_SHA256}  ${bin}" | sha256sum --check --strict
+          chmod 700 "$bin"
+          echo "NIMBUS_GATEWAY_BIN=$bin" >> "$GITHUB_ENV"
+
+      - name: Test against the gateway
+        run: node --test test/node-compat.test.ts
+
+      # What this job is for is to go red. A gateway that makes its vault and then exits at once
+      # must fail the test, and quickly.
+      - name: The test must fail when the gateway cannot start
+        run: |
+          stub="$RUNNER_TEMP/dead-gateway"
+          printf '#!/bin/sh\n[ "$1" = "__nimbus-vault-setup" ] && exit 0\necho "dead on purpose" >&2\nexit 3\n' > "$stub"
+          chmod 700 "$stub"
+          if NIMBUS_GATEWAY_BIN="$stub" timeout 60 node --test test/node-compat.test.ts > "$RUNNER_TEMP/dead.txt" 2>&1; then
+            echo "::error::the test passed without a gateway"; exit 1
+          fi
+          grep --quiet "dead on purpose" "$RUNNER_TEMP/dead.txt" || { cat "$RUNNER_TEMP/dead.txt"; exit 1; }
+
+      - name: The test must leave nothing in the runner's own folders
+        run: |
+          shopt -s nullglob
+          found=("$HOME"/.config/nimbus* "$HOME"/.local/share/nimbus* "$HOME"/.cache/nimbus* "/run/user/$(id -u)"/nimbus* /tmp/nimbus*)
+          if [ "${#found[@]}" -gt 0 ]; then echo "::error::left behind: ${found[*]}"; exit 1; fi

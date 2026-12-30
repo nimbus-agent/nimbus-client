@@ -230,16 +230,19 @@ arm on an executed line is invisible to it. That gate is why
 
 ## 6. Gates that prove less than they look
 
-- **`test/node-compat.test.ts` never executes.** It is gated on `NIMBUS_GATEWAY_BIN`,
-  set in no workflow and nowhere in the repo — every run reports one skip. It is the
-  only test written against a real gateway process (`node:test`, importing the built
-  `dist/index.js`). It used to be the only coverage of the Node-on-Unix dial as well
-  (`connectUnixNode()` in `src/ipc-transport.ts`, which `connect()` picks only when
-  `Bun` is undefined, i.e. never under `bun test`); `test/ipc-transport-net.test.ts`
-  now calls that dial and `connectWindows()` directly, through a cast to the private
-  methods, on every OS. If you enable node-compat, know its isolation is nominal: it
-  sets `NIMBUS_DATA_DIR`, which appears nowhere in Nimbus source, so the spawned
-  gateway uses your real data dir and real socket.
+- **`test/node-compat.test.ts` runs in one CI job only.** It is the only test written against a
+  real gateway process (`node:test`, importing the built `dist/index.js`). It is skipped unless
+  `NIMBUS_GATEWAY_BIN` is set, which only the `real-gateway` job in `ci.yml` does, with one Nimbus
+  release pinned by version and digest: it says nothing about a newer gateway until that pin moves.
+  Everywhere else, `bun test` included, it reports one skip. It is Linux only, and refuses to run
+  elsewhere: on Linux each test gets a gateway whose folders, socket and credentials are all under
+  one temporary folder (`HOME`, the `XDG_*` folders and `TMPDIR`, for the test process and the
+  child), with a sealed-file vault because a runner has no keyring. There is no LLM, so it covers
+  the stream call and its cancel, not an answer. The job also checks that the test fails when the
+  gateway cannot start and that it leaves nothing in the runner's own folders. The job is not a
+  required check until its name is added to the ruleset. The Node dial itself
+  (`connectUnixNode()` in `src/ipc-transport.ts`) is also covered by
+  `test/ipc-transport-net.test.ts`, on every OS.
 - **`src/stream-events.ts` is type-only and invisible to coverage.** No executable
   statement means no `SF:` record in lcov, so runtime logic added there ships unmeasured
   and Sonar never notices. Put runtime logic in a covered module.
