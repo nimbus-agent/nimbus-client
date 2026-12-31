@@ -73,38 +73,15 @@ jobs:
         env:
           CI: "true"
 
-      # Validate the bundled CJS entry that `require` consumers (the Nimbus CLI,
-      # nimbus-vscode) actually load — CI otherwise only runs code under Bun.
-      - name: Setup Node (CJS require smoke)
+      # Load both built entries under Node, which `require` consumers (the Nimbus CLI,
+      # nimbus-vscode) use; CI otherwise only runs code under Bun.
+      - name: Setup Node (built package check)
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
 
-      - name: Smoke-test the CJS bundle under Node
-        run: >
-          node -e "const m = require('./dist/index.cjs');
-          for (const k of ['NimbusClient','MockClient','IPCClient','IpcResponseError']) {
-          if (typeof m[k] === 'undefined') throw new Error('CJS export missing: ' + k); }
-          console.log('CJS require OK');"
-
-      # The require-smoke above CANNOT catch a build-machine path baked into the
-      # bundle, because it runs on the machine that baked it — where the path
-      # resolves. 0.7.0 shipped exactly that: a module-scope
-      # `fileURLToPath(import.meta.url)` reached through the SDK root got frozen
-      # to `/home/runner/work/...`, so `require("@nimbus-dev/client")` threw
-      # ERR_INVALID_FILE_URL_PATH for every consumer while CI stayed green.
-      # An absolute path in a published bundle is never correct; assert there is
-      # none, which is machine-independent and so actually catches it.
-      # Node, not a shell one-liner: this matrix includes windows-latest, where the
-      # default shell is PowerShell and `if grep ...; then` is a parse error.
-      - name: The bundle must not embed a build-machine path
-        run: >
-          node -e "const s = require('fs').readFileSync('dist/index.cjs', 'utf8');
-          const hits = s.match(/file:\/\/\/[\w\-./:@%+]*/g);
-          if (hits) { console.error('::error::dist/index.cjs embeds an absolute build-machine file:// URL: '
-          + hits[0] + ' -- something reached import.meta.url at module scope and the bundler froze this
-          machine path into the artifact.'); process.exit(1); }
-          console.log('no embedded build-machine paths');"
+      - name: Check the built package
+        run: bun run check:dist
 
   # The built package, under Node, against a real gateway: the one check that a released gateway
   # still answers this client. Linux only, because only there does everything a gateway touches

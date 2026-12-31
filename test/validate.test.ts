@@ -61,7 +61,7 @@ describe("validateAgentSession", () => {
   });
 });
 
-describe("strict optional readers (spec D3)", () => {
+describe("strict optional readers", () => {
   const M = "test.method";
 
   test("absent → undefined", () => {

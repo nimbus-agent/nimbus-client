@@ -28,12 +28,14 @@ bun run typecheck      # tsc --noEmit over tsconfig.json (src + test + scripts i
 bun run lint           # biome check .  (whole tree; `**/*.test.ts` + scripts/ have rule overrides)
 bun run test           # bun test
 bun run test:coverage  # lcov → coverage/lcov.info; what the SonarCloud gate consumes
+bun run check:dist     # after a build: both entries load under Node, no embedded build path
+bun run api:surface    # rewrite docs/api-surface.txt after adding an export
 bun run verify:sdk     # pack the sibling ../nimbus-sdk checkout's sdks/typescript and run test/ against it
 ```
 
 On a fresh clone, build first: `test/node-compat.test.ts` imports `../dist/index.js`, so
 `bun run typecheck` fails with `TS2307` until `dist/` exists. CI's order is build →
-typecheck → lint → test (`CONTRIBUTING.md` § Pull requests).
+typecheck → lint → test → `check:dist` (`CONTRIBUTING.md` § Pull requests).
 
 ## Cross-repo relationships
 
@@ -67,8 +69,8 @@ A new method for an existing domain: its signature in `src/nimbus-client/client-
 the method in that domain's file under `src/nimbus-client/`, its double in the same-named
 file under `src/mock-client/` (a new fixture goes in `mock-client/fixtures.ts`), its types
 in the domain module (`src/<domain>.ts`, or `src/<domain>/types.ts` where one exists),
-its guard under `src/validate/` or beside the domain's types, and its exports in
-`src/index.ts`. A new domain is a new class in each chain extending the last one, which
+its guard under `src/validate/` or beside the domain's types, and its exports in the matching
+`src/public/` file, then `bun run api:surface`. A new domain is a new class in each chain extending the last one, which
 `NimbusClient` / `MockClient` then extends.
 
 Domain classes reach the connection through `ipcOf(this)` and the fixtures through

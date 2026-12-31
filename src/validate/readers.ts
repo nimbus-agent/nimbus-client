@@ -1,7 +1,7 @@
 /** The field readers every guard is built from, and the error they throw. */
 
 // The field readers below are exported for the namespace modules (items.ts, consent-history.ts,
-// egress-feed.ts); index.ts re-exports only IpcResponseError, so they are not public API.
+// egress-feed.ts); the public entry re-exports only IpcResponseError, so they are not public API.
 
 /** Thrown when a Gateway response does not match its expected shape. */
 export class IpcResponseError extends Error {
@@ -76,7 +76,7 @@ export function optNum(o: Record<string, unknown>, key: string): number | undefi
 }
 
 /*
- * Strict optional readers (spec D3): an absent key reads as `undefined`; a key that is present
+ * Strict optional readers: an absent key reads as `undefined`; a key that is present
  * but mistyped — `null` included — throws `IpcResponseError`, as `validateWorkflowRun`'s
  * `status` does. Unlike `optStr` / `optNum`, which silently drop a mistyped value. New
  * validators use these.

@@ -1,6 +1,6 @@
 /**
  * The `security.*` namespace: a secret scan over the local index, run as a long-running gateway
- * job, and the handle that follows it (spec D4).
+ * job, and the handle that follows it.
  *
  * Source: `packages/gateway/src/ipc/security-rpc.ts` (the methods, the result and the scan) and
  * `packages/gateway/src/ipc/_lib/long-running.ts` (the job, its id and its three events). The scan

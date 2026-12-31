@@ -6,7 +6,8 @@
  * Byte for byte the gateway's (`packages/gateway/src/ipc/proof/ipc-proof-crypto.ts`), the Nimbus
  * CLI's and the desktop bridge's: HMAC-SHA256 over `UTF-8(label) ‖ 0x00 ‖ clientNonce ‖
  * serverNonce`, keys, nonces and proofs as exactly 64 lowercase hex characters. Nimbus's
- * `scripts/ci/ipc-proof-parity.test.ts` holds this copy equal to the gateway's.
+ * `packages/cli/src/lib/ipc-proof/client-proof-parity.test.ts` holds the release of this package
+ * that Nimbus pins equal to the CLI's copy, which Nimbus holds equal to the gateway's.
  *
  * Node-compatible: `node:crypto` only.
  */

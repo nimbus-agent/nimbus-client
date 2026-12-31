@@ -92,9 +92,11 @@ public thread on either.
   clone typecheck fails with `TS2307: Cannot find module '../dist/index.js'` until
   a build has run. This is the order CI uses (`ci.yml`), and running it the other
   way round is the usual reason a first contribution looks broken on checkout.
-  CI then additionally smoke-tests the CJS bundle under Node and asserts no
-  build-machine path is baked into `dist/index.cjs`; SonarCloud runs
-  `bun run test:coverage` as a blocking gate.
+  CI then runs `bun run check:dist`: both built entries must load under Node and
+  export the listed values, and no build-machine path may be baked into
+  `dist/index.cjs`. SonarCloud runs `bun run test:coverage` as a blocking gate.
+- A new export goes in a file under `src/public/`; then run `bun run api:surface`
+  and commit `docs/api-surface.txt`.
 
 ## Updating dependencies
 
@@ -114,7 +116,7 @@ to respect:
   edited without a fresh `bun install` is the usual cause.
 - **`@nimbus-dev/sdk` gets its own PR; dev dependencies can share one.** The
   sdk is the one runtime dependency, its range ships in the published
-  `package.json`, and `src/index.ts` re-exports its types, so moving it can
+  `package.json`, and `src/public/sdk-types.ts` re-exports its types, so moving it can
   change this package's exported types (sdk 2.0.0 widened the re-exported
   `AgentName`). That makes it semver-relevant here; see the *Public surface*
   note above. Keep it a caret range on the published package, never

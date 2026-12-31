@@ -33,7 +33,8 @@ the ops types the old coercion silently relabelled to `"file"`.
 
 ### The rule
 
-Values may be redacted or synthetic; **keys and types are never edited**. When
+Never commit the raw output of a gateway's real index: it holds its owner's mail, documents and
+code. Values may be redacted or synthetic; **keys and types are never edited**. When
 the conformance test fails, re-capture from a current gateway (or re-run the
 capture path against current `main`) and fix the validator to match — do not edit
 this file to make the test pass.

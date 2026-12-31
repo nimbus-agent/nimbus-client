@@ -85,7 +85,7 @@ Gateway process is available.
 
 ### What's exposed
 
-`NimbusClientLike` (see [`src/index.ts`](./src/index.ts) for every exported type)
+`NimbusClientLike` (see [`docs/api-surface.txt`](./docs/api-surface.txt) for every exported name)
 covers these gateway namespaces:
 
 | Namespace | Methods | Notes |

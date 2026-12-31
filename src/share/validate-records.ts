@@ -24,7 +24,7 @@ import type {
 } from "./types.js";
 
 /**
- * `status` is closed on purpose, a deliberate exception to keeping unknown enum members (D3): it
+ * `status` is closed on purpose, a deliberate exception to keeping unknown enum members: it
  * decides whether `contentHash` is required, and an unknown value cannot be narrowed safely. An
  * `IpcResponseError` from here does NOT mean nothing was created: the gateway may already have
  * signed, persisted and delivered the share. Check `share.list` rather than blindly retrying.

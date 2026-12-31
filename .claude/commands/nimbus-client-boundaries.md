@@ -20,14 +20,14 @@ in the other three repos.
 
 ## 1. A `feat` here reaches nobody on its own
 
-Pins verified **2026-12-14**, with `0.25.0` on npm and this branch's `0.26.0` (the nine agents) next.
-Re-derive the column before relying on it: it sat a full minor behind reality for
-several releases, which is the exact failure this section exists to describe.
+Pins verified **2026-12-27**, with `0.34.1` on npm. Re-derive the column before relying on it: it
+sat a full minor behind reality for several releases, which is the exact failure this section
+exists to describe.
 
 | Consumer | Pins | Reality |
 | --- | --- | --- |
-| `Nimbus` — **one site**, `packages/cli/package.json` (the root `package.json` pin was removed as unused in `nimbus-agent/Nimbus#1432`) | `^0.24.0` | a caret on `0.x` is minor-locked and **cannot** cross to 0.25; its own pin bump moves it |
-| `nimbus-vscode` | `^0.24.1` | 0.25 will not reach it either until its own pin bump |
+| `Nimbus` — **one site**, `packages/cli/package.json` (the root `package.json` pin was removed as unused in `nimbus-agent/Nimbus#1432`) | `^0.24.0` | a caret on `0.x` is minor-locked and **cannot** cross to a later minor; its own pin bump moves it |
+| `nimbus-vscode` | `^0.34.1` | the next minor will not reach it either until its own pin bump |
 | `@nimbus-dev/sdk` (this package's only runtime dep) | `package.json` range `^4.2.0`; floor `4.2.0`, asserted in `scripts/check-package-identity.test.ts` | never `workspace:*`, never add a second runtime dep |
 
 Under `0.x` every `feat` is a **minor** bump, and a caret pin cannot cross a minor —
@@ -61,6 +61,9 @@ The asymmetry in the guards is the whole design (`readCoverageVector` in
 - **Additive gateway change → absorb it.** Unknown object keys pass through; an
   unknown enum member reads as the weakest value; an unknown *class* in a vector is
   ignored.
+- **A newer validator passes unknown keys through** at every level, and an optional field that
+  is present but mistyped (`null` included) throws: use the `strictOpt*` readers of
+  `src/validate/readers.ts`, not `optStr` / `optNum`, which drop it silently.
 - **Unknown means "claim nothing", never "claim the safe-sounding thing".**
   `indeterminate` defaults to `true` when absent — a gateway too old to send it is
   exactly a gateway whose coverage this client cannot vouch for.
@@ -80,9 +83,17 @@ Conformance fixtures are the counterweight to hand-transcription:
 guards to payloads real gateway code produced. When one fails, **the fixture is right
 and the client is wrong.**
 
-## 3. Two surface guards, one of which is the real one
+## 3. The surface guards
 
-`scripts/check-readme-surface.test.ts` derives member names from the interface and
+**Exported names.** `docs/api-surface.txt` lists every name the entry exports, marked `value` or
+`type`. `scripts/check-api-surface.test.ts` compares it with the source and with the entry's runtime
+keys; `bun run api:surface` rewrites it. The reader knows only `export { … } from` lists and
+`export * from` a relative file, so `src/index.ts` and `src/public/*.ts` hold nothing else. A
+`src/public/` file keeps an explicit list: the domain modules also export internal validators, and
+`export * from` one of them would publish those. A group of types only is re-exported with
+`export type *`, so the built entry imports no empty module.
+
+**Client methods.** `scripts/check-readme-surface.test.ts` derives member names from the interface and
 asserts each appears in `README.md`. Two details are load-bearing:
 
 - **It matches on `\b` identifier boundaries, not `readme.includes(name)`.** A
@@ -130,10 +141,10 @@ see `CLAUDE.md`.
 
 ## 4. Promoting a gateway agent onto this surface
 
-The gateway serves **19** brief kinds plus `agents.whyPeek` (`AGENTS_RPC_HANDLERS` in
+The gateway serves **24** brief kinds plus `agents.whyPeek` (`AGENTS_RPC_HANDLERS` in
 `Nimbus/packages/gateway/src/ipc/agents-rpc.ts`), and since sdk 4.0.0 this client wraps
-all **18** the sdk's `AGENT_NAMES` models; the gateway's `security` brief is the one not
-in it. So the first question for a new agent is always
+all **18** the sdk's `AGENT_NAMES` models. The six not in it are `security`, `supplyChain`,
+`accessReview`, `posture`, `securityIncident` and `depsUpdate`. So the first question for a new agent is always
 *is it already in `AGENT_NAMES`?* That list is the set of brief shapes the sdk models, not
 the gateway's roster, so the answer can be no for an agent that ships.
 
@@ -171,8 +182,7 @@ this package to that gateway method. Nothing else in the repo catches a typo in 
 
 ## 5. Build first — and why a fresh clone fails typecheck
 
-`ci.yml` runs **Build → Typecheck → Lint → Test → Node CJS smoke → embedded-path
-check**, and that order is not cosmetic. `test/node-compat.test.ts` carries
+`ci.yml` runs **Build → Typecheck → Lint → Test → built-package check**, and that order is not cosmetic. `test/node-compat.test.ts` carries
 `typeof import("../dist/index.js")`, `tsconfig.json` includes `test/**`, and `dist/`
 is gitignored — so `bun run typecheck` resolves `dist/index.d.ts` and fails
 `TS2307: Cannot find module '../dist/index.js'` until a build has run.
@@ -181,8 +191,9 @@ is gitignored — so `bun run typecheck` resolves `dist/index.d.ts` and fails
 bun run build && bun run typecheck && bun run lint && bun test
 ```
 
-There is no `preflight` script. The meta-checks under `scripts/` (`check-license`,
-`check-package-identity`, `check-readme-surface`, `verify-against-local-sdk`) are
+There is no `preflight` script. The meta-checks under `scripts/` (`check-api-surface`,
+`check-dist`, `check-license`, `check-package-identity`, `check-readme-surface`,
+`verify-against-local-sdk`) are
 ordinary `*.test.ts` files picked up by the default `bun test` glob — they are part of
 the whole-suite run, not a separate command.
 
@@ -190,10 +201,8 @@ the whole-suite run, not a separate command.
 a non-test helper added there is analysed as production source, appears in
 `coverage/lcov.info` only if a test loads it (bun instruments only what it loads), and
 otherwise lands as uncovered **new code** on the PR that adds it — against a "Sonar way"
-gate that requires ≥80% coverage on new code and is a required check. That is the
-reason the two Node-only CI gates below are still inline in `ci.yml` rather than
-extracted into a `scripts/*.cjs` a contributor could run: extracting them is a ~30-line uncoverable source file, and
-the only ways to neutralise it are a coverage exclusion or an `allowJs` shim.
+gate that requires ≥80% coverage on new code and is a required check. So a script's checks are
+exported functions with their own tests.
 
 **All three OS legs are required on `main` here** — `build-test` on ubuntu-24.04,
 macos-latest and windows-latest, plus `Analyze (javascript-typescript)`,
@@ -204,20 +213,20 @@ matrix change there needs no ruleset edit; here every leg is its own required co
 Those six contexts are stored as **literal strings** in the repo's `General` ruleset,
 and three of them embed the matrix value — `build-test (ubuntu-24.04)`, not a job id.
 Rename the job, or move a leg to `ubuntu-latest`, and GitHub does not remap: the
-required context simply never reports, and with `bypass_actors: []` the PR is stuck
-pending rather than red. Editing the `os:` matrix or the job name in `ci.yml` means
+required context simply never reports, and the PR is stuck pending rather than red (only an
+organisation admin, the ruleset's one bypass actor, could merge it). Editing the `os:` matrix or the job name in `ci.yml` means
 editing the ruleset in the same change. The ruleset also sets the strict status-check
 policy, so a PR must be up to date with `main` before it can merge.
 
-**Two CI gates have no local script** — deliberately; see the `sonar.sources` note
-above. Copy the `node -e` one-liners out of `ci.yml` if you touched the build:
+**`bun run check:dist`** (`scripts/check-dist.ts`, after a build) is what CI and the release run
+on the built package:
 
-- the CJS require smoke, which loads `dist/index.cjs` under Node and checks four
-  exports;
-- **the embedded-path check**, which greps the bundle for `file:///…`. The smoke
-  cannot catch a build-machine path, because it runs on the machine that baked it —
-  0.7.0 shipped with `/home/runner/work/...` frozen into the artifact and threw
-  `ERR_INVALID_FILE_URL_PATH` for every `require` consumer while CI stayed green.
+- both entries load under Node, and their runtime keys are the `value` names of
+  `docs/api-surface.txt`;
+- **the embedded-path check**: no `file:///…` in `dist/index.cjs`. Loading cannot catch a
+  build-machine path, because it runs on the machine that baked it — 0.7.0 shipped with
+  `/home/runner/work/...` frozen into the artifact and threw `ERR_INVALID_FILE_URL_PATH` for every
+  `require` consumer while CI stayed green.
 
 There is no `bunfig.toml`, so `bun test --coverage` enforces **no** threshold locally.
 The only coverage floor is SonarCloud's gate with `sonar.qualitygate.wait=true`, and
@@ -246,8 +255,8 @@ arm on an executed line is invisible to it. That gate is why
 - **`src/stream-events.ts` is type-only and invisible to coverage.** No executable
   statement means no `SF:` record in lcov, so runtime logic added there ships unmeasured
   and Sonar never notices. Put runtime logic in a covered module.
-- **`MockClient`'s three `subscribe*` methods are inert** — `subscribeHitl`,
-  `subscribeConnectorConfigChanged` and `subscribeAgentBrief` return a working
+- **Most `MockClient` `subscribe*` methods are inert** — all but
+  `subscribeShareApprovalRequest` (driven by `emitShareApprovalRequest`) return a working
   `dispose` and never call the handler. A downstream test asserting "my notification
   handler fired" passes vacuously against the mock. The agent methods are the honest
   exception: they *reject* without a fixture rather than fabricating a brief shape.
@@ -278,8 +287,8 @@ arm on an executed line is invisible to it. That gate is why
 
 The two entry points are built by different tools and are not equivalent:
 
-- `dist/index.js` (~650 B) is `tsc` output. `@nimbus-dev/sdk/ipc` stays an **external**
-  import resolved at the consumer's runtime — which is why the sdk must remain a real
+- `dist/index.js` and the modules it imports are `tsc` output. `@nimbus-dev/sdk/ipc` stays an
+  **external** import resolved at the consumer's runtime — which is why the sdk must remain a real
   `dependencies` entry.
 - `dist/index.cjs` (97,574 B built here on 2026-10-03 against sdk 2.0.0 — the figure
   tracks the installed sdk, not this repo) is `bun build --bundle --conditions=bun`.
@@ -290,7 +299,7 @@ The two entry points are built by different tools and are not equivalent:
 So moving the sdk (the range, or just the version the lockfile resolves) changes what
 is *inside* the published CJS artifact, and any module-scope side effect in sdk
 source — the `fileURLToPath(import.meta.url)` that caused 0.7.0 — gets frozen into it.
-That is what the embedded-path CI step guards.
+That is what the embedded-path check guards.
 
 ## 8. Releasing: the merge model
 
@@ -313,10 +322,10 @@ abandoned and superseded, never retagged.
   the trusted-publisher binding authenticates the workflow and attaches provenance. The
   job preflights `ACTIONS_ID_TOKEN_REQUEST_TOKEN` and npm ≥ 11.5.1 *before* publishing,
   because npm cannot unpublish after 72 h.
-- **A laptop publish is not just discouraged — it skips gates.** `prepublishOnly` runs
-  only `build && typecheck && bun test`: **no lint, no CJS smoke, no embedded-path
-  check** — the two gates that exist because CI once shipped a broken artifact. The
-  version would also land without provenance and be unrecoverable after 72 h.
+- **A laptop publish is not just discouraged — it skips gates.** `prepublishOnly` runs `build`,
+  `check:dist`, `typecheck` and `bun test`, on one OS and without lint. It also rebuilds `dist/`, so
+  what npm gets is what `check:dist` read last. The version would land without provenance and be
+  unrecoverable after 72 h.
 - A publish job can go red *after* a successful publish: the tarball-signature step
   retries install+audit eight times because the packument and the attestation propagate
   independently. Both have already reddened a good release (0.6.0, 0.6.1). Re-running
@@ -328,10 +337,12 @@ abandoned and superseded, never retagged.
 `src/ipc-proof.ts` duplicates what the Nimbus gateway, the Nimbus CLI and the desktop bridge
 (Rust) also hold: the secret-carrying methods (thirteen since 0.21), both proof labels, the HMAC layout and the
 key-file name. Nothing in THIS repo can see the others, so the fixed vectors in
-`src/ipc-proof.test.ts` are the contract, and Nimbus's `scripts/ci/ipc-proof-parity.test.ts`
-imports this package's exports (`SECRET_IPC_METHODS`, `PROOF_LABEL_*`, `computeProof`,
-`parseHex32`, `proofKeyFileName`) to hold them equal to the gateway's — so those exports are
-load-bearing for Nimbus CI; removing one breaks it. `connectorAuth()` is the only secret method
-on `NimbusClient`; `ProvingIPCClient` holds the whole list for direct transport users. A
-gateway that adds a secret method changes all four copies in the same release train.
+`src/ipc-proof.test.ts` are the contract, and Nimbus's
+`packages/cli/src/lib/ipc-proof/client-proof-parity.test.ts` imports this package's exports (`SECRET_IPC_METHODS`, `PROOF_LABEL_*`, `computeProof`,
+`parseHex32`, `proofKeyFileName`) to hold them equal to the CLI's copy, which Nimbus holds equal to the gateway's. It runs against
+the version Nimbus pins (§ 1). So those exports are load-bearing for Nimbus CI; removing one breaks
+it at the next pin bump. `connectorAuth()` is the only secret method
+on `NimbusClient`; `ProvingIPCClient` holds the whole list for direct transport users, and proves
+before every `honeytoken.` method too (`needsProvenConnection`). A gateway that adds a secret method
+changes all four copies in the same release train.
 

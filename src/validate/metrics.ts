@@ -78,7 +78,7 @@ export function validateDoraMetrics(method: string, v: unknown): DoraMetricsResu
 
 /**
  * The gap codes gateway 12.7.4 sends (`packages/gateway/src/preflight/preflight.ts`). Not a
- * gate: a code outside it is kept as its string (spec D3), so a newer gateway's gap reaches
+ * gate: a code outside it is kept as its string, so a newer gateway's gap reaches
  * the caller instead of failing the whole result, as the old four-value set did for
  * `unknown_service`. It documents what is known, and the tests pin it.
  */
@@ -106,7 +106,7 @@ function optUrl(method: string, o: Record<string, unknown>, field: string): stri
 
 function validateIncidentFinding(method: string, v: unknown): IncidentFinding {
   const o = record(method, v);
-  // Known | string (D3): a state a newer gateway adds must not reject the whole result.
+  // Known | string: a state a newer gateway adds must not reject the whole result.
   const status = o["status"];
   if (typeof status !== "string") {
     throw new IpcResponseError(method, `incident finding "status" must be a string`);
@@ -125,7 +125,7 @@ function validateIncidentFinding(method: string, v: unknown): IncidentFinding {
 
 function validateCiFinding(method: string, v: unknown): CiFinding {
   const o = record(method, v);
-  // Known | string (D3): a conclusion a newer gateway adds must not reject the whole result.
+  // Known | string: a conclusion a newer gateway adds must not reject the whole result.
   const conclusion = o["conclusion"];
   if (typeof conclusion !== "string") {
     throw new IpcResponseError(method, `ci finding "conclusion" must be a string`);
@@ -207,12 +207,12 @@ function validateDeployRisk(method: string, v: unknown): DeployRisk {
  * Result of `deploy.preflight`. A check that could not run arrives with
  * `count: 0` and a gap code, and is a valid result, not a rejection.
  *
- * Pass-through (spec D3): every documented field is checked, and keys this client does not
+ * Pass-through: every documented field is checked, and keys this client does not
  * document survive at every level — so a gateway's additive field reaches the caller.
  */
 export function validateDeployPreflight(method: string, v: unknown): DeployPreflightResult {
   const o = record(method, v);
-  // The deliberate exception to D3's "unknown enum member kept as its string": `verdict` IS
+  // The deliberate exception to "unknown enum member kept as its string": `verdict` IS
   // the decision, and an unknown verdict must not read as one, so it stays a strict enum.
   const verdict = o["verdict"];
   if (verdict !== "ok" && verdict !== "warn") {
