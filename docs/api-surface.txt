@@ -47,7 +47,12 @@ BriefingStatusResult type
 BriefingToastOutcome type
 CONSENT_ANSWER_SOURCES value
 CallOptions type
+CatalogAgent type
+CatalogConnector type
+CatalogListResult type
+CatalogParam type
 CatalogServiceSource type
+CatalogSignIn type
 CatalogSourced type
 CatchupBrief type
 CatchupParams type

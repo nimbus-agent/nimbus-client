@@ -21,12 +21,7 @@ export type BriefingRunStatus = "ok" | "skipped" | "failed";
 
 /** How the desktop toast went. An unknown value is kept as its string. */
 export type BriefingToastOutcome =
-  | "delivered"
-  | "not_delivering"
-  | "rate_limited"
-  | "unavailable"
-  | "failed"
-  | "demo";
+  "delivered" | "not_delivering" | "rate_limited" | "unavailable" | "failed" | "demo";
 
 /** Per-section counts behind a run's headline. */
 export type BriefingCounts = {

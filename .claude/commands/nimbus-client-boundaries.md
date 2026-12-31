@@ -41,15 +41,12 @@ declared range's minimum is well past 1.7.0, so every install resolves an sdk th
 declares Node 22, and a Node 18 or 20 install reports `EBADENGINE` against the
 transitive dependency. Nothing tests this — the CJS smoke runs Node 22.
 
-**`src/paths.ts` is a third copy that has already drifted.** The other two are
-`Nimbus/packages/gateway/src/platform/paths.ts` and `Nimbus/packages/cli/src/paths.ts`,
-and **both of those honour `NIMBUS_GATEWAY_SOCKET`, `NIMBUS_CONFIG_DIR` and
-`NIMBUS_DEMO`**. This copy honours none of them — it reads only
-`APPDATA`/`LOCALAPPDATA`/`TMPDIR`/`XDG_*` — so `discoverSocketPath()` returns the
-platform default for a gateway that bound elsewhere. The `gateway.json` state file
-usually masks it, because discovery prefers the recorded `socketPath`; a missing or
-stale state file exposes it. A demo gateway (`NIMBUS_DEMO=1`, Nimbus invariant I41) is
-the case the state file cannot mask: it writes `gateway.json` under
+**`src/paths.ts` is a third copy, and nothing keeps the three in step.** The other two are
+`Nimbus/packages/gateway/src/platform/paths.ts` and `Nimbus/packages/cli/src/paths.ts`.
+All three honour `NIMBUS_CONFIG_DIR` and `NIMBUS_GATEWAY_SOCKET` (this copy since #166). Discovery
+takes an explicit `override` first, then the `socketPath` recorded in `gateway.json`, then
+`NIMBUS_GATEWAY_SOCKET`, then the platform default. **Only the other two honour `NIMBUS_DEMO`.** A
+demo gateway (`NIMBUS_DEMO=1`, Nimbus invariant I41) writes `gateway.json` under
 `<dataDir>/demo/data` and binds an endpoint whose name hashes the demo root, so this
 client reaches it only through an explicit `override`. Diff against both before
 touching path resolution here.
@@ -242,16 +239,19 @@ arm on an executed line is invisible to it. That gate is why
 
 ## 6. Gates that prove less than they look
 
-- **`test/node-compat.test.ts` never executes.** It is gated on `NIMBUS_GATEWAY_BIN`,
-  set in no workflow and nowhere in the repo — every run reports one skip. It is the
-  only test written against a real gateway process (`node:test`, importing the built
-  `dist/index.js`). It used to be the only coverage of the Node-on-Unix dial as well
-  (`connectUnixNode()` in `src/ipc-transport.ts`, which `connect()` picks only when
-  `Bun` is undefined, i.e. never under `bun test`); `test/ipc-transport-net.test.ts`
-  now calls that dial and `connectWindows()` directly, through a cast to the private
-  methods, on every OS. If you enable node-compat, know its isolation is nominal: it
-  sets `NIMBUS_DATA_DIR`, which appears nowhere in Nimbus source, so the spawned
-  gateway uses your real data dir and real socket.
+- **`test/node-compat.test.ts` runs in one CI job only.** It is the only test written against a
+  real gateway process (`node:test`, importing the built `dist/index.js`). It is skipped unless
+  `NIMBUS_GATEWAY_BIN` is set, which only the `real-gateway` job in `ci.yml` does, with one Nimbus
+  release pinned by version and digest: it says nothing about a newer gateway until that pin moves.
+  Everywhere else, `bun test` included, it reports one skip. It is Linux only, and refuses to run
+  elsewhere: on Linux each test gets a gateway whose folders, socket and credentials are all under
+  one temporary folder (`HOME`, the `XDG_*` folders and `TMPDIR`, for the test process and the
+  child), with a sealed-file vault because a runner has no keyring. There is no LLM, so it covers
+  the stream call and its cancel, not an answer. The job also checks that the test fails when the
+  gateway cannot start and that it leaves nothing in the runner's own folders. The job is not a
+  required check until its name is added to the ruleset. The Node dial itself
+  (`connectUnixNode()` in `src/ipc-transport.ts`) is also covered by
+  `test/ipc-transport-net.test.ts`, on every OS.
 - **`src/stream-events.ts` is type-only and invisible to coverage.** No executable
   statement means no `SF:` record in lcov, so runtime logic added there ships unmeasured
   and Sonar never notices. Put runtime logic in a covered module.

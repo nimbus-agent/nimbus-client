@@ -2,7 +2,7 @@ import { homedir, tmpdir } from "node:os";
 import { join as joinNative } from "node:path";
 import { join as joinPosix } from "node:path/posix";
 
-import { defaultPosixSocketDir } from "./socket-dir.js";
+import { defaultPosixSocketDir, envNonEmpty } from "./socket-dir.js";
 
 /** Per-platform Nimbus paths. Pure node:* + process.env — no Bun-only APIs. */
 export type NimbusPaths = {
@@ -28,6 +28,8 @@ function envOrEmpty(key: string): string {
 }
 
 export function getNimbusPaths(): NimbusPaths {
+  const configOverride = envNonEmpty(envGet, "NIMBUS_CONFIG_DIR");
+  const socketOverride = envNonEmpty(envGet, "NIMBUS_GATEWAY_SOCKET");
   switch (process.platform) {
     case "win32": {
       const appData = envOrEmpty("APPDATA");
@@ -40,13 +42,13 @@ export function getNimbusPaths(): NimbusPaths {
           "LOCALAPPDATA is not set. Nimbus requires a standard Windows user profile.",
         );
       }
-      const configDir = joinNative(appData, "Nimbus");
+      const configDir = configOverride ?? joinNative(appData, "Nimbus");
       const dataDir = joinNative(localAppData, "Nimbus", "data");
       return {
         configDir,
         dataDir,
         logDir: joinNative(dataDir, "logs"),
-        socketPath: String.raw`\\.\pipe\nimbus-gateway`,
+        socketPath: socketOverride ?? String.raw`\\.\pipe\nimbus-gateway`,
         extensionsDir: joinNative(localAppData, "Nimbus", "extensions"),
       };
     }
@@ -54,10 +56,10 @@ export function getNimbusPaths(): NimbusPaths {
       const root = joinPosix(homedir(), "Library", "Application Support", "Nimbus");
       const socketDir = defaultPosixSocketDir("darwin", envGet, euid(), tmpdir());
       return {
-        configDir: root,
+        configDir: configOverride ?? root,
         dataDir: root,
         logDir: joinPosix(root, "logs"),
-        socketPath: joinPosix(socketDir, "nimbus-gateway.sock"),
+        socketPath: socketOverride ?? joinPosix(socketDir, "nimbus-gateway.sock"),
         extensionsDir: joinPosix(root, "extensions"),
       };
     }
@@ -66,13 +68,13 @@ export function getNimbusPaths(): NimbusPaths {
       const configRoot = envOrEmpty("XDG_CONFIG_HOME") || joinPosix(home, ".config");
       const dataRoot = envOrEmpty("XDG_DATA_HOME") || joinPosix(home, ".local", "share");
       const socketDir = defaultPosixSocketDir("linux", envGet, euid(), tmpdir());
-      const configDir = joinPosix(configRoot, "nimbus");
+      const configDir = configOverride ?? joinPosix(configRoot, "nimbus");
       const dataDir = joinPosix(dataRoot, "nimbus");
       return {
         configDir,
         dataDir,
         logDir: joinPosix(dataDir, "logs"),
-        socketPath: joinPosix(socketDir, "nimbus-gateway.sock"),
+        socketPath: socketOverride ?? joinPosix(socketDir, "nimbus-gateway.sock"),
         extensionsDir: joinPosix(dataDir, "extensions"),
       };
     }

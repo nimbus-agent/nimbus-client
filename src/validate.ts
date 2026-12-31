@@ -16,6 +16,7 @@ export {
   validateAuditToolCalls,
   validateAuditVerify,
 } from "./validate/audit.js";
+export { validateCatalogList } from "./validate/catalog.js";
 export {
   validateConnectorAddMcp,
   validateConnectorAuth,

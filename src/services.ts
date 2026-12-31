@@ -20,11 +20,7 @@ export type ServiceSourced<T> = { value: T; source: ServiceSource | (string & {}
  * `unsupported provider`. Never read the last three as "unowned". An unknown value is kept.
  */
 export type ServiceCodeownersState =
-  | "found"
-  | "none"
-  | "fetch failed"
-  | "not fetched"
-  | "unsupported provider";
+  "found" | "none" | "fetch failed" | "not fetched" | "unsupported provider";
 
 /** One service as the gateway's read-time view merges it. Unknown keys pass through. */
 export type ServiceView = {

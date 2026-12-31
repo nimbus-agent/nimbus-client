@@ -59,6 +59,7 @@ import type {
   BriefingListResult,
   BriefingStatusResult,
 } from "../briefing.js";
+import type { CatalogListResult } from "../catalog.js";
 import type { DeclaredClientKind } from "../client-kind.js";
 import type {
   ConnectorAddMcpParams,
@@ -407,6 +408,8 @@ export interface NimbusClientLike {
   agentsNegotiate(p?: NegotiateParams, o?: { timeoutMs?: number }): Promise<NegotiateBrief>;
   /** `agents.excellence`: change, DORA, flag and incident health of a declared service or team. */
   agentsExcellence(p?: ExcellenceParams, o?: { timeoutMs?: number }): Promise<ExcellenceBrief>;
+  /** Clean extension and user MCP names before printing them to a terminal. */
+  catalogList(): Promise<CatalogListResult>;
   connectorListStatus(params?: { serviceId?: string }): Promise<ConnectorSyncStatus[]>;
   connectorStatus(params: ConnectorStatusParams): Promise<ConnectorStatusResult>;
   connectorHealthHistory(

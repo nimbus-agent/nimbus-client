@@ -1,6 +1,7 @@
 // Guards for the egress ledger.
 
 import { describe, expect, test } from "bun:test";
+import { EGRESS_COVERAGE_CLASSES, NO_EGRESS_COVERAGE } from "../src/egress.ts";
 import {
   validateEgressHead,
   validateEgressList,
@@ -8,6 +9,58 @@ import {
   validateEgressVerify,
 } from "../src/validate.ts";
 import { ROW } from "./_validate-wire.ts";
+
+/** What a gateway from 12.27.0 on reports, in the order it hashes them. */
+const GATEWAY_COVERAGE = {
+  browser: "per-run",
+  chatops: "per-call",
+  clip_fetch: "per-call",
+  credential: "per-call",
+  http: "per-call",
+  iac_cost: "per-run",
+  mcp: "per-call",
+  model: "per-call",
+  peer: "none",
+  registry: "per-call",
+  session: "none",
+  share: "per-call",
+  sync: "per-run",
+  task: "per-call",
+  tool: "per-call",
+} as const;
+
+const proofOf = (completeness: unknown) =>
+  validateEgressProveWindow("m", { rows: [], completeness, verify: { ok: true, verifiedRows: 0 } });
+
+describe("egress coverage classes", () => {
+  test("the classes are the gateway's, in its order", () => {
+    expect([...EGRESS_COVERAGE_CLASSES]).toEqual(Object.keys(GATEWAY_COVERAGE) as never[]);
+  });
+
+  test("every class a gateway reports is kept", () => {
+    const { coverage } = proofOf({
+      coverage: GATEWAY_COVERAGE,
+      outboundEgressEvents: 0,
+      indeterminate: false,
+    }).completeness;
+    expect(coverage).toEqual(GATEWAY_COVERAGE);
+  });
+
+  test("a class that an older gateway does not report reads as not observed", () => {
+    const { share: _, ...older } = GATEWAY_COVERAGE;
+    const { coverage } = proofOf({
+      coverage: older,
+      outboundEgressEvents: 0,
+      indeterminate: false,
+    }).completeness;
+    expect(coverage).toEqual({ ...GATEWAY_COVERAGE, share: "none" });
+  });
+
+  test("NO_EGRESS_COVERAGE claims no class", () => {
+    expect(Object.keys(NO_EGRESS_COVERAGE)).toEqual([...EGRESS_COVERAGE_CLASSES]);
+    expect(new Set(Object.values(NO_EGRESS_COVERAGE))).toEqual(new Set(["none"]));
+  });
+});
 
 describe("validate — happy paths", () => {
   test("validateEgressHead / List / Verify accept valid shapes", () => {
@@ -32,29 +85,18 @@ describe("validate — happy paths", () => {
     expect(out.receipt).toEqual({ sigB64: "s", pubkeyB64: "p", digest: "d" });
     expect(out.completeness.outboundEgressEvents).toBe(0);
     expect(out.completeness.indeterminate).toBe(false);
-    // Classes the gateway sent are preserved; the three it omitted fill in as
+    // Classes the gateway sent are preserved; those it omitted fill in as
     // "none" rather than going missing from the record.
     expect(out.completeness.coverage).toEqual({
+      ...NO_EGRESS_COVERAGE,
       http: "per-call",
       mcp: "per-call",
-      model: "none",
-      peer: "none",
-      session: "none",
       sync: "per-run",
       task: "per-call",
     });
   });
 
   test("completeness defaults DOWN when coverage is absent or malformed", () => {
-    const allNone = {
-      http: "none",
-      mcp: "none",
-      model: "none",
-      peer: "none",
-      session: "none",
-      sync: "none",
-      task: "none",
-    } as const;
     // Absent entirely — an older gateway. Claim nothing rather than throw: the
     // 0.15.x habit of throwing on an unexpected shape is the whole reason this
     // field needed a major in the first place.
@@ -63,7 +105,7 @@ describe("validate — happy paths", () => {
       completeness: { outboundEgressEvents: 0 },
       verify: { ok: true, verifiedRows: 0 },
     });
-    expect(absent.completeness.coverage).toEqual(allNone);
+    expect(absent.completeness.coverage).toEqual(NO_EGRESS_COVERAGE);
     // Missing `indeterminate` reads as TRUE — "we cannot vouch for this" must
     // never degrade into "nothing left the machine".
     expect(absent.completeness.indeterminate).toBe(true);
@@ -73,7 +115,7 @@ describe("validate — happy paths", () => {
       completeness: { coverage: "everything", outboundEgressEvents: 0, indeterminate: false },
       verify: { ok: true, verifiedRows: 0 },
     });
-    expect(malformed.completeness.coverage).toEqual(allNone);
+    expect(malformed.completeness.coverage).toEqual(NO_EGRESS_COVERAGE);
   });
 
   test("an unrecognised granularity reads as none, and an unknown class is ignored", () => {

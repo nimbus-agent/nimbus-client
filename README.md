@@ -18,7 +18,7 @@ Run `bun run build` in this package before publishing (`prepublishOnly` does thi
 import { NimbusClient, IPCClient, discoverSocketPath } from "@nimbus-dev/client";
 
 // Resolves the running gateway's endpoint: the `gateway.json` state file first,
-// else the per-platform default (`\\.\pipe\nimbus-gateway` on Windows,
+// then NIMBUS_GATEWAY_SOCKET, then the platform default (`\\.\pipe\nimbus-gateway` on Windows,
 // `$TMPDIR/nimbus-gateway.sock` on macOS, `$XDG_RUNTIME_DIR/nimbus-gateway.sock`
 // on Linux; see "Socket location" below when those variables are unset).
 const { socketPath } = await discoverSocketPath();
@@ -31,16 +31,20 @@ const out = await client.queryItems({ services: ["github"], limit: 10 });
 await client.close();
 ```
 
-To point at a specific socket instead, pass it as an override — e.g. a gateway
-relocated with `NIMBUS_GATEWAY_SOCKET`, which this client does not read (only the
-`gateway.json` state file records that relocation, so a missing or stale state
-file leaves discovery on the platform default):
+To take precedence over both `gateway.json` and `NIMBUS_GATEWAY_SOCKET`, pass an
+explicit override:
 
 ```typescript
 const { socketPath } = await discoverSocketPath({ override: "/tmp/nimbus-gateway.sock" });
 ```
 
 ### Socket location
+
+`getNimbusPaths()` reads two optional environment variables on every platform.
+`NIMBUS_GATEWAY_SOCKET` sets the fallback socket path (or Windows named pipe)
+used when discovery finds no valid state file. `NIMBUS_CONFIG_DIR` changes only
+`configDir`. The data directory containing `gateway.json`, logs, extensions and
+socket path keep their usual locations. Empty values are ignored.
 
 When `XDG_RUNTIME_DIR` (Linux) or `TMPDIR` (macOS) is unset or empty, the gateway listens in a
 private folder instead of the shared temp folder: `<os.tmpdir()>/nimbus-<uid>/nimbus-gateway.sock`
@@ -49,7 +53,7 @@ gateway with Nimbus's IPC secrets S5 change creates that folder with mode `0700`
 still listens in the shared temp folder. Another local user could create the folder first, so
 before every connect and reconnect `IPCClient` checks the folder of any socket path whose folder is
 named exactly `nimbus-<uid>`, wherever it is and whichever way the path was chosen (the default,
-`gateway.json`, or an override). Deciding by the name means the check holds even when this process
+`NIMBUS_GATEWAY_SOCKET`, `gateway.json`, or an override). Deciding by the name means the check holds even when this process
 and the gateway see different temp folders. A relative path is resolved against the working
 directory, and on macOS the name compares case-insensitively. The folder must be a real folder (not
 a symbolic link), owned by this process's effective uid, with mode `0700`.
@@ -94,6 +98,7 @@ covers these gateway namespaces:
 | Connection | `declaredKind` | |
 | Audit | `auditList`, `auditVerify`, `auditGetSummary`, `auditToolCalls`, `auditConsentHistory` | The namespace is refused over the LAN. |
 | Egress | `egressHead`, `egressList`, `egressVerify`, `egressProveWindow`, `subscribeEgressAppended` | |
+| Catalog | `catalogList` | Read agents, suggested connectors and each built-in connector’s sign-in flow. Clean extension and user MCP names before printing them to a terminal. |
 | Connectors | `connectorListStatus`, `connectorStatus`, `connectorHealthHistory`, `connectorPause`, `connectorResume`, `connectorSetInterval`, `connectorSetConfig`, `connectorSync`, `connectorAuth`, `connectorAddMcp`, `connectorRemove`, `connectorReindex` | `connectorAddMcp` and `connectorAuth` are refused over the LAN. |
 | Workflows | `workflowList`, `workflowSave`, `workflowDelete`, `workflowListRuns`, `workflowRun`, `workflowCancel`, `workflowScheduleList` | `workflowScheduleList` is a read: every scheduled workflow with its next and last fire and any run waiting for the owner. Setting or clearing a schedule is not typed. `workflowRun` and `workflowRunStream` ignore `requestTimeoutMs`: they end when the run does, when the connection is lost, or after `workflowCancel`. |
 | Metrics & deploy | `metricsDora`, `deployPreflight` | |
@@ -295,7 +300,8 @@ const observed = (cls: EgressCoverageClass) => coverage[cls] !== "none";
 const noHttpEgress = sound && observed("http");
 
 // Unqualified "nothing left this machine" is the much stronger claim, and it needs
-// EVERY class observed — not just the one you happened to ask about.
+// EVERY class observed — not just the one you happened to ask about. No gateway observes
+// `peer` and `session` yet, so today this is always false.
 const provablyLocal = sound && EGRESS_COVERAGE_CLASSES.every(observed);
 ```
 

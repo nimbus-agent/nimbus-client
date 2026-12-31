@@ -2,6 +2,7 @@
  * Connectors and the extension registries.
  */
 
+import type { CatalogListResult } from "../catalog.js";
 import type {
   ConnectorAddMcpParams,
   ConnectorAddMcpResult,
@@ -38,6 +39,7 @@ import {
   validateRegistrySearch,
 } from "../registry.js";
 import {
+  validateCatalogList,
   validateConnectorAddMcp,
   validateConnectorAuth,
   validateConnectorHealthHistory,
@@ -73,6 +75,15 @@ function readConnectorConfigChanged(params: unknown): ConnectorConfigChanged | n
 }
 
 export class ConnectorClient extends AutomationClient {
+  /**
+   * Read agents and connectors, including how each built-in connector signs in.
+   * Unknown connector kinds are skipped. Clean extension and user MCP names before
+   * printing them to a terminal. Older gateways reject the call with "method not found".
+   */
+  async catalogList(): Promise<CatalogListResult> {
+    return validateCatalogList("catalog.list", await ipcOf(this).call("catalog.list"));
+  }
+
   /** List every registered connector's sync status, or one when `serviceId` is passed (read-only). */
   async connectorListStatus(params: { serviceId?: string } = {}): Promise<ConnectorSyncStatus[]> {
     const raw = await ipcOf(this).call("connector.listStatus", { serviceId: params.serviceId });

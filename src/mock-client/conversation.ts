@@ -34,12 +34,13 @@ export class MockConversation extends MockCore {
     return Promise.resolve({ reply: fixturesOf(this).reply ?? "[MockClient] agent.invoke" });
   }
 
-  askStream(_input: string, _opts?: AskStreamOptions): AskStreamHandle {
+  askStream(_input: string, opts?: AskStreamOptions): AskStreamHandle {
     const tokens = fixturesOf(this).streamTokens ?? ["mock", " token"];
     const reply = fixturesOf(this).reply ?? tokens.join("");
     let i = 0;
     let cancelled = false;
     const nextResult = (): IteratorResult<StreamEvent> => {
+      if (opts?.signal?.aborted) cancelled = true;
       if (cancelled) return { value: undefined, done: true };
       if (i < tokens.length) {
         const text = tokens[i] as string;
@@ -65,6 +66,10 @@ export class MockConversation extends MockCore {
         return {
           next(): Promise<IteratorResult<StreamEvent>> {
             return Promise.resolve(nextResult());
+          },
+          return(): Promise<IteratorResult<StreamEvent>> {
+            cancelled = true;
+            return Promise.resolve({ value: undefined, done: true });
           },
         };
       },
